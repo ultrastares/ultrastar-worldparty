@@ -98,7 +98,11 @@ type
       procedure LoadThemes(IniFile: TCustomIniFile);
       procedure LoadPaths(IniFile: TCustomIniFile);
       procedure LoadScreenModes(IniFile: TCustomIniFile);
-      procedure LoadWebcamSettings(IniFile: TCustomIniFile);
+      procedure LoadNumericSettings(
+        var Setting: array of UTF8String;
+        const Limit: integer;
+        const Negative: boolean
+      );
     public
       // Players or Teams colors
       SingColor:      array[0..(IMaxPlayerCount-1)] of integer; //FIXME remove this variable in all files
@@ -342,7 +346,6 @@ const
   IPreviewVolumeVals:         array[0..10] of single     = ( 0,   0.10,  0.20,  0.30,  0.40,  0.50,  0.60,  0.70,  0.80,  0.90,   1.00  );
 
   IPreviewFading:             array[0..5] of UTF8String  = ('Off', '1 Sec', '2 Secs', '3 Secs', '4 Secs', '5 Secs');
-  IPreviewFadingVals:         array[0..5] of integer     = ( 0,     1,       2,        3,        4,        5      );
 
   ILyricsFont:                array[0..2] of UTF8String = ('Plain', 'OLine1', 'OLine2');
   ILyricsEffect:              array[0..4] of UTF8String = ('Simple', 'Zoom', 'Slide', 'Ball', 'Shift');
@@ -359,8 +362,6 @@ const
   IHexGrayColor: array[0..9] of UTF8String = ('000000', '202020', '404040', '606060', '808080', 'A0A0A0', 'C0C0C0', 'D6D6D6', 'FFFFFF', '');
   IHexOColor:    array[0..2] of UTF8String = ('000000', 'FFFFFF', '');
 
-  JukeboxOffsetLyric: array [0..100] of UTF8String = ('0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21', '22', '23', '24', '25', '26', '27', '28', '29', '30', '31', '32', '33', '34', '35', '36', '37', '38', '39', '40', '41', '42', '43', '44', '45', '46', '47', '48', '49',
-                                                        '50', '51', '52', '53', '54', '55', '56', '57', '58', '59', '60', '61', '62', '63', '64', '65', '66', '67', '68', '69', '70', '71', '72', '73', '74', '75', '76', '77', '78', '79', '80', '81', '82', '83', '84', '85', '86', '87', '88', '89', '90', '91', '92', '93', '94', '95', '96', '97', '98', '99', '100');
   IColor:             array[0..9] of UTF8String = ('Blue', 'Green', 'Pink', 'Red', 'Violet', 'Orange', 'Yellow', 'Magenta', 'Brown', 'Black');
 
   // Jukebox
@@ -388,7 +389,6 @@ const
   ISingTimebarMode:    array[0..2] of UTF8String = ('Current', 'Remaining', 'Total');
 
   // Microphone options
-  IChannelPlayer:      array[0..6] of UTF8String = ('Off', '1', '2', '3', '4', '5', '6');
   IMicBoost:           array[0..3] of UTF8String = ('Off', '+6dB', '+12dB', '+18dB');
 
   // Webcam
@@ -405,6 +405,7 @@ var
   IRed:       array[0..255] of UTF8String;
   IGreen:     array[0..255] of UTF8String;
   IBlue:      array[0..255] of UTF8String;
+  JukeboxOffsetLyric: array [0..100] of UTF8String;
 
 implementation
 
@@ -465,16 +466,16 @@ begin
   GreyScaleColor[9] := ULanguage.Language.Translate('C_COLOR_OTHER');
 end;
 
-procedure TIni.LoadWebcamSettings(IniFile: TCustomIniFile);
+procedure TIni.LoadNumericSettings(
+  var Setting: array of UTF8String;
+  const Limit: integer;
+  const Negative: boolean
+);
 var
   I: integer;
 begin
-  for I:= 100 downto 1 do
-    IWebcamBrightness[100 - I]   := '-' + IntToStr(I);
-
-  IWebcamBrightness[100]   := '0';
-  for I:= 1 to 100 do
-    IWebcamBrightness[I + 100]   := '+' + IntToStr(I);
+  for I:= IfThen(Negative, (-1 * Limit), 0) to Limit do
+    Setting[IfThen(Negative, I + Limit, I)] := IntToStr(I);
 end;
 
 (**
@@ -913,7 +914,8 @@ begin
 
   LoadScreenModes(IniFile);
 
-  LoadWebcamSettings(IniFile);
+  LoadNumericSettings(IWebcamBrightness, 100, true);
+  LoadNumericSettings(JukeboxOffsetLyric, 100, false);
 
   // ScreenFade
   ScreenFade := ReadArrayIndex(IScreenFade, IniFile, 'Graphics', 'ScreenFade', IGNORE_INDEX, 'On');
