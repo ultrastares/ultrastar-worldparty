@@ -111,7 +111,7 @@ begin
   WebcamsIDs[2] := '1';
   ID          := AddSelectSlide(Theme.OptionsWebcam.SelectWebcam, UIni.Ini.WebCamID, WebcamsIDs);
   Resolution  := AddSelectSlide(Theme.OptionsWebcam.SelectResolution, UIni.Ini.WebcamResolution, IWebcamResolution);
-  Flip        := AddSelectSlide(Theme.OptionsWebcam.SelectFlip, UIni.Ini.WebCamFlip, IWebcamFlip, 'OPTION_VALUE_');
+  Self.Flip := Self.AddSelectSlide(UThemes.Theme.OptionsWebcam.SelectFlip, UIni.Ini.WebCamFlip, UIni.Switch, 'OPTION_VALUE_');
   Brightness  := AddSelectSlide(Theme.OptionsWebcam.SelectBrightness, UIni.Ini.WebCamBrightness, IWebcamBrightness);
   Effect      := AddSelectSlide(Theme.OptionsWebcam.SelectEffect, UIni.Ini.WebCamEffect, IWebcamEffectTranslated, 'SING_OPTIONS_WEBCAM_EFFECT_');
   AddButton(Theme.OptionsWebcam.ButtonExit);

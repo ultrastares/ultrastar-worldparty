@@ -110,7 +110,7 @@ begin
   Self.AddSelectSlide(UThemes.Theme.OptionsGeneral.SelectTabs, UIni.Ini.Tabs, UIni.Switch, 'OPTION_VALUE_');
   Self.AddSelectSlide(UThemes.Theme.OptionsGeneral.SelectSorting, UIni.Ini.Sorting, UIni.ISorting, 'OPTION_VALUE_');
   Self.AddSelectSlide(UThemes.Theme.OptionsGeneral.SelectShowScores, UIni.Ini.ShowScores, UIni.IShowScores, 'OPTION_VALUE_');
-  Self.AddSelectSlide(UThemes.Theme.OptionsGeneral.SelectSingScores, UIni.Ini.SingScores, UIni.ISingScores, 'OPTION_VALUE_');
+  Self.AddSelectSlide(UThemes.Theme.OptionsGeneral.SelectSingScores, UIni.Ini.SingScores, UIni.Switch, 'OPTION_VALUE_');
   Self.AddSelectSlide(UThemes.Theme.OptionsGeneral.SelectFindUnsetMedley, UIni.Ini.FindUnsetMedley, UIni.Switch, 'OPTION_VALUE_');
   Self.AddButton(UThemes.Theme.OptionsGeneral.ButtonExit);
   Self.AddText(UThemes.Theme.OptionsGeneral.LanguageDesc);

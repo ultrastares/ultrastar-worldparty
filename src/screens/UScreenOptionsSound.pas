@@ -119,10 +119,10 @@ begin
   inherited Create;
 
   LoadFromTheme(Theme.OptionsSound);
-  AddSelectSlide(Theme.OptionsSound.SelectSlideVoicePassthrough, UIni.Ini.VoicePassthrough, UIni.IVoicePassthrough, 'OPTION_VALUE_');
+  Self.AddSelectSlide(UThemes.Theme.OptionsSound.SelectSlideVoicePassthrough, UIni.Ini.VoicePassthrough, UIni.Switch, 'OPTION_VALUE_');
   AddSelectSlide(Theme.OptionsSound.SelectBackgroundMusic, UIni.Ini.MusicVolume, UIni.IBGMusic);
-  AddSelectSlide(Theme.OptionsSound.SelectClickAssist, UIni.Ini.ClickAssist, UIni.IClickAssist, 'OPTION_VALUE_');
-  AddSelectSlide(Theme.OptionsSound.SelectBeatClick, UIni.Ini.BeatClick, UIni.IBeatClick, 'OPTION_VALUE_');
+  Self.AddSelectSlide(UThemes.Theme.OptionsSound.SelectClickAssist, UIni.Ini.ClickAssist, UIni.Switch, 'OPTION_VALUE_');
+  Self.AddSelectSlide(UThemes.Theme.OptionsSound.SelectBeatClick, UIni.Ini.BeatClick, UIni.Switch, 'OPTION_VALUE_');
   IMusicAutoGainTranslated := UIni.IMusicAutoGain;
   for I := 1 to High(UIni.IMusicAutoGain) do
     IMusicAutoGainTranslated[I] := 'GAIN_'+IMusicAutoGainTranslated[I];
