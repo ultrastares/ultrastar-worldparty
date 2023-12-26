@@ -1,8 +1,8 @@
 {*
     UltraStar WorldParty - Karaoke Game
-	
-	UltraStar WorldParty is the legal property of its developers, 
-	whose names	are too numerous to list here. Please refer to the 
+
+	UltraStar WorldParty is the legal property of its developers,
+	whose names	are too numerous to list here. Please refer to the
 	COPYRIGHT file distributed with this source distribution.
 
     This program is free software: you can redistribute it and/or modify
@@ -16,7 +16,7 @@
     GNU General Public License for more details.
 
     You should have received a copy of the GNU General Public License
-    along with this program. Check "LICENSE" file. If not, see 
+    along with this program. Check "LICENSE" file. If not, see
 	<http://www.gnu.org/licenses/>.
  *}
 
@@ -39,6 +39,7 @@ uses
 implementation
 
 uses
+  Math,
   UMain,
   UIni,
   ULog,
@@ -360,6 +361,7 @@ var
   DeviceInfo: BASS_DEVICEINFO;
   SourceIndex:  integer;
   RecordInfo: BASS_RECORDINFO;
+  Channels: byte;
 begin
   result := false;
 
@@ -399,21 +401,21 @@ begin
       FillChar(RecordInfo, SizeOf(RecordInfo), 0);
       // retrieve recording device info
       BASS_RecordGetInfo(RecordInfo);
-
+      Channels := EnsureRange(Hi(Hi(RecordInfo.formats)), 1, 32);
       // check if BASS has capture-freq. info
       if (RecordInfo.freq > 0) then
       begin
         // use current input sample rate (available only on Windows Vista and OSX).
         // Recording at this rate will give the best quality and performance, as no resampling is required.
         // FIXME: does BASS use LSB/MSB or system integer values for 16bit?
-        BassDevice.AudioFormat := TAudioFormatInfo.Create(2, RecordInfo.freq, asfS16)
+        BassDevice.AudioFormat := TAudioFormatInfo.Create(Channels, RecordInfo.freq, asfS16)
       end
       else
       begin
         // BASS does not provide an explizit input channel count (except BASS_RECORDINFO.formats)
         // but it doesn't fail if we use stereo input on a mono device
         // -> use stereo by default
-        BassDevice.AudioFormat := TAudioFormatInfo.Create(2, 44100, asfS16)
+        BassDevice.AudioFormat := TAudioFormatInfo.Create(Channels, 44100, asfS16)
       end;
 
       // get info if multiple input-sources can be selected at once
@@ -455,7 +457,7 @@ begin
         if ((SourceName = nil) and (SourceIndex = 1) and (Pos('USBMIC Serial#', Descr) > 0)) then
           SourceName := 'Microphone'
         {$ENDIF}
-        
+
         if (SourceName = nil) then
           break;
 
