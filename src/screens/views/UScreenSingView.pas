@@ -1237,8 +1237,8 @@ begin
   end
   else if not(lastVolume=1) and not(lastVolume=0) then
   begin //changing volume is slow, so do not reset volume every frame
-    AudioPlayback.SetVolume(ISongVolumeVals[Ini.SongVolume]);
-    lastVolume:=ISongVolumeVals[Ini.SongVolume];
+    UMusic.AudioPlayback.SetVolume(UIni.PercentageValues[UIni.Ini.SongVolume]);
+    lastVolume := UIni.PercentageValues[UIni.Ini.SongVolume];
   end;
 
   // swap static textures to current screen ones

@@ -842,7 +842,7 @@ begin
     StaticLevel[Player]          := AddStatic(Theme.Score.StaticLevel[Player]);
     StaticLevelRound[Player]     := AddStatic(Theme.Score.StaticLevelRound[Player]);
 
-    AddButton(Theme.Score.ButtonContinue); 
+    AddButton(Theme.Score.ButtonContinue);
 
     // ######################
     // Score screen textures
@@ -1819,14 +1819,14 @@ begin
         if (Ini.PreviewFading = 0) then
         begin
           // music fade disabled: start with full volume
-          AudioPlayback.SetVolume(ISongVolumeVals[Ini.SongVolume]);
+          UMusic.AudioPlayback.SetVolume(UIni.PercentageValues[UIni.Ini.SongVolume]);
           AudioPlayback.Play()
         end
         else
         begin
           // music fade enabled: start muted and fade-in
           AudioPlayback.SetVolume(0);
-          AudioPlayback.FadeIn(Ini.PreviewFading, ISongVolumeVals[Ini.SongVolume]);
+          UMusic.AudioPlayback.FadeIn(UIni.Ini.PreviewFading, UIni.PercentageValues[UIni.Ini.SongVolume]);
         end;
       end;
     end;

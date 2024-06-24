@@ -1627,14 +1627,14 @@ begin
     if Ini.PreviewFading = 0 then
     begin
       // music fade disabled: start with full volume
-      AudioPlayback.SetVolume(ISongVolumeVals[Ini.SongVolume]);
+      UMusic.AudioPlayback.SetVolume(UIni.PercentageValues[UIni.Ini.SongVolume]);
       AudioPlayback.Play()
     end
     else
     begin
       // music fade enabled: start muted and fade-in
       AudioPlayback.SetVolume(0);
-      AudioPlayback.FadeIn(Ini.PreviewFading, ISongVolumeVals[Ini.SongVolume]);
+      UMusic.AudioPlayback.FadeIn(UIni.Ini.PreviewFading, UIni.PercentageValues[UIni.Ini.SongVolume]);
     end;
 
     if (UIni.Ini.VideoPreview = 1) and Song.Video.IsSet() then

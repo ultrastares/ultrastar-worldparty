@@ -1013,7 +1013,7 @@ procedure TSoundLibrary.StartBgMusic();
 begin
   if (TBackgroundMusicOption(Ini.MusicVolume) <> bmoOff) and not (Soundlib.BGMusic.Status = ssPlaying) then
   begin
-    SoundLib.BGMusic.SetVolume(IBGMusicVolumeVals[Ini.MusicVolume]);
+    SoundLib.BGMusic.SetVolume(UIni.PercentageValues[UIni.Ini.MusicVolume]);
     AudioPlayback.PlaySound(Soundlib.BGMusic);
   end;
 end;

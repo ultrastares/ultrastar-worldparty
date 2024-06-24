@@ -112,6 +112,7 @@ end;
 
 constructor TScreenOptionsSound.Create;
 var
+  PercentageTranslated: array[0..10] of UTF8String;
   IMusicAutoGainTranslated: array[0..3] of UTF8String;
   IPreviewFadingTranslated: array[0..5] of UTF8String;
   I: integer;
@@ -120,8 +121,9 @@ begin
 
   LoadFromTheme(Theme.OptionsSound);
   AddSelectSlide(Theme.OptionsSound.SelectSlideVoicePassthrough, UIni.Ini.VoicePassthrough, UIni.IVoicePassthrough, 'OPTION_VALUE_');
-  IBGMusic[0] := ULanguage.Language.Translate('OPTION_VALUE_OFF');
-  AddSelectSlide(Theme.OptionsSound.SelectBackgroundMusic, UIni.Ini.MusicVolume, UIni.IBGMusic);
+  PercentageTranslated := UIni.Percentage;
+  PercentageTranslated[0] := ULanguage.Language.Translate('OPTION_VALUE_OFF');
+  Self.AddSelectSlide(UThemes.Theme.OptionsSound.SelectBackgroundMusic, UIni.Ini.MusicVolume, PercentageTranslated);
   AddSelectSlide(Theme.OptionsSound.SelectClickAssist, UIni.Ini.ClickAssist, UIni.IClickAssist, 'OPTION_VALUE_');
   AddSelectSlide(Theme.OptionsSound.SelectBeatClick, UIni.Ini.BeatClick, UIni.IBeatClick, 'OPTION_VALUE_');
   IMusicAutoGainTranslated := UIni.IMusicAutoGain;
@@ -129,8 +131,7 @@ begin
     IMusicAutoGainTranslated[I] := 'GAIN_'+IMusicAutoGainTranslated[I];
 
   AddSelectSlide(Theme.OptionsSound.SelectSlideMusicAutoGain, UIni.Ini.MusicAutoGain, IMusicAutoGainTranslated, 'OPTION_VALUE_');
-  ISongVolume[0] := ULanguage.Language.Translate('OPTION_VALUE_OFF');
-  AddSelectSlide(Theme.OptionsSound.SelectSlideSongVolume, UIni.Ini.SongVolume, UIni.ISongVolume);
+  Self.AddSelectSlide(UThemes.Theme.OptionsSound.SelectSlideSongVolume, UIni.Ini.SongVolume, PercentageTranslated);
   IPreviewFadingTranslated[0] := ULanguage.Language.Translate('OPTION_VALUE_OFF');
   IPreviewFadingTranslated[1] := '1 '+LowerCase(ULanguage.Language.Translate('OPTION_VALUE_SEC'));
   IPreviewFadingTranslated[2] := '2 '+LowerCase(ULanguage.Language.Translate('OPTION_VALUE_SECS'));
