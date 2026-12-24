@@ -1726,7 +1726,6 @@ begin
   if not Assigned(UGraphic.ScreenPlayerSelector) then
     UGraphic.ScreenPlayerSelector := TScreenPlayerSelector.Create();
 
-  UGraphic.ScreenPlayerSelector.OpenedInOptions := false;
   Self.FadeTo(@UGraphic.ScreenPlayerSelector);
 end;
 

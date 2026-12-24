@@ -74,6 +74,7 @@ const
   DEFAULT_RESOLUTION = '800x600';
   IMaxPlayerCount = 6;
   IPlayers: array[0..4] of UTF8String = ('1', '2', '3', '4', '6');
+  MaxProfiles = 99;
 
 type
 
@@ -222,6 +223,10 @@ type
       WebCamBrightness: integer;
       WebCamEffect:     integer;
 
+      ProfilesNames: array [0..MaxProfiles] of UTF8String;
+      ProfilesColors: array [0..MaxProfiles] of integer;
+      ProfilesLevels: array [0..MaxProfiles] of integer;
+      ProfilesAvatars: array [0..MaxProfiles] of integer;
       // default encoding for texts (lyrics, song-name, ...)
       DefaultEncoding: TEncoding;
 
@@ -235,6 +240,12 @@ type
         Colors: array of integer;
         Levels: array of integer;
         AvatarButtonsMd5: array of string;
+        Avatars: array of integer
+      );
+      procedure SaveProfiles(
+        Names: array of UTF8String;
+        Colors: array of integer;
+        Levels: array of integer;
         Avatars: array of integer
       );
       procedure SaveTeamColors();
@@ -826,6 +837,7 @@ var
   IShowWebScore: array of UTF8String;
   LanguageIsoCode: integer;
   Lang, FallbackLang: string;
+  Profile: TStringDynArray;
 begin
   GamePath := Platform.GetGameUserPath;
 
@@ -1037,7 +1049,17 @@ begin
   WebCamBrightness := ReadArrayIndex(IWebcamBrightness, IniFile, 'Webcam', 'Brightness', IGNORE_INDEX, '0');
   WebCamEffect := IniFile.ReadInteger('Webcam', 'Effect', 0);
 
-//  JukeboxSongMenu := ReadArrayIndex(IJukeboxSongMenu, IniFile, 'Jukebox', 'JukeboxSongMenu', IGNORE_INDEX, 'On');
+  for I := 0 to MaxProfiles do
+  begin
+      Profile := SplitString(IniFile.ReadString('Profiles', 'Profile' + IntToStr(I + 1), ''), '|');
+      if Length(Profile) = 4 then
+      begin
+        ProfilesNames[I] := Profile[0];
+        ProfilesColors[I] := StrToInt(Profile[1]);
+        ProfilesLevels[I] := StrToInt(Profile[2]);
+        ProfilesAvatars[I] := StrToInt(Profile[3]);
+      end
+  end;
 
   LoadPaths(IniFile);
 
@@ -1315,24 +1337,52 @@ var
   I, J: integer;
   PlayerNumber: string;
 begin
+  Self.Players := TotalNumber;
+  for I := 0 to IMaxPlayerCount - 1 do
+  begin
+    Self.Name[I] := Names[I];
+    Self.PlayerAvatar[I] := AvatarButtonsMd5[Avatars[I]];
+    Self.PlayerColor[I] := Colors[I];
+    Self.PlayerLevel[I] := Levels[I];
+    Self.SingColor[I] := Colors[I];
+  end;
   if not Filename.IsReadOnly() then
   begin
-    Self.Players := TotalNumber;
     IniFile := TIniFile.Create(Filename.ToNative);
-    IniFile.WriteString('Game', 'Players', IPlayers[Players]);
+    IniFile.WriteString('General', 'Players', IPlayers[Players]);
     for I := 1 to IMaxPlayerCount do
     begin
       J := I - 1;
-      Self.Name[J] := Names[J];
-      Self.PlayerAvatar[J] := AvatarButtonsMd5[Avatars[J]];
-      Self.PlayerColor[J] := Colors[J];
-      Self.PlayerLevel[J] := Levels[J];
-      Self.SingColor[J] := Colors[J];
       PlayerNumber := 'P' + IntToStr(I);
       IniFile.WriteString('Name', PlayerNumber, Self.Name[J]);
       IniFile.WriteString('PlayerAvatar', PlayerNumber, Self.PlayerAvatar[J]);
       IniFile.WriteString('PlayerColor', PlayerNumber, IntToStr(Self.PlayerColor[J]));
       IniFile.WriteInteger('PlayerLevel', PlayerNumber, Levels[J]);
+    end;
+    IniFile.Free();
+  end;
+end;
+
+procedure TIni.SaveProfiles(
+  Names: array of UTF8String;
+  Colors: array of integer;
+  Levels: array of integer;
+  Avatars: array of integer
+);
+var
+  IniFile: TIniFile;
+  I: integer;
+begin
+  if not Filename.IsReadOnly() then
+  begin
+    IniFile := TIniFile.Create(Filename.ToNative());
+    for I := 0 to MaxProfiles do
+    begin
+      Self.ProfilesNames[I] := Names[I];
+      Self.ProfilesColors[I] := Colors[I];
+      Self.ProfilesLevels[I] := Levels[I];
+      Self.ProfilesAvatars[I] := Avatars[I];
+      IniFile.WriteString('Profiles', 'Profile' + IntToStr(I + 1), Names[I] + '|' + IntToStr(Colors[I]) + '|' + IntToStr(Levels[I]) + '|' + IntToStr(Avatars[I]));
     end;
     IniFile.Free();
   end;

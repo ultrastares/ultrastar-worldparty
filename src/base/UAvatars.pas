@@ -140,24 +140,24 @@ var
   Col: TRGB;
   I, J: Integer;
 begin
-  if not Party then
-    for I := 0 to Self.Avatars.Count - 1 do
-    begin
-      Avatar := TAvatar(Self.Avatars[I]);
-      J := UCommon.GetArrayIndex(UIni.Ini.PlayerAvatar, Avatar.MD5);
-      if J <> -1 then
-        Self.AvatarPlayerTextures[J + 1] := Avatar.Texture;
-    end;
-
-  for I := 1 to High(Self.AvatarPlayerTextures) do
-    if Party or (Self.AvatarPlayerTextures[I].TexNum = 0) then
-    begin
-      Self.AvatarPlayerTextures[I] := Self.AvatarPlayerNoTextures[I];
-      Col := UThemes.GetPlayerColor(UIni.Ini.PlayerColor[I]);
-      Self.AvatarPlayerTextures[I].ColR := Col.R;
-      Self.AvatarPlayerTextures[I].ColG := Col.G;
-      Self.AvatarPlayerTextures[I].ColB := Col.B;
-    end;
+  for I := 0 to High(Self.AvatarPlayerTextures) - 1 do
+  begin
+    Self.AvatarPlayerTextures[I + 1] := Self.AvatarPlayerNoTextures[I + 1];
+    Col := UThemes.GetPlayerColor(UIni.Ini.PlayerColor[I]);
+    Self.AvatarPlayerTextures[I + 1].ColR := Col.R;
+    Self.AvatarPlayerTextures[I + 1].ColG := Col.G;
+    Self.AvatarPlayerTextures[I + 1].ColB := Col.B;
+    if not Party then
+      for J := 0 to Self.Avatars.Count - 1 do
+      begin
+        Avatar := TAvatar(Self.Avatars[J]);
+        if UIni.Ini.PlayerAvatar[I] = Avatar.MD5 then
+        begin
+          Self.AvatarPlayerTextures[I + 1] := Avatar.Texture;
+          Break;
+        end;
+      end;
+  end;
 
   UThemes.LoadPlayersColors();
   UThemes.Theme.ThemeScoreLoad();

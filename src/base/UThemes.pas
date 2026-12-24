@@ -266,8 +266,10 @@ type
     PlayerSelectCurrent: TThemeButton;
 
     SelectPlayersCount:  TThemeSelectSlide;
+    SelectProfile:       TThemeSelectSlide;
     SelectPlayerColor:   TThemeSelectSlide;
     SelectPlayerLevel:   TThemeSelectSlide;
+    SaveProfileButton:   TThemeButton;
     SingButton: TThemeButton;
     ExitButton: TThemeButton;
   end;
@@ -972,7 +974,17 @@ type
   end;
 
   TThemeOptionsProfiles = class(TThemeBasic)
-    ButtonExit:           TThemeButton;
+    SelectProfile: TThemeSelectSlide;
+    ButtonName: TThemeButton;
+    SelectColor: TThemeSelectSlide;
+    SelectLevel: TThemeSelectSlide;
+    TextAvatar: TThemeText;
+    ButtonAvatar: TThemeButton;
+    ProfileDesc: TThemeText;
+    NameDesc: TThemeText;
+    ColorDesc: TThemeText;
+    LevelDesc: TThemeText;
+    ButtonExit: TThemeButton;
   end;
 
   TThemeOptionsSongdirs = class(TThemeBasic)
@@ -1344,17 +1356,17 @@ type
     OptionsWebcam:          TThemeOptionsWebcam;
     OptionsProfiles:        TThemeOptionsProfiles;
     OptionsSongdirs:        TThemeOptionsSongdirs;
-	
+
     //error and check popup
     ErrorPopup:             TThemeError;
     CheckPopup:             TThemeCheck;
     InsertUserPopup:        TThemeInsertUser;
     SendScorePopup:         TThemeSendScore;
     ScoreDownloadPopup:     TThemeScoreDownload;
-	
+
     //ScreenSong extensions
     SongMenu:               TThemeSongMenu;
-	
+
     //Party Screens:
     PartyNewRound:          TThemePartyNewRound;
     PartyScore:             TThemePartyScore;
@@ -1714,8 +1726,10 @@ begin
       Self.ThemeLoadButton(Self.PlayerSelector.ExitButton, 'NamePlayerExitButton');
 
       ThemeLoadSelectSlide(PlayerSelector.SelectPlayersCount, 'NameSelectPlayerCount');
+      ThemeLoadSelectSlide(PlayerSelector.SelectProfile, 'NameSelectProfile');
       ThemeLoadSelectSlide(PlayerSelector.SelectPlayerColor, 'NameSelectPlayerColor');
       ThemeLoadSelectSlide(PlayerSelector.SelectPlayerLevel, 'NameSelectPlayerLevel');
+      ThemeLoadButton(PlayerSelector.SaveProfileButton, 'NameSaveProfileButton');
 
       for I := 0 to UIni.IMaxPlayerCount-1 do
       begin
@@ -2294,8 +2308,18 @@ begin
       ThemeLoadText(OptionsWebcam.EffectDesc,                    'OptionsWebcamEffectDesc');
       Self.ThemeLoadPosition(Self.OptionsWebcam.Preview,         'OptionsWebcamPreview');
       //Options Profiles
-	    ThemeLoadBasic(OptionsProfiles,                          'OptionsProfiles');
-	    ThemeLoadButton(OptionsProfiles.ButtonExit,              'OptionsProfilesButtonExit');
+	    Self.ThemeLoadBasic(Self.OptionsProfiles, 'OptionsProfiles');
+      Self.ThemeLoadSelectSlide(Self.OptionsProfiles.SelectProfile, 'OptionsProfilesSelectProfile');
+      Self.ThemeLoadButton(Self.OptionsProfiles.ButtonName, 'OptionsProfilesButtonName');
+      Self.ThemeLoadSelectSlide(Self.OptionsProfiles.SelectColor, 'OptionsProfilesSelectColor');
+      Self.ThemeLoadSelectSlide(Self.OptionsProfiles.SelectLevel, 'OptionsProfilesSelectLevel');
+      Self.ThemeLoadText(Self.OptionsProfiles.TextAvatar, 'OptionsProfilesTextAvatar');
+      Self.ThemeLoadButton(Self.OptionsProfiles.ButtonAvatar, 'OptionsProfilesButtonAvatar');
+      Self.ThemeLoadText(Self.OptionsProfiles.ProfileDesc, 'OptionsProfilesProfileDesc');
+      Self.ThemeLoadText(Self.OptionsProfiles.NameDesc, 'OptionsProfilesNameDesc');
+      Self.ThemeLoadText(Self.OptionsProfiles.ColorDesc, 'OptionsProfilesColorDesc');
+      Self.ThemeLoadText(Self.OptionsProfiles.LevelDesc, 'OptionsProfilesLevelDesc');
+      Self.ThemeLoadButton(Self.OptionsProfiles.ButtonExit, 'OptionsProfilesButtonExit');
 
       //Options Songdirs
 	    ThemeLoadBasic(OptionsSongdirs,                         'OptionsSongdirs');

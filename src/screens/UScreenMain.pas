@@ -68,7 +68,6 @@ uses
   USongs,
   ULanguage,
   UParty,
-  UScreenPlayerSelector,
   UScreenSong,
   UScreenPartyOptions,
   UScreenJukeboxPlaylist,
