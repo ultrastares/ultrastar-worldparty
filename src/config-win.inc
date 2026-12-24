@@ -29,7 +29,7 @@
   LUA_VERSION_MINOR   = '1';
   LUA_VERSION_MAJOR   = '5';
   LUA_VERSION         = '5.1.5';
-  LUA_INTEGER_BITS    = 32;
+  LUA_INTEGER_BITS    = 64;
 {$IFEND}
 
 //the required DLLs can be downloaded here: https://ffmpeg.zeranoe.com/builds/win32/shared/

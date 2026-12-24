@@ -32,6 +32,9 @@ extern "C" {
         char aspectCorrection;
         float easterEgg;
         char shuffleEnabled;
+        #if (PROJECTM_VERSION_INT >= 2000000)
+        char softCutRatingsEnabled;
+        #endif
         
         #if (PROJECTM_VERSION_INT >= 3000000)
         float waveScale;

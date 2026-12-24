@@ -65,10 +65,12 @@ var
 implementation
 
 uses
+  SysUtils,
   opencv_core,
   opencv_imgproc,
   UCommon,
-  UIni;
+  UIni,
+  ULog;
 
 constructor TWebcam.Create;
 begin
@@ -100,6 +102,19 @@ var
 begin
   Self.Release();
   if UIni.Ini.WebCamID <> 0 then
+  begin
+    if not Assigned(cvCreateCameraCapture) or not Assigned(cvReleaseCapture) or
+       not Assigned(cvQueryFrame) or not Assigned(cvSetCaptureProperty) or
+       not Assigned(cvCreateImage) or not Assigned(cvReleaseImage) or
+       not Assigned(cvCloneImage) or not Assigned(cvAbsDiff) or
+       not Assigned(cvAddS) or not Assigned(cvNot) or not Assigned(cvFlip) or
+       not Assigned(cvCvtColor) or not Assigned(cvThreshold) or
+       not Assigned(cvEqualizeHist) or not Assigned(cvDilate) or
+       not Assigned(cvCanny) or not Assigned(cvSmooth) or not Assigned(cvErode) then
+    begin
+      Log.LogError('Required OpenCV functions could not be loaded', 'TWebcam.Restart');
+      Exit;
+    end;
     try
       Self.Capture := cvCreateCameraCapture(UIni.Ini.WebCamID - 1);
       if Self.Capture <> nil then
@@ -111,8 +126,13 @@ begin
         Self.Enabled := true;
       end;
     except
-      Self.Enabled := false;
+      on E: Exception do
+      begin
+        Self.Enabled := false;
+        Log.LogError(E.Message, 'TWebcam.Restart');
+      end;
     end;
+  end;
 end;
 
 class function TWebcam.CaptureThread(Data: Pointer): integer; cdecl; static;
@@ -128,7 +148,9 @@ begin
   while Self.Enabled do
   begin
     SDL_UnlockMutex(Self.Mutex);
-    WebcamFrame := cvCloneImage(cvQueryFrame(Self.Capture));
+    WebcamFrame := cvQueryFrame(Self.Capture);
+    if WebcamFrame <> nil then
+      WebcamFrame := cvCloneImage(WebcamFrame);
     SDL_LockMutex(Self.Mutex);
     if WebcamFrame <> nil then
     begin

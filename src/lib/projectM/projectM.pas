@@ -162,6 +162,9 @@ type
     aspectCorrection: byte;
     easterEgg: cfloat;
     shuffleEnabled: byte;
+    {$IF PROJECTM_VERSION >= 2000000}
+    softCutRatingsEnabled: byte;
+    {$IFEND}
 
     softCutDuration: cfloat;
     hardCutDuration: cfloat;

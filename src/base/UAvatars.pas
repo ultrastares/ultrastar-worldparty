@@ -98,7 +98,7 @@ begin
   inherited Create();
   Self.Avatars := TFPList.Create();
   I := 1;
-  for Extension in ['jpg', 'png'] do
+  for Extension in TStringArray.Create('jpg', 'png') do
   begin
     Iterator := UFilesystem.FileSystem.FileFind(UPathUtils.AvatarsPath.Append('*.' + Extension), 0);
     while Iterator.HasNext() do

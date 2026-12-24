@@ -876,7 +876,8 @@ begin
       end;
   end;
 
-  BASS_FXSetParameters(DWORD(EngineData), @FxGain);
+  if not BASS_FXSetParameters(PHFX(EngineData)^, @FxGain) then
+    Log.LogError('BASS_FXSetParameters: ' + BassCore.ErrorGetString(), 'TReplayGain_Bass.Init');
 end;
 
 function TReplayGain_Bass.GetName: String;

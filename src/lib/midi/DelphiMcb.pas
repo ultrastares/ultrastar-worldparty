@@ -26,9 +26,9 @@ uses
 procedure MidiHandler(
       hMidiIn: HMidiIn;
       wMsg: uint;
-      dwInstance: dword;
-      dwParam1: dword;
-      dwParam2: dword); stdcall; export;
+      dwInstance: DWORD_PTR;
+      dwParam1: DWORD_PTR;
+      dwParam2: DWORD_PTR); stdcall; export;
 
 function CircbufPutEvent(PBuffer: PCircularBuffer; PTheEvent: PMidiBufferItem): boolean; stdcall; export;
 
@@ -67,9 +67,9 @@ end;
 procedure MidiHandler(
       hMidiIn: HMidiIn;
       wMsg: dword;
-      dwInstance: dword;
-      dwParam1: dword;
-      dwParam2: dword); stdcall;
+      dwInstance: DWORD_PTR;
+      dwParam1: DWORD_PTR;
+      dwParam2: DWORD_PTR); stdcall;
 var
   thisEvent: TMidiBufferItem;
   thisCtlInfo: PMidiCtlInfo;
@@ -97,15 +97,17 @@ begin
         specified for MidiInOpen. Use this to get the buffer address
         and window handle for the Midi control }
         thisCtlInfo := PMidiCtlInfo(dwInstance);
+        if thisCtlInfo = nil then
+          Exit;
         thisBuffer := thisCtlInfo^.PBuffer;
 
         { Screen out short messages if we've been asked to }
         if ((wMsg <> mim_Data) or (thisCtlInfo^.SysexOnly = false))
-          and (thisCtlInfo <> nil) and (thisBuffer <> nil) then
+          and (thisBuffer <> nil) then
         begin
           with thisEvent do
           begin
-            timestamp := dwParam2;
+            timestamp := DWORD(dwParam2);
             if (wMsg = mim_Longdata) or (wMsg = mim_Longerror) then
             begin
               data := 0;
@@ -113,7 +115,7 @@ begin
             end
             else
             begin
-              data := dwParam1;
+              data := DWORD(dwParam1);
               sysex := nil;
             end;
           end;

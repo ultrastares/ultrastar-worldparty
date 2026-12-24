@@ -1,0 +1,11 @@
+--- a/src/libprojectM/projectM.cpp
++++ b/src/libprojectM/projectM.cpp
+@@ -93,6 +93,8 @@ projectM::~projectM()
+     printf("p");
+     std::cout << std::endl;
+     #endif
++    m_activePreset.reset();
++    m_activePreset2.reset();
+     destroyPresetTools();
+ 
+     if ( renderer )
