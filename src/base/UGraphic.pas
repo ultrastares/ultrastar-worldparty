@@ -125,62 +125,62 @@ var
   HasValidPosition:     boolean;
   HasValidSize:         boolean;
 
-  ScreenLoading:      TScreenLoading;
-  ScreenMain:         TScreenMain;
-  ScreenPlayerSelector: TScreenPlayerSelector;
-  ScreenSong:         TScreenSong;
-  ScreenSing:         TScreenSingController;
+  ScreenLoading:            TScreenLoading = nil;
+  ScreenMain:               TScreenMain = nil;
+  ScreenPlayerSelector:     TScreenPlayerSelector = nil;
+  ScreenSong:               TScreenSong = nil;
+  ScreenSing:               TScreenSingController = nil;
 
-  ScreenJukebox:         TScreenJukebox;
-  ScreenJukeboxOptions:  TScreenJukeboxOptions;
-  ScreenJukeboxPlaylist: TScreenJukeboxPlaylist;
+  ScreenJukebox:            TScreenJukebox = nil;
+  ScreenJukeboxOptions:     TScreenJukeboxOptions = nil;
+  ScreenJukeboxPlaylist:    TScreenJukeboxPlaylist = nil;
 
-  ScreenScore:        TScreenScore;
-  ScreenTop10:        TScreenTop10;
-  ScreenOptions:          TScreenOptions;
-  ScreenOptionsGeneral:   TScreenOptionsGeneral;
-  ScreenOptionsGraphics:  TScreenOptionsGraphics;
-  ScreenOptionsSound:     TScreenOptionsSound;
-  ScreenOptionsLyrics:    TScreenOptionsLyrics;
-  ScreenOptionsThemes:    TScreenOptionsThemes;
-  ScreenOptionsMicrophones:    TScreenOptionsMicrophones;
-  ScreenOptionsAdvanced:  TScreenOptionsAdvanced;
-  ScreenOptionsNetwork:   TScreenOptionsNetwork;
-  ScreenOptionsWebcam:    TScreenOptionsWebcam;
-  ScreenOptionsProfiles:  TScreenOptionsProfiles;
-  ScreenOptionsSongdirs:  TScreenOptionsSongdirs;
-  ScreenOpen:         TScreenOpen;
-  ScreenAbout:        TScreenAbout;
-  ScreenDevelopers:   TScreenDevelopers;
+  ScreenScore:              TScreenScore = nil;
+  ScreenTop10:              TScreenTop10 = nil;
+  ScreenOptions:            TScreenOptions = nil;
+  ScreenOptionsGeneral:     TScreenOptionsGeneral = nil;
+  ScreenOptionsGraphics:    TScreenOptionsGraphics = nil;
+  ScreenOptionsSound:       TScreenOptionsSound = nil;
+  ScreenOptionsLyrics:      TScreenOptionsLyrics = nil;
+  ScreenOptionsThemes:      TScreenOptionsThemes = nil;
+  ScreenOptionsMicrophones: TScreenOptionsMicrophones = nil;
+  ScreenOptionsAdvanced:    TScreenOptionsAdvanced = nil;
+  ScreenOptionsNetwork:     TScreenOptionsNetwork = nil;
+  ScreenOptionsWebcam:      TScreenOptionsWebcam = nil;
+  ScreenOptionsProfiles:    TScreenOptionsProfiles = nil;
+  ScreenOptionsSongdirs:    TScreenOptionsSongdirs = nil;
+  ScreenOpen:               TScreenOpen = nil;
+  ScreenAbout:              TScreenAbout = nil;
+  ScreenDevelopers:         TScreenDevelopers = nil;
 
-  ScreenSongMenu:     TScreenSongMenu;
+  ScreenSongMenu:           TScreenSongMenu = nil;
 
   //Party Screens
   //ScreenSingModi:         TScreenSingModi;
-  ScreenPartyNewRound:    TScreenPartyNewRound;
-  ScreenPartyScore:       TScreenPartyScore;
-  ScreenPartyWin:         TScreenPartyWin;
-  ScreenPartyOptions:     TScreenPartyOptions;
-  ScreenPartyPlayer:      TScreenPartyPlayer;
-  ScreenPartyRounds:      TScreenPartyRounds;
+  ScreenPartyNewRound:      TScreenPartyNewRound = nil;
+  ScreenPartyScore:         TScreenPartyScore = nil;
+  ScreenPartyWin:           TScreenPartyWin = nil;
+  ScreenPartyOptions:       TScreenPartyOptions = nil;
+  ScreenPartyPlayer:        TScreenPartyPlayer = nil;
+  ScreenPartyRounds:        TScreenPartyRounds = nil;
 
   // Tournament
-  ScreenPartyTournamentRounds:   TScreenPartyTournamentRounds;
-  ScreenPartyTournamentPlayer:   TScreenPartyTournamentPlayer;
-  ScreenPartyTournamentOptions:  TScreenPartyTournamentOptions;
-  ScreenPartyTournamentWin:      TScreenPartyTournamentWin;
+  ScreenPartyTournamentRounds:   TScreenPartyTournamentRounds = nil;
+  ScreenPartyTournamentPlayer:   TScreenPartyTournamentPlayer = nil;
+  ScreenPartyTournamentOptions:  TScreenPartyTournamentOptions = nil;
+  ScreenPartyTournamentWin:      TScreenPartyTournamentWin = nil;
 
   //StatsScreens
-  ScreenStatMain:         TScreenStatMain;
-  ScreenStatDetail:       TScreenStatDetail;
+  ScreenStatMain:           TScreenStatMain = nil;
+  ScreenStatDetail:         TScreenStatDetail = nil;
 
   //popup mod
-  ScreenPopupCheck: TScreenPopupCheck;
-  ScreenPopupError: TScreenPopupError;
-  ScreenPopupInfo:  TScreenPopupInfo;
-  ScreenPopupInsertUser: TScreenPopupInsertUser;
-  ScreenPopupSendScore:  TScreenPopupSendScore;
-  ScreenPopupScoreDownload: TScreenPopupScoreDownload;
+  ScreenPopupCheck:         TScreenPopupCheck = nil;
+  ScreenPopupError:         TScreenPopupError = nil;
+  ScreenPopupInfo:          TScreenPopupInfo = nil;
+  ScreenPopupInsertUser:    TScreenPopupInsertUser = nil;
+  ScreenPopupSendScore:     TScreenPopupSendScore = nil;
+  ScreenPopupScoreDownload: TScreenPopupScoreDownload = nil;
 
   //Notes
   Tex_Left:        array[1..UIni.IMaxPlayerCount] of TTexture;   //rename to tex_note_left
@@ -362,7 +362,28 @@ end;
 
 procedure Finalize3D;
 begin
+ UnloadScreens;
+
+  if Assigned(Display) then
+    FreeAndNil(Display);
+
+  if Assigned(Texture) then
+    FreeAndNil(Texture);
+
   UnloadFontTextures;
+
+  if (glcontext <> nil) then
+  begin
+    SDL_GL_DeleteContext(glcontext);
+    glcontext := nil;
+  end;
+
+  if (Screen <> nil) then
+  begin
+    SDL_DestroyWindow(Screen);
+    Screen := nil;
+  end;
+
   SDL_QuitSubSystem(SDL_INIT_VIDEO);
 end;
 
@@ -371,6 +392,7 @@ var
   S:      string;
   W, H:   integer;
   X, Y:   integer; // offset for re-positioning
+  winW, winH, winX, winY: integer;
   Borderless, Fullscreen: boolean;
   Split: boolean;
   Disp: TSDL_DisplayMode;
@@ -458,12 +480,14 @@ NoDoubledResolution:
 
   if (screen = nil) then
   begin
-    Log.LogCritical('Creating window failed', 'SDL_SetVideoMode');
+    Log.LogCritical('Creating window failed' + SDL_GetError(), 'SDL_SetVideoMode');
+    Exit; // Exit in case of error
   end
   else
   begin
     X:=0; Y:=0;
-
+    SDL_GetWindowSize(Screen, @winW, @winH);
+	
     // check if created window has the desired size, otherwise override the config resolution value
     if SDL_GetWindowDisplayMode(screen, @Disp) = 0 then
     begin
@@ -478,13 +502,14 @@ NoDoubledResolution:
         Ini.SetResolution(Disp.w, Disp.h, false, true);
       end;
 
-      X := Disp.w - Screen.w;
-      Y := Disp.h - Screen.h;
+      X := Disp.w - WinW;
+      Y := Disp.h - WinH;
     end;
 
     // if screen is out of the visisble desktop area, move it back
     // this likely happens when creating a Window bigger than the possible desktop size
-    if (SDL_GetWindowFlags(screen) and SDL_WINDOW_FULLSCREEN = 0) and ((screen.x < 0) or (screen.Y < 0)) then
+	SDL_GetWindowPosition(screen, @winX, @winY);
+    if (SDL_GetWindowFlags(screen) and SDL_WINDOW_FULLSCREEN = 0) and ((winX < 0) or (winY < 0)) then
     begin
       // TODO: update SDL2
       //SDL_GetWindowBordersSize(screen, w, h, nil, nil);
@@ -512,8 +537,7 @@ NoDoubledResolution:
   // define virtual (Render) and real (Screen) screen size
   RenderW := 800;
   RenderH := 600;
-  ScreenW := Screen.w;
-  ScreenH := Screen.h;
+  SDL_GetWindowSize(Screen, @ScreenW, @ScreenH);
   // Activate Vertical synchronization (Limits FPS to 60, saving power in GPU)
   SDL_GL_SetSwapInterval(1); // VSYNC (currently Windows only)
 
@@ -676,8 +700,9 @@ begin
 
   if CurrentWindowMode = Mode_Fullscreen then
   begin
-    Screen.W := ScreenW;
-    Screen.H := ScreenH;
+    SDL_SetWindowFullscreen(Screen, SDL_WINDOW_FULLSCREEN);
+    SDL_SetWindowSize(Screen, ScreenW, ScreenH);
+    SDL_GetWindowSize(Screen, @ScreenW, @ScreenH);
   end
   else
   begin
@@ -708,6 +733,7 @@ end;
 { Free screen variables in all cases, with an instance or not }
 procedure UnloadScreens;
 begin
+  FreeAndNil(ScreenLoading);
   FreeAndNil(ScreenMain);
   FreeAndNil(ScreenPlayerSelector);
   FreeAndNil(ScreenSong);

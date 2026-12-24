@@ -55,12 +55,16 @@ var
   WebScoresPath:    IPath;
   SoundFontsPath:   IPath;
   AvatarsPath:      IPath;
+  ConfigPath:       IPath;
+  DatabasePath:     IPath;
 
 function FindPath(out PathResult: IPath; const RequestedPath: IPath; NeedsWritePermission: boolean): boolean;
 procedure InitializePaths();
 procedure InitializeSongPaths();
 procedure AddSongPath(const Path: IPath); overload;
 procedure AddSongPath(const Path: IPath; const bMakeDir: boolean); overload;
+function GetConfigFileName(): IPath;
+function GetDatabaseFileName(): IPath;
 
 implementation
 
@@ -127,6 +131,22 @@ end;
 procedure AddCoverPath(const Path: IPath);
 begin
   AddSpecialPath(CoverPaths, Path, true);
+end;
+
+function GetConfigFileName(): IPath;
+begin
+  if (ConfigPath <> nil) and (not ConfigPath.Equals(PATH_NONE)) then
+    Result := ConfigPath.Append('config.ini')
+  else
+    Result := Platform.GetGameUserPath().Append('config.ini');
+end;
+
+function GetDatabaseFileName(): IPath;
+begin
+  if (DatabasePath <> nil) and (not DatabasePath.Equals(PATH_NONE)) then
+    Result := DatabasePath.Append('Ultrastar.db')
+  else
+    Result := Platform.GetGameUserPath().Append('Ultrastar.db');
 end;
 
 (**

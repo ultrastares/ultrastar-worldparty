@@ -682,6 +682,7 @@ type
     StaticActualSongCover:      TThemeStatic;
     TextActualSongArtist:       TThemeText;
     TextActualSongTitle:        TThemeText;
+    TextActualSongDescription:  TThemeText;
 
     SongListUp:   TThemeButton;
     SongListDown: TThemeButton;
@@ -696,6 +697,9 @@ type
     SongMenuPlaylist:      TThemeButton;
     SongMenuTextTime:      TThemeText;
     SongMenuOptions:       TThemeButton;
+    SongMenuVolume: TThemeButton;
+    SongMenuVolumeUp: TThemeButton;
+    SongMenuVolumeDown: TThemeButton;
 
     //Jukebox SongOptions
     StaticSongOptionsBackground: TThemeStatic;
@@ -917,14 +921,16 @@ type
   end;
 
   TThemeOptionsAdvanced = class(TThemeBasic)
-    SelectDebug:          TThemeSelectSlide;
-    SelectOscilloscope:   TThemeSelectSlide;
-    SelectAskBeforeExit:  TThemeSelectSlide;
-    SelectOnSongClick:    TThemeSelectSlide;
-    SelectPartyPopup:     TThemeSelectSlide;
-    SelectTopScores:      TThemeSelectSlide;
+    SelectDebug:           TThemeSelectSlide;
+    SelectOscilloscope:    TThemeSelectSlide;
+    SelectAskBeforeExit:   TThemeSelectSlide;
+    SelectOnSongClick:     TThemeSelectSlide;
+    SelectPartyPopup:      TThemeSelectSlide;
+    SelectTopScores:       TThemeSelectSlide;
     SelectSingTimebarMode: TThemeSelectSlide;
-    ButtonExit:           TThemeButton;
+    ButtonRestoreConfig:   TThemeButton;
+    ButtonRestoreScores:   TThemeButton;
+    ButtonExit:            TThemeButton;
 
     DebugDesc:            TThemeText;
     OscilloscopeDesc:     TThemeText;
@@ -1774,6 +1780,7 @@ begin
       ThemeLoadStatic(Jukebox.StaticActualSongCover, 'JukeboxStaticActualSongCover');
       ThemeLoadText(Jukebox.TextActualSongArtist, 'JukeboxTextActualSongArtist');
       ThemeLoadText(Jukebox.TextActualSongTitle, 'JukeboxTextActualSongTitle');
+      ThemeLoadText(Jukebox.TextActualSongDescription, 'JukeboxTextActualSongDescription');
 
       ThemeLoadButton(Jukebox.SongListUp, 'JukeboxSongListUp');
       ThemeLoadButton(Jukebox.SongListDown, 'JukeboxSongListDown');
@@ -1790,6 +1797,9 @@ begin
       ThemeLoadButton(Jukebox.SongMenuPrevious, 'JukeboxSongMenuPrevious');
       ThemeLoadButton(Jukebox.SongMenuPlaylist, 'JukeboxSongMenuPlaylist');
       ThemeLoadButton(Jukebox.SongMenuOptions, 'JukeboxSongMenuOptions');
+      ThemeLoadButton(Jukebox.SongMenuVolume, 'JukeboxSongMenuVolume');
+      ThemeLoadButton(Jukebox.SongMenuVolumeUp, 'JukeboxSongMenuVolumeUp');
+      ThemeLoadButton(Jukebox.SongMenuVolumeDown, 'JukeboxSongMenuVolumeDown');
 
       // Jukebox SongOptions
       ThemeLoadStatic(Jukebox.StaticSongOptionsBackground, 'JukeboxSongOptionsBackground');
@@ -2252,14 +2262,16 @@ begin
       //Options Advanced
       ThemeLoadBasic(OptionsAdvanced, 'OptionsAdvanced');
 
-      ThemeLoadSelectSlide(OptionsAdvanced.SelectDebug,      	'OptionsAdvancedSelectDebug');
-      ThemeLoadSelectSlide(OptionsAdvanced.SelectOscilloscope,  'OptionsAdvancedSelectOscilloscope');
-      ThemeLoadSelectSlide(OptionsAdvanced.SelectOnSongClick,   'OptionsAdvancedSelectSlideOnSongClick');
-      ThemeLoadSelectSlide(OptionsAdvanced.SelectAskBeforeExit, 'OptionsAdvancedSelectAskBeforeExit');
-      ThemeLoadSelectSlide(OptionsAdvanced.SelectPartyPopup,    'OptionsAdvancedSelectPartyPopup');
-      ThemeLoadSelectSlide(OptionsAdvanced.SelectTopScores,     'OptionsAdvancedSelectTopScores');
+      ThemeLoadSelectSlide(OptionsAdvanced.SelectDebug,      	       'OptionsAdvancedSelectDebug');
+      ThemeLoadSelectSlide(OptionsAdvanced.SelectOscilloscope,         'OptionsAdvancedSelectOscilloscope');
+      ThemeLoadSelectSlide(OptionsAdvanced.SelectOnSongClick,          'OptionsAdvancedSelectSlideOnSongClick');
+      ThemeLoadSelectSlide(OptionsAdvanced.SelectAskBeforeExit,        'OptionsAdvancedSelectAskBeforeExit');
+      ThemeLoadSelectSlide(OptionsAdvanced.SelectPartyPopup,           'OptionsAdvancedSelectPartyPopup');
+      ThemeLoadSelectSlide(OptionsAdvanced.SelectTopScores,            'OptionsAdvancedSelectTopScores');
       ThemeLoadSelectSlide(Self.OptionsAdvanced.SelectSingTimebarMode, 'OptionsAdvancedSelectSingTimebarMode');
-      ThemeLoadButton     (OptionsAdvanced.ButtonExit,          'OptionsAdvancedButtonExit');
+      ThemeLoadButton     (OptionsAdvanced.ButtonRestoreConfig,        'OptionsAdvancedButtonRestoreConfig');
+      ThemeLoadButton     (OptionsAdvanced.ButtonRestoreScores,        'OptionsAdvancedButtonRestoreScores');
+      ThemeLoadButton     (OptionsAdvanced.ButtonExit,                 'OptionsAdvancedButtonExit');
 
       ThemeLoadText(OptionsAdvanced.DebugDesc,                  'OptionsAdvancedDebugDesc');
       ThemeLoadText(OptionsAdvanced.OscilloscopeDesc,           'OptionsAdvancedOscilloscopeDesc');

@@ -690,7 +690,7 @@ var
   CurrentMode, ModeIter, MaxMode: TSDL_DisplayMode;
   CurrentRes, ResString: string;
 begin
-  MaxFramerate := IniFile.ReadInteger('Graphics', 'MaxFramerate', 60);
+  MaxFramerate := IniFile.ReadInteger('Graphics', 'MaxFramerate', 100);
   // Screens
   Screens := ReadArrayIndex(IScreens, IniFile, 'Graphics', 'Screens', 0);
 
@@ -923,6 +923,9 @@ begin
 
   // ScreenFade
   ScreenFade := ReadArrayIndex(IScreenFade, IniFile, 'Graphics', 'ScreenFade', IGNORE_INDEX, 'On');
+
+  // Resolution (Window mode)
+  Resolution := ReadArrayIndex(IResolution, IniFile, 'Graphics', 'Resolution', IGNORE_INDEX, '1280x720');
 
   // TextureSize (aka CachedCoverSize)
   TextureSize := ReadArrayIndex(ITextureSize, IniFile, 'Graphics', 'TextureSize', IGNORE_INDEX, '256');

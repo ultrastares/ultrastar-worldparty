@@ -111,6 +111,8 @@ type
       fFilename: IPath;
 
       function GetVersion(): integer;
+      function GetSongID(const Artist, Title: UTF8String): Integer;
+      function PlayerAlreadyListed(Song: TSong; Difficulty: Integer; const PlayerName: UTF8String): Boolean;
       procedure SetVersion(Version: integer);
     public
       // Network
@@ -356,81 +358,48 @@ end;
  *)
 procedure TDataBaseSystem.ReadScore(Song: TSong);
 var
-  TableData:  TSQLiteUniTable;
   Difficulty: integer;
-  I: integer;
-  PlayerListed: boolean;
+  SongID: Integer;
+  Table: TSQLiteUniTable;
 begin
-  if not Assigned(ScoreDB) then
-    Exit;
+  if not Assigned(ScoreDB) then Exit;
 
-  TableData := nil;
+  SongID := GetSongID(Song.Artist, Song.Title);
+  if SongID = 0 then Exit;
+
+//Difficulty:
+// 0 - Easy
+// 1 - Medium
+// 2 - Hard
+// 3 - Training
+
+  for Difficulty := 0 to 3 do
+    SetLength(Song.Score[Difficulty], 0);
+
+  Table := ScoreDB.GetUniTable(
+    'SELECT [Difficulty], [Player], [Score], [Date] FROM [' + cUS_Scores + '] ' +
+    'WHERE [SongID] = ? ORDER BY [Score] DESC', [SongID]);
   try
-    // Search Song in DB
-    TableData := ScoreDB.GetUniTable(
-      'SELECT [Difficulty], [Player], [Score], [Date] FROM [' + cUS_Scores + '] ' +
-      'WHERE [SongID] = (' +
-        'SELECT [ID] FROM [' + cUS_Songs + '] ' +
-        'WHERE [Artist] = ? AND [Title] = ? ' +
-        'LIMIT 1) ' +
-      'ORDER BY [Score] DESC;', //no LIMIT! see filter below!
-      [Song.Artist, Song.Title]);
-
-    // Empty Old Scores
-    SetLength(Song.Score[0], 0); //easy
-    SetLength(Song.Score[1], 0); //medium
-    SetLength(Song.Score[2], 0); //hard
-
-    // Go through all Entrys
-    while (not TableData.EOF) do
+    while not Table.EOF do
     begin
-      // Add one Entry to Array
-      Difficulty := TableData.FieldAsInteger(TableData.FieldIndex['Difficulty']);
-      if ((Difficulty >= 0) and (Difficulty <= 2)) and
-         (Length(Song.Score[Difficulty]) < NUM_REC_TO_READ) then
+      Difficulty := Table.FieldAsInteger(0);
+      if (Difficulty in [0..3]) and (Length(Song.Score[Difficulty]) < NUM_REC_TO_READ) and
+         (not PlayerAlreadyListed(Song, Difficulty, Table.FieldByName['Player'])) then
       begin
-        //filter player
-        PlayerListed:=false;
-        if (Ini.TopScores = 1) then
+        SetLength(Song.Score[Difficulty], Length(Song.Score[Difficulty]) + 1);
+        with Song.Score[Difficulty, High(Song.Score[Difficulty])] do
         begin
-          if (Length(Song.Score[Difficulty])>0) then
-          begin
-            for I := 0 to Length(Song.Score[Difficulty]) - 1 do
-            begin
-              if (Song.Score[Difficulty, I].Name = TableData.FieldByName['Player']) then
-              begin
-                PlayerListed:=true;
-                break;
-              end;
-            end;
-          end;
-        end;
-
-        if not PlayerListed then
-        begin
-          SetLength(Song.Score[Difficulty], Length(Song.Score[Difficulty]) + 1);
-
-          Song.Score[Difficulty, High(Song.Score[Difficulty])].Name  :=
-            TableData.FieldByName['Player'];
-          Song.Score[Difficulty, High(Song.Score[Difficulty])].Score :=
-            TableData.FieldAsInteger(TableData.FieldIndex['Score']);
-          Song.Score[Difficulty, High(Song.Score[Difficulty])].Date :=
-            FormatDate(TableData.FieldAsInteger(TableData.FieldIndex['Date']));
+          Name := Table.FieldByName['Player'];
+          Score := Table.FieldAsInteger(2);
+          Date := FormatDate(Table.FieldAsInteger(3));
         end;
       end;
-
-      TableData.Next;
-    end; // while
-
-  except
-    for Difficulty := 0 to 2 do
-    begin
-      SetLength(Song.Score[Difficulty], 1);
-      Song.Score[Difficulty, 1].Name := 'Error Reading ScoreDB';
+      Table.Next;
     end;
+  finally
+    Table.Free;
   end;
 
-  TableData.Free;
 end;
 
 (**
@@ -448,9 +417,8 @@ begin
   //if (Score <= 0) then
   //  Exit;
 
-  TableData := nil;
-
   try
+    ScoreDB.BeginTransaction; 
 
     ID := ScoreDB.GetTableValue(
         'SELECT [ID] FROM [' + cUS_Songs + '] ' +
@@ -474,11 +442,14 @@ begin
       '(?, ?, ?, ?, ?);',
       [ID, Level, Name, Score, DateTimeToUnix(Now())]);
 
-  except on E: Exception do
-    Log.LogError(E.Message, 'TDataBaseSystem.AddScore');
-  end;
+    ScoreDB.Commit; //if everything is ok -> save score
 
-  TableData.Free;
+  except on E: Exception do
+    begin
+      ScoreDB.Rollback; // Revert in case of error
+      Log.LogError(E.Message, 'TDataBaseSystem.AddScore');
+    end;
+   end;
 end;
 
 (**
@@ -1181,110 +1152,118 @@ end;
  * Free the result-list with FreeStats() after usage to avoid memory leaks.
  *)
 function TDataBaseSystem.GetStats(Typ: TStatType; Count: byte; Page: cardinal; Reversed: boolean): TList;
+const
+  Queries: array[TStatType] of string = (
+    // Best Scores
+    'SELECT [Player], [Difficulty], [Score], [Artist], [Title], [Date] FROM [' + cUS_Scores + '] ' +
+    'INNER JOIN [' + cUS_Songs + '] ON ([SongID] = [ID]) ORDER BY [Score]',
+    // Best Singers
+    'SELECT [Player], ROUND(AVG([Score])) FROM [' + cUS_Scores + '] ' +
+    'GROUP BY [Player] HAVING COUNT(*) > 10 ORDER BY AVG([Score])',  // Added HAVING clause
+    // Most Sung Song
+    'SELECT [Artist], [Title], [TimesPlayed] FROM [' + cUS_Songs + '] ' +
+    'WHERE [TimesPlayed] > 0 ORDER BY [TimesPlayed]',  // Added WHERE clause
+    // Most Popular Band
+    'SELECT [Artist], SUM([TimesPlayed]) FROM [' + cUS_Songs + '] ' +
+    'GROUP BY [Artist] HAVING SUM([TimesPlayed]) > 0 ORDER BY SUM([TimesPlayed])'  // Added HAVING clause
+  );
 var
-  Query:     string;
+  Query: string;
   TableData: TSQLiteUniTable;
-  Stat:      TStatResult;
+  Stat: TStatResult;
 begin
   Result := nil;
+  if not Assigned(ScoreDB) then Exit;
 
-  if not Assigned(ScoreDB) then
-    Exit;
-
-  {Todo:  Add Prevention that only players with more than 5 scores are selected at type 2}
-
-  // Create query
-  case Typ of
-    stBestScores: begin
-      Query := 'SELECT [Player], [Difficulty], [Score], [Artist], [Title], [Date] FROM [' + cUS_Scores + '] ' +
-               'INNER JOIN [' + cUS_Songs + '] ON ([SongID] = [ID]) ORDER BY [Score]';
-    end;
-    stBestSingers: begin
-      Query := 'SELECT [Player], ROUND(AVG([Score])) FROM [' + cUS_Scores + '] ' +
-               'GROUP BY [Player] ORDER BY AVG([Score])';
-    end;
-    stMostSungSong: begin
-      Query := 'SELECT [Artist], [Title], [TimesPlayed] FROM [' + cUS_Songs + '] ' +
-               'ORDER BY [TimesPlayed]';
-    end;
-    stMostPopBand: begin
-      Query := 'SELECT [Artist], SUM([TimesPlayed]) FROM [' + cUS_Songs + '] ' +
-               'GROUP BY [Artist] ORDER BY SUM([TimesPlayed])';
-    end;
-  end;
-
-  // Add order direction
-  Query := Query + IfThen(Reversed, ' ASC', ' DESC');
-
-  // Add limit
-  Query := Query + ' LIMIT ' + InttoStr(Count * Page) + ', ' + InttoStr(Count) + ';';
-
-  // Execute query
   try
+    // Build the query
+    Query := Queries[Typ] + IfThen(Reversed, ' ASC', ' DESC') + 
+             ' LIMIT ' + IntToStr(Count * Page) + ', ' + IntToStr(Count) + ';';
+
+    // Execute query
     TableData := ScoreDB.GetUniTable(Query);
+    
+    // Create result list
+    Result := TList.Create;
+    
+    try
+      // Process results
+      while not TableData.EOF do
+      begin
+        case Typ of
+          stBestScores:
+            begin
+              Stat := TStatResultBestScores.Create;
+              with TStatResultBestScores(Stat) do
+              begin
+                Singer := TableData.Fields[0];
+                Difficulty := TableData.FieldAsInteger(1);
+                Score := TableData.FieldAsInteger(2);
+                SongArtist := TableData.Fields[3];
+                SongTitle := TableData.Fields[4];
+                Date := FormatDate(TableData.FieldAsInteger(5));
+              end;
+            end;
+            
+          stBestSingers:
+            begin
+              Stat := TStatResultBestSingers.Create;
+              with TStatResultBestSingers(Stat) do
+              begin
+                Player := TableData.Fields[0];
+                AverageScore := TableData.FieldAsInteger(1);
+              end;
+            end;
+            
+          stMostSungSong:
+            begin
+              Stat := TStatResultMostSungSong.Create;
+              with TStatResultMostSungSong(Stat) do
+              begin
+                Artist := TableData.Fields[0];
+                Title := TableData.Fields[1];
+                TimesSung := TableData.FieldAsInteger(2);
+              end;
+            end;
+            
+          stMostPopBand:
+            begin
+              Stat := TStatResultMostPopBand.Create;
+              with TStatResultMostPopBand(Stat) do
+              begin
+                ArtistName := TableData.Fields[0];
+                TimesSungTot := TableData.FieldAsInteger(1);
+              end;
+            end;
+        end;
+        
+        Stat.Typ := Typ;
+        Result.Add(Stat);
+        TableData.Next;
+      end;
+    except
+      on E: Exception do
+      begin
+        // Clean up if error occurs during processing
+        FreeStats(Result);
+        Result := nil;
+        raise; // Re-raise the exception
+      end;
+    end;
+    
   except
     on E: Exception do
     begin
       Log.LogError(E.Message, 'TDataBaseSystem.GetStats');
-      Exit;
+      if Assigned(Result) then
+        FreeStats(Result);
+      Result := nil;
     end;
   end;
-
-  Result := TList.Create;
-  Stat := nil;
-
-  // Copy result to stats array
-  while not TableData.EOF do
-  begin
-    case Typ of
-      stBestScores: begin
-        Stat := TStatResultBestScores.Create;
-        with TStatResultBestScores(Stat) do
-        begin
-          Singer := TableData.Fields[0];
-          Difficulty := TableData.FieldAsInteger(1);
-          Score := TableData.FieldAsInteger(2);
-          SongArtist := TableData.Fields[3];
-          SongTitle := TableData.Fields[4];
-          Date := FormatDate(TableData.FieldAsInteger(5));
-        end;
-      end;
-      stBestSingers: begin
-        Stat := TStatResultBestSingers.Create;
-        with TStatResultBestSingers(Stat) do
-        begin
-          Player := TableData.Fields[0];
-          AverageScore := TableData.FieldAsInteger(1);
-        end;
-      end;
-      stMostSungSong: begin
-        Stat := TStatResultMostSungSong.Create;
-        with TStatResultMostSungSong(Stat) do
-        begin
-          Artist := TableData.Fields[0];
-          Title  := TableData.Fields[1];
-          TimesSung  := TableData.FieldAsInteger(2);
-        end;
-      end;
-      stMostPopBand: begin
-        Stat := TStatResultMostPopBand.Create;
-        with TStatResultMostPopBand(Stat) do
-        begin
-          ArtistName := TableData.Fields[0];
-          TimesSungTot := TableData.FieldAsInteger(1);
-        end;
-      end
-      else
-        Log.LogCritical('Unknown stat-type', 'TDataBaseSystem.GetStats');
-    end;
-
-    Stat.Typ := Typ;
-    Result.Add(Stat);
-
-    TableData.Next;
-  end;
-
-  TableData.Free;
+  
+  // Free the table data if assigned
+  if Assigned(TableData) then
+    TableData.Free;
 end;
 
 procedure TDataBaseSystem.FreeStats(StatList: TList);
@@ -1353,6 +1332,33 @@ end;
 function TDataBaseSystem.GetVersion(): integer;
 begin
   Result := ScoreDB.GetTableValue('PRAGMA user_version');
+end;
+
+function TDataBaseSystem.GetSongID(const Artist, Title: UTF8String): Integer;
+begin
+  Result := 0;
+  if Assigned(ScoreDB) then
+    Result := ScoreDB.GetTableValue(
+      'SELECT [ID] FROM [' + cUS_Songs + '] WHERE [Artist] = ? AND [Title] = ?',
+      [Artist, Title]);
+end;
+
+function TDataBaseSystem.PlayerAlreadyListed(Song: TSong; Difficulty: Integer; const PlayerName: UTF8String): Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  if (Ini.TopScores = 1) and (Length(Song.Score[Difficulty]) > 0) then
+  begin
+    for I := 0 to Length(Song.Score[Difficulty]) - 1 do
+    begin
+      if (Song.Score[Difficulty, I].Name = PlayerName) then
+      begin
+        Result := True;
+        Break;
+      end;
+    end;
+  end;
 end;
 
 procedure TDataBaseSystem.SetVersion(Version: integer);

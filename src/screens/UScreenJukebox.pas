@@ -109,6 +109,7 @@ type
     JukeboxStaticActualSongCover:           integer;
     JukeboxTextActualSongArtist:            integer;
     JukeboxTextActualSongTitle:             integer;
+    JukeboxTextActualSongDescription:       integer;
 
     JukeboxSongListUp:   integer;
     JukeboxSongListDown: integer;
@@ -123,6 +124,9 @@ type
     JukeboxStaticSongMenuTimeBackground: integer;
     JukeboxTextSongMenuTimeText:         integer;
     JukeboxStaticSongMenuBackground:     integer;
+    JukeboxSongMenuVolumeUp: integer;
+    JukeboxSongMenuVolumeDown: integer;
+//    JukeboxSongMenuSpeaker: integer;
 
     SelectColR: real;
     SelectColG: real;
@@ -152,6 +156,7 @@ type
     RandomMode:     boolean;
     OrderMode:      boolean;
     OrderType:      integer;
+    JukeboxVolume:  integer;
 
     fShowVisualization: boolean;
     fShowWebcam:        boolean;
@@ -1104,6 +1109,21 @@ begin
 
         LastSongOptionsTick := SDL_GetTicks();
       end;
+
+      // set up/down volume
+      if InRegion(X, Y, Button[JukeboxSongMenuVolumeUp].GetMouseOverArea) then
+      begin
+        if (Self.JukeboxVolume < 10) then
+          Self.JukeboxVolume := Self.JukeboxVolume + 1;
+        AudioPlayback.SetVolume(UIni.PercentageValues[Self.JukeboxVolume]);
+      end;
+
+      if InRegion(X, Y, Button[JukeboxSongMenuVolumeDown].GetMouseOverArea) then
+      begin
+        if (Self.JukeboxVolume > 0) then
+          Self.JukeboxVolume := Self.JukeboxVolume - 1;
+        AudioPlayback.SetVolume(UIni.PercentageValues[Self.JukeboxVolume]);
+      end;
     end
     else
     begin
@@ -1132,6 +1152,16 @@ begin
         Button[JukeboxSongMenuOptions].SetSelect(true)
       else
         Button[JukeboxSongMenuOptions].SetSelect(false);
+
+      if InRegion(X, Y, Button[JukeboxSongMenuVolumeUp].GetMouseOverArea) then
+        Button[JukeboxSongMenuVolumeUp].SetSelect(true)
+      else
+        Button[JukeboxSongMenuVolumeUp].SetSelect(false);
+
+      if InRegion(X, Y, Button[JukeboxSongMenuVolumeDown].GetMouseOverArea) then
+        Button[JukeboxSongMenuVolumeDown].SetSelect(true)
+      else
+        Button[JukeboxSongMenuVolumeDown].SetSelect(false);
     end
   end;
 
@@ -1484,6 +1514,28 @@ begin
 
           Exit;
         end;
+
+
+        Ord('-'): // decrease jukebox volume
+        begin
+          begin
+            if (Self.JukeboxVolume > 0) then
+              Self.JukeboxVolume := Self.JukeboxVolume - 1;
+            AudioPlayback.SetVolume(UIni.PercentageValues[Self.JukeboxVolume]);
+            Exit;
+          end;
+        end;
+
+        Ord('+'):// increase jukebox volume
+        begin
+          begin
+            if (Self.JukeboxVolume < 10) then
+              Self.JukeboxVolume := Self.JukeboxVolume + 1;
+            AudioPlayback.SetVolume(UIni.PercentageValues[Self.JukeboxVolume]);
+            Exit;
+          end;
+        end;
+
       end;
      end;
 
@@ -1979,6 +2031,7 @@ begin
   JukeboxStaticActualSongCover := AddStatic(Theme.Jukebox.StaticActualSongCover);
   JukeboxTextActualSongArtist := AddText(Theme.Jukebox.TextActualSongArtist);
   JukeboxTextActualSongTitle := AddText(Theme.Jukebox.TextActualSongTitle);
+  JukeboxTextActualSongDescription := AddText(Theme.Jukebox.TextActualSongDescription);
 
   JukeboxSongListUp := AddButton(Theme.Jukebox.SongListUp);
   JukeboxSongListDown := AddButton(Theme.Jukebox.SongListDown);
@@ -1989,17 +2042,25 @@ begin
   JukeboxSongMenuPrevious  := AddButton(Theme.Jukebox.SongMenuPrevious);
   JukeboxSongMenuPlaylist  := AddButton(Theme.Jukebox.SongMenuPlaylist);
   JukeboxSongMenuOptions   := AddButton(Theme.Jukebox.SongMenuOptions);
+  JukeboxSongMenuVolumeDown := AddButton(Theme.Jukebox.SongMenuVolumeDown);
+//  JukeboxSongMenuSpeaker := AddButton(Theme.Jukebox.SongMenuVolume);
+  JukeboxSongMenuVolumeUp := AddButton(Theme.Jukebox.SongMenuVolumeUp);
 
   Button[JukeboxSongMenuPlaylist].Selectable := false;
   Button[JukeboxSongMenuNext].Selectable := false;
   Button[JukeboxSongMenuPrevious].Selectable := false;
   Button[JukeboxSongMenuPlaylist].Selectable := false;
   Button[JukeboxSongMenuOptions].Selectable := false;
+  Button[JukeboxSongMenuVolumeDown].Selectable := false;
+//  Button[JukeboxSongMenuSpeaker].Selectable := false;
+  Button[JukeboxSongMenuVolumeUp].Selectable := false;
 
   JukeboxStaticSongMenuTimeProgress   := AddStatic(Theme.Jukebox.StaticSongMenuTimeProgress);
   JukeboxStaticSongMenuTimeBackground := AddStatic(Theme.Jukebox.StaticSongMenuTimeBackground);
   JukeboxTextSongMenuTimeText         := AddText(Theme.Jukebox.SongMenuTextTime);
   JukeboxStaticSongMenuBackground     := AddStatic(Theme.Jukebox.StaticSongMenuBackground);
+
+  Self.JukeboxVolume := Ini.SongVolume;
 end;
 
 procedure TScreenJukebox.OnShow;
@@ -2041,7 +2102,7 @@ end;
 procedure TScreenJukebox.Play();
 begin
     AudioPlayback.Open(CurrentSong.Path.Append(CurrentSong.Mp3));
-    UMusic.AudioPlayback.SetVolume(UIni.PercentageValues[UIni.Ini.SongVolume]);
+    UMusic.AudioPlayback.SetVolume(UIni.PercentageValues[Self.JukeboxVolume]);
 
     //AudioPlayback.Position := CurrentSong.Start;
     AudioPlayback.Position := LyricsState.GetCurrentTime();
@@ -2174,7 +2235,7 @@ begin
       end;
     end;
 
-    fCurrentVideo.AspectCorrection := acoCrop;
+    fCurrentVideo.AspectCorrection := acoLetterBox;
     fCurrentVideo.SetScreen(ScreenAct);
     fCurrentVideo.Draw;
     //DrawBlackBars();
@@ -2430,7 +2491,7 @@ begin
   fVideoClip := nil;
   fCurrentVideo := nil;
 
-  AspectCorrection := acoCrop;
+  AspectCorrection := acoLetterBox;
 
   fTimebarMode := TTimebarMode(Ini.JukeboxTimebarMode);
 
@@ -2726,6 +2787,13 @@ begin
       Button[SongDescription[I]].Draw;
     end;
 
+    if (OrderType = 2) then
+      SongDesc := CurrentSong.Title + ' - ' + CurrentSong.Artist
+    else
+      SongDesc := CurrentSong.Artist + ' - ' + CurrentSong.Title;
+    Text[JukeboxTextActualSongDescription].Text := SongDesc;
+    Text[JukeboxTextActualSongDescription].Draw;
+
     {
     DrawLine(Button[JukeboxSongListUp].X,
                     Button[JukeboxSongListUp].Y + Button[JukeboxSongListUp].H - 1,
@@ -2756,6 +2824,9 @@ begin
     Button[JukeboxSongMenuNext].Draw;
     Button[JukeboxSongMenuPrevious].Draw;
     Button[JukeboxSongMenuPlayPause].Draw;
+    Button[JukeboxSongMenuVolumeDown].Draw;
+//    Button[JukeboxSongMenuSpeaker].Draw;
+    Button[JukeboxSongMenuVolumeUp].Draw;
   end
   else
     SongMenuVisible := false;
