@@ -48,6 +48,9 @@ type
 
       STicks:      cardinal;
       SelectBlink: boolean;
+      SelectionColorsEnabled: boolean;
+      SelectColR, SelectColG, SelectColB: real;
+      DeselectColR, DeselectColG, DeselectColB: real;
     public
       X:      real;
       Y:      real;
@@ -75,6 +78,7 @@ type
 
       procedure SetSelect(Value: boolean);
       property Selected: boolean read SelectBool write SetSelect;
+      procedure SetSelectionColors(SelectR, SelectG, SelectB, DeselectR, DeselectG, DeselectB: real);
 
       procedure SetText(Value: UTF8String);
       property  Text: UTF8String read TextString write SetText;
@@ -104,10 +108,37 @@ uses
 procedure TText.SetSelect(Value: boolean);
 begin
   SelectBool := Value;
+  if SelectionColorsEnabled then
+  begin
+    if Value then
+    begin
+      ColR := SelectColR;
+      ColG := SelectColG;
+      ColB := SelectColB;
+    end
+    else
+    begin
+      ColR := DeselectColR;
+      ColG := DeselectColG;
+      ColB := DeselectColB;
+    end;
+  end;
 
   // set cursor visible
   SelectBlink := true;
   STicks := SDL_GetTicks() div 550;
+end;
+
+procedure TText.SetSelectionColors(SelectR, SelectG, SelectB, DeselectR, DeselectG, DeselectB: real);
+begin
+  SelectColR := SelectR;
+  SelectColG := SelectG;
+  SelectColB := SelectB;
+  DeselectColR := DeselectR;
+  DeselectColG := DeselectG;
+  DeselectColB := DeselectB;
+  SelectionColorsEnabled := true;
+  SetSelect(SelectBool);
 end;
 
 procedure TText.SetText(Value: UTF8String);
