@@ -200,6 +200,7 @@ begin
               end;
 
           UIni.Ini.SavePlayers(Self.CountIndex, Self.Names, Self.Num, Self.Levels, Self.PlayerAvatarButtonMD5, Self.PlayerAvatars);
+          UNote.PlayersPlay := StrToInt(UIni.IPlayers[UIni.Ini.Players]);
           UAvatars.GetAvatarsList().LoadConfig();
           Self.FadeTo(@UGraphic.ScreenSing);
         end;
