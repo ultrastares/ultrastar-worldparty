@@ -44,7 +44,13 @@ uses
 type
   TScreenSongMenu = class(TMenu)
     private
-      CurMenu: byte; // num of the cur. shown menu
+      CurMenu:         byte; // num of the cur. shown menu
+      IconSelectSong:  integer;
+      IconSortSongs:   integer;
+      IconUpdateScore: integer;
+      IconRefresh:     integer;
+      IconPlaylist:    integer;
+      IconRemoval:     integer;
     public
       Visible: boolean; // whether the menu should be drawn
 
@@ -52,6 +58,8 @@ type
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean; override;
       procedure MenuShow(sMenu: byte);
       procedure HandleReturn;
+      procedure ShowIcons;
+      procedure HideIcons;
       function CountMedleySongs: integer;
   end;
 
@@ -183,6 +191,13 @@ begin
   AddText(Theme.SongMenu.TextMenu);
 
   LoadFromTheme(Theme.SongMenu);
+  
+  IconSelectSong   := AddStatic(Theme.SongMenu.StaticSelectSong);
+  IconSortSongs    := AddStatic(Theme.SongMenu.StaticSortSongs);
+  IconUpdateScore  := AddStatic(Theme.SongMenu.StaticUpdateScore);
+  IconRefresh      := AddStatic(Theme.SongMenu.StaticRefresh);
+  IconPlaylist     := AddStatic(Theme.SongMenu.StaticPlaylist);
+  IconRemoval      := AddStatic(Theme.SongMenu.StaticRemoval);
 
   AddButton(Theme.SongMenu.Button1);
   if (Length(Button[0].Text) = 0) then
@@ -190,7 +205,7 @@ begin
 
   AddButton(Theme.SongMenu.Button2);
   if (Length(Button[1].Text) = 0) then
-    AddButtonText(14, 20, 'Button 2');
+	AddButtonText(14, 20, 'Button 2');
 
   AddButton(Theme.SongMenu.Button3);
   if (Length(Button[2].Text) = 0) then
@@ -211,10 +226,6 @@ begin
   AddButton(Theme.SongMenu.Button6);
   if (Length(Button[5].Text) = 0) then
     AddButtonText(14, 20, 'Button 6');
-	
-  AddButton(Theme.SongMenu.Button7);
-  if (Length(Button[6].Text) = 0) then
-    AddButtonText(14, 20, 'Button 7');
 
   Interaction := 0;
 end;
@@ -253,13 +264,14 @@ begin
 
         Text[0].Text := Language.Translate('SONG_MENU_NAME_MAIN');
 
+        ShowIcons;
+
         Button[0].Visible := true;
         Button[1].Visible := true;
         Button[2].Visible := true;
         Button[3].Visible := true;
         Button[4].Visible := true;
-        Button[5].Visible := ((Length(PlaylistMedley.Song) > 0) or (CatSongs.Song[ScreenSong.Interaction].Medley.Source > msNone));
-        Button[6].Visible := true;
+        Button[5].Visible := true;
 
         SelectsS[0].Visible := false;
         SelectsS[1].Visible := false;
@@ -272,18 +284,16 @@ begin
         Button[3].Selectable := true;
         Button[4].Selectable := true;
         Button[5].Selectable := true;
-        Button[6].Selectable := true;
 
         Button[0].Text[0].Text := Language.Translate('C_SELECT_THIS_SONG');
         Button[1].Text[0].Text := Language.Translate('C_SORT_SONGS');
         Button[2].Text[0].Text := Language.Translate('C_REFRESH_SCORES');
         Button[3].Text[0].Text := Language.Translate('C_SEARCH_NEW_SONGS');
         Button[4].Text[0].Text := Language.Translate('C_OPEN_PLAYLIST');
-        Button[5].Text[0].Text := Language.Translate('C_SING_MEDLEY');
 		If (vocal_remover_activated) then
-           Button[6].Text[0].Text := Language.Translate('SONG_MENU_RESUME_VOICE')
+           Button[5].Text[0].Text := Language.Translate('SONG_MENU_RESUME_VOICE')
 		else
-		   Button[6].Text[0].Text := Language.Translate('SONG_MENU_MUTE_VOICE');
+		   Button[5].Text[0].Text := Language.Translate('SONG_MENU_MUTE_VOICE');
 
       end;
     SM_Song:
@@ -291,13 +301,14 @@ begin
         CurMenu := sMenu;
         Text[0].Text := Language.Translate('SONG_MENU_NAME_SONG');
 
+        HideIcons;
+
         Button[0].Visible := true;
         Button[1].Visible := true;
         Button[2].Visible := true;
-        Button[3].Visible := false;
+        Button[3].Visible :=((Length(PlaylistMedley.Song) > 0) or (CatSongs.Song[ScreenSong.Interaction].Medley.Source > msNone));
         Button[4].Visible := true;
         Button[5].Visible := false;
-		Button[6].Visible := false;
 
         SelectsS[0].Visible := false;
         SelectsS[1].Visible := false;
@@ -306,6 +317,7 @@ begin
         Button[0].Text[0].Text := Language.Translate('SONG_MENU_PLAY');
         Button[1].Text[0].Text := Language.Translate('SONG_MENU_CHANGEPLAYERS');
         Button[2].Text[0].Text := Language.Translate('SONG_MENU_PLAYLIST_ADD');
+        Button[3].Text[0].Text := Language.Translate('C_SING_MEDLEY');
         Button[4].Text[0].Text := Language.Translate('C_BACK');
       end;
 
@@ -315,7 +327,7 @@ begin
         MSongs := CountMedleySongs;
 
         Text[0].Text := Language.Translate('C_MEDLEY');
-
+        HideIcons;
         Self.Button[0].Visible := (Length(UNote.PlaylistMedley.Song) > 0)
           or (USongs.CatSongs.Song[UGraphic.ScreenSong.Interaction].Medley.Source > msNone);
         Button[1].Visible := MSongs > 1;
@@ -323,7 +335,6 @@ begin
         Button[3].Visible := false;
         Button[4].Visible := false;
         Button[5].Visible := false;
-		Button[6].Visible := false;
 
         SelectsS[0].Visible := false;
         SelectsS[1].Visible := false;
@@ -337,6 +348,7 @@ begin
     SM_Sorting:
       begin
         CurMenu := sMenu;
+        HideIcons;
         Self.Text[0].Text := Language.Translate('C_SORT_SONGS');
         Self.Button[0].Visible := false;
         Self.Button[1].Visible := false;
@@ -344,7 +356,6 @@ begin
         Self.Button[3].Visible := true;
         Self.Button[4].Visible := true;
         Self.Button[5].Visible := false;
-		Self.Button[6].Visible := false;
         Self.SelectsS[0].Visible := true;
         Self.SelectsS[1].Visible := true;
         Self.SelectsS[2].Visible := true;
@@ -379,14 +390,13 @@ begin
       begin
         CurMenu := sMenu;
         Text[0].Text := Language.Translate('SONG_MENU_NAME_PLAYLIST');
-
+        HideIcons;
         Button[0].Visible := true;
         Button[1].Visible := true;
         Button[2].Visible := true;
         Button[3].Visible := false;
         Button[4].Visible := false;
         Button[5].Visible := false;
-		Button[6].Visible := false;
 
         SelectsS[0].Visible := false;
         SelectsS[1].Visible := false;
@@ -401,14 +411,13 @@ begin
       begin
         CurMenu := sMenu;
         Text[0].Text := Language.Translate('SONG_MENU_NAME_PLAYLIST_ADD');
-
+        HideIcons;
         Button[0].Visible := true;
         Button[1].Visible := false;
         Button[2].Visible := false;
         Button[3].Visible := true;
         Button[4].Visible := true;
         Button[5].Visible := false;
-		Button[6].Visible := false;
 
         SelectsS[0].Visible := false;
         SelectsS[1].Visible := false;
@@ -443,14 +452,13 @@ begin
       begin
         CurMenu := sMenu;
         Text[0].Text := Language.Translate('SONG_MENU_NAME_PLAYLIST_NEW');
-
+        HideIcons;
         Button[0].Visible := false;
         Button[1].Visible := true;
         Button[2].Visible := false;
         Button[3].Visible := true;
         Button[4].Visible := true;
         Button[5].Visible := false;
-		Button[6].Visible := false;
 
         SelectsS[0].Visible := false;
         SelectsS[1].Visible := false;
@@ -474,7 +482,6 @@ begin
         Button[3].Visible := true;
         Button[4].Visible := false;
         Button[5].Visible := false;
-		Button[6].Visible := false;
 
         SelectsS[0].Visible := false;
         SelectsS[1].Visible := false;
@@ -488,7 +495,7 @@ begin
       begin
         CurMenu := sMenu;
         Text[0].Text := Language.Translate('C_PLAYLIST');
-
+        HideIcons;
         // show delete curent playlist button when playlist is opened
         Button[0].Visible := (CatSongs.CatNumShow = -3);
 
@@ -497,7 +504,6 @@ begin
         Button[3].Visible := true;
         Button[4].Visible := true;
         Button[5].Visible := false;
-		Button[6].Visible := false;
 
         SelectsS[0].Visible := false;
         SelectsS[1].Visible := false;
@@ -545,7 +551,6 @@ begin
         Button[3].Visible := true;
         Button[4].Visible := false;
         Button[5].Visible := false;
-		Button[6].Visible := false;
 
         SelectsS[0].Visible := false;
         SelectsS[1].Visible := false;
@@ -559,14 +564,13 @@ begin
       begin
         CurMenu := sMenu;
         Text[0].Text := Language.Translate('SONG_MENU_NAME_PARTY_MAIN');
-
+        HideIcons;
         Button[0].Visible := true;
         Button[1].Visible := false;
         Button[2].Visible := false;
         Button[3].Visible := true;
         Button[4].Visible := false;
         Button[5].Visible := false;
-		Button[6].Visible := false;
 
         SelectsS[0].Visible := false;
         SelectsS[1].Visible := false;
@@ -589,7 +593,6 @@ begin
         Button[3].Visible := True;
         Button[4].Visible := false;
         Button[5].Visible := false;
-		Button[6].Visible := false;
 
         SelectsS[0].Visible := False;
         SelectsS[1].Visible := False;
@@ -623,14 +626,13 @@ begin
       begin
         CurMenu := sMenu;
         Text[0].Text := Language.Translate('C_REFRESH_SCORES');
-
+        HideIcons;
         Button[0].Visible := false;
         Button[1].Visible := false;
         Button[2].Visible := false;
         Button[3].Visible := true;
         Button[4].Visible := true;
         Button[5].Visible := false;
-		Button[6].Visible := false;
 
         SelectsS[0].Visible := true;
         SelectsS[1].Visible := true;
@@ -689,7 +691,6 @@ begin
         Button[3].Visible := false;
         Button[4].Visible := false;
         Button[5].Visible := false;
-		Button[6].Visible := false;
 
         SelectsS[0].Visible := false;
         SelectsS[1].Visible := false;
@@ -723,9 +724,7 @@ begin
               MenuShow(SM_Search_new_songs);
           7: // button 5
               MenuShow(SM_Playlist_Load);
-          8: // button 6
-              MenuShow(SM_Medley);
-          9: //button 7
+          8: //button 7
               begin
                 UAudioPlaybackBase.ToggleVoiceRemoval();
                 Visible := false;
@@ -765,6 +764,11 @@ begin
             begin
               // show add to playlist menu
               MenuShow(SM_Playlist_Add);
+            end;
+          6: // button 4
+            begin
+              // show Medley menu
+              MenuShow(SM_Medley);
             end;
 
           7: // button 5
@@ -1028,6 +1032,27 @@ begin
         end;
       end;
   end;
+end;
+
+procedure TScreenSongMenu.ShowIcons;
+begin
+     Statics[IconSelectSong].Visible   := true;
+     Statics[IconSortSongs].Visible    := true;
+     Statics[IconSortSongs].Visible    := true;
+     Statics[IconUpdateScore].Visible  := true;
+     Statics[IconRefresh].Visible      := true;
+     Statics[IconPlaylist].Visible     := true;
+     Statics[IconRemoval].Visible      := true;
+end;
+
+procedure TScreenSongMenu.HideIcons;
+begin
+     Statics[IconSelectSong].Visible   := false;
+     Statics[IconSortSongs].Visible    := false;
+     Statics[IconUpdateScore].Visible  := false;
+     Statics[IconRefresh].Visible      := false;
+     Statics[IconPlaylist].Visible     := false;
+     Statics[IconRemoval].Visible      := false;
 end;
 
 end.

@@ -71,7 +71,7 @@ uses
   UScreenOptionsAdvanced,
   UScreenOptionsNetwork,
   UScreenOptionsWebcam,
-  UScreenPlayerSelector,
+  UScreenOptionsProfiles,
   UScreenOptionsSongdirs,
   UWebcam,
   UUnicodeUtils;
@@ -162,11 +162,10 @@ begin
               end;
             10:
               begin
-                if not Assigned(UGraphic.ScreenPlayerSelector) then
-                  UGraphic.ScreenPlayerSelector := TScreenPlayerSelector.Create();
+                if not Assigned(UGraphic.ScreenOptionsProfiles) then
+                  UGraphic.ScreenOptionsProfiles := TScreenOptionsProfiles.Create();
 
-                UGraphic.ScreenPlayerSelector.OpenedInOptions := true;
-                Screen := @UGraphic.ScreenPlayerSelector;
+                Screen := @UGraphic.ScreenOptionsProfiles;
               end;
             11:
               begin

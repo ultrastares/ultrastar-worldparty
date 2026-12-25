@@ -917,6 +917,13 @@ begin
       ThemeButton.Text[BT].ColR, ThemeButton.Text[BT].ColG, ThemeButton.Text[BT].ColB,
       ThemeButton.Text[BT].Font, ThemeButton.Text[BT].Size, ThemeButton.Text[BT].Align,
       ThemeButton.Text[BT].Text);
+    if ThemeButton.Text[BT].DColor <> '' then
+    begin
+      Button[Result].Text[BT].SetSelectionColors(
+        ThemeButton.Text[BT].ColR, ThemeButton.Text[BT].ColG, ThemeButton.Text[BT].ColB,
+        ThemeButton.Text[BT].DColR, ThemeButton.Text[BT].DColG, ThemeButton.Text[BT].DColB);
+      Button[Result].Text[BT].SetSelect(Button[Result].Selected);
+    end;
   end;
 
   // bautton collection mod

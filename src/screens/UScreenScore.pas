@@ -220,7 +220,7 @@ uses
   UPathUtils,
   USkins,
   USong,
-  UScreenTop5,
+  UScreenTop10,
   UScreenPopup,
   UScreenSong,
   UTime,
@@ -357,7 +357,7 @@ begin
             if (CurrentSong.isDuet) or (ScreenSong.Mode = smMedley) then
               FadeTo(@ScreenSong)
             else
-              FadeTo(@ScreenTop5);
+              FadeTo(@ScreenTop10);
             Exit;
           end
           else
@@ -376,7 +376,7 @@ begin
              if (CurrentSong.isDuet) or (ScreenSong.Mode = smMedley) then
                FadeTo(@ScreenSong)
              else
-               FadeTo(@ScreenTop5);
+               FadeTo(@ScreenTop10);
 
           	 Exit;
            end
@@ -453,6 +453,7 @@ end;
 function TScreenScore.ParseMouse(MouseButton: Integer; BtnDown: Boolean; X, Y: integer): boolean;
 var
   button_s: integer;
+  WindowW, WindowH: integer;
 begin
   Result := True;
 
@@ -466,10 +467,11 @@ begin
   end;
 
   // transfer mousecords to the 800x600 raster we use to draw
-  X := Round((X / (Screen^.w / Screens)) * RenderW);
+  SDL_GetWindowSize(Screen, @WindowW, @WindowH);
+  X := Round((X / (WindowW / Screens)) * RenderW);
   if (X > RenderW) then
     X := X - RenderW;
-  Y := Round((Y / Screen^.h) * RenderH);
+  Y := Round((Y / WindowH) * RenderH);
 
   if (Button[button_s].Visible) and (InRegion(X, Y, Button[button_s].GetMouseOverArea)) then
     SetInteraction(button_s)
@@ -842,7 +844,7 @@ begin
     StaticLevel[Player]          := AddStatic(Theme.Score.StaticLevel[Player]);
     StaticLevelRound[Player]     := AddStatic(Theme.Score.StaticLevelRound[Player]);
 
-    AddButton(Theme.Score.ButtonContinue); 
+    AddButton(Theme.Score.ButtonContinue);
 
     // ######################
     // Score screen textures
@@ -1066,7 +1068,7 @@ begin
   if not Assigned(UGraphic.ScreenPopupSendScore) then //load the screens only the first time
   begin
     UGraphic.ScreenPopupSendScore := TScreenPopupSendScore.Create();
-    UGraphic.ScreenTop5 := TScreenTop5.Create();
+    UGraphic.ScreenTop10 := TScreenTop10.Create();
   end;
 
   FinishScreenDraw := false;
@@ -1464,19 +1466,20 @@ end;
 
 procedure TscreenScore.DrawRating(PlayerNumber: integer; Rating: integer);
 var
-  Posx:  real;
-  Posy:  real;
-  Width: real;
+  Posx:   real;
+  Posy:   real;
+  Width:  real;
+  Height: real;
   ThemeIndex: integer;
 begin
   ThemeIndex := PlayerPositionMap[PlayerNumber-1].Position;
 
   if (Theme.Score.StaticRatings[ThemeIndex].W <> 0) and (Theme.Score.StaticRatings[ThemeIndex].H <> 0) then
   begin
-    PosX := Theme.Score.StaticRatings[ThemeIndex].X + (Theme.Score.StaticRatings[ThemeIndex].W  * 0.5);
-    PosY := Theme.Score.StaticRatings[ThemeIndex].Y + (Theme.Score.StaticRatings[ThemeIndex].H  * 0.5); ;
-
-    Width := aPlayerScoreScreenRatings[PlayerNumber].RateEaseValue/2;
+    PosX := Theme.Score.StaticRatings[ThemeIndex].X;
+    PosY := Theme.Score.StaticRatings[ThemeIndex].Y;
+    Width := Theme.Score.StaticRatings[ThemeIndex].W;
+    Height := Theme.Score.StaticRatings[ThemeIndex].H;
 
     glBindTexture(GL_TEXTURE_2D, Tex_Score_Ratings[Rating].TexNum);
 
@@ -1487,10 +1490,10 @@ begin
     glEnable(GL_BLEND);
 
     glBegin(GL_QUADS);
-      glTexCoord2f(0, 0);                                                           glVertex2f(PosX - Width,  PosY - Width);
-      glTexCoord2f(Tex_Score_Ratings[Rating].TexW, 0);                              glVertex2f(PosX + Width,  PosY - Width);
-      glTexCoord2f(Tex_Score_Ratings[Rating].TexW, Tex_Score_Ratings[Rating].TexH); glVertex2f(PosX + Width,  PosY + Width);
-      glTexCoord2f(0, Tex_Score_Ratings[Rating].TexH);                              glVertex2f(PosX - Width,  PosY + Width);
+      glTexCoord2f(0, 0); glVertex2f(PosX, PosY);
+      glTexCoord2f(1, 0); glVertex2f(PosX + Width,  PosY);
+      glTexCoord2f(1, 1); glVertex2f(PosX + Width,  PosY + Height);
+      glTexCoord2f(0, 1); glVertex2f(PosX,  PosY + Height);
     glEnd;
 
     glDisable(GL_BLEND);
@@ -1779,7 +1782,7 @@ var
 begin
   select := 0;
   //When Music Preview is activated -> then change music
-  if (Ini.PreviewVolume <> 0) then
+  if (Ini.SongVolume <> 0) then
   begin
     changed := false;
     if (ScreenSong.Mode = smMedley) then
@@ -1818,14 +1821,14 @@ begin
         if (Ini.PreviewFading = 0) then
         begin
           // music fade disabled: start with full volume
-          AudioPlayback.SetVolume(IPreviewVolumeVals[Ini.PreviewVolume]);
+          UMusic.AudioPlayback.SetVolume(UIni.PercentageValues[UIni.Ini.SongVolume]);
           AudioPlayback.Play()
         end
         else
         begin
           // music fade enabled: start muted and fade-in
           AudioPlayback.SetVolume(0);
-          AudioPlayback.FadeIn(Ini.PreviewFading, IPreviewVolumeVals[Ini.PreviewVolume]);
+          UMusic.AudioPlayback.FadeIn(UIni.Ini.PreviewFading, UIni.PercentageValues[UIni.Ini.SongVolume]);
         end;
       end;
     end;

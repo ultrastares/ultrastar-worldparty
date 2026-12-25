@@ -140,6 +140,7 @@ var
 implementation
 
 uses
+  DateUtils,
   FileUtil,
   Math,
   StrUtils,
@@ -370,11 +371,15 @@ begin
     Result := 0;
 end;
 
+function CompareByLastAdded(Song1, Song2: Pointer): integer;
+begin
+  Result := CompareDateTime(TSong(Song2).FileDate, TSong(Song1).FileDate);
+end;
+
 procedure TSongs.Sort(OrderType: TSortingType);
 var
   CompareFunc: TListSortCompare;
 begin
-  // FIXME: what is the difference between artist and artist2, etc.?
   case OrderType of
     sEdition: // by edition
       CompareFunc := @CompareByEdition;
@@ -386,8 +391,6 @@ begin
       CompareFunc := @CompareByArtist;
     sFolder: // by folder
       CompareFunc := @CompareByFolder;
-    sArtist2: // by artist2
-      CompareFunc := @CompareByArtist;
     sLanguage: // by Language
       CompareFunc := @CompareByLanguage;
     sYear: // by Year
@@ -396,6 +399,8 @@ begin
       CompareFunc := @CompareByYear;
     sRecents: // by Recents
       CompareFunc := @CompareByRecents;
+    sLastAdded: // by Recents
+      CompareFunc := @CompareByLastAdded;
     else
       Log.LogCritical('Unsupported comparison', 'TSongs.Sort');
       Exit; // suppress warning
@@ -450,11 +455,6 @@ begin
         Songs.Sort(sTitle);
         Songs.Sort(sArtist);
       end;
-    sArtist2:
-      begin
-        Songs.Sort(sTitle);
-        Songs.Sort(sArtist2);
-      end;
     sYear:
       begin
         Songs.Sort(sTitle);
@@ -472,6 +472,12 @@ begin
         Songs.Sort(sTitle);
         Songs.Sort(sArtist);
         Songs.Sort(sRecents);
+      end;
+    sLastAdded:
+      begin
+        Songs.Sort(sTitle);
+        Songs.Sort(sArtist);
+        Songs.Sort(sLastAdded);
       end;
   end; // case
 end;
@@ -573,11 +579,6 @@ begin
             sFolder:
               if (UTF8CompareText(CurCategory, NewSong.Folder) <> 0) then
                 CategoryName := NewSong.Folder;
-            sArtist2:
-              { this new sorting puts all songs by the same artist into
-                a single category }
-              if (UTF8CompareText(CurCategory, NewSong.Artist) <> 0) then
-                CategoryName := NewSong.Artist;
             sYear:
             begin
                tmpCategory := IfThen(NewSong.Year <> 0, IntToStr(NewSong.Year), '-');

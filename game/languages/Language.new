@@ -26,13 +26,17 @@
 ;TODO: SING_ABOUT_DESC=About UltraStar WorldParty
 
 ;TODO: SING_PLAYER_TITLE=Profiles
-;TODO: SING_PLAYER_READY=Players ready to sing
 ;TODO: SING_PLAYER_COUNT=Number of players
-;TODO: SING_PLAYER_EDIT=Customize a player
 ;TODO: SING_PLAYER_NAME=Write your name
+;TODO: SING_PLAYER_NO_PROFILE=No profile
+;TODO: SING_PLAYER_SAVE_PROFILE=Save profile
+;TODO: SING_PLAYER_PROFILE_USED=This profile is already assigned to another player.
+;TODO: SING_PLAYER_PROFILE_RESET=A reactivated player had a duplicate profile and was set to No profile.
+;TODO: SING_PLAYER_COLOR_USED=Each player must have a different color.
+;TODO: SING_PLAYER_PROFILE_NAME_REQUIRED=Enter a name without | to save the profile.
+;TODO: SING_PLAYER_PROFILE_FULL=There are no free profile slots.
 ;TODO: SING_PLAYER_COLOR=Pick a color
 ;TODO: SING_PLAYER_LEVEL=Choose a level
-;TODO: SING_PLAYER_AVATAR=Select your avatar
 
 ;TODO: OPTION_VALUE_EASY=Easy
 ;TODO: OPTION_VALUE_MEDIUM=Medium
@@ -78,6 +82,8 @@
 ;TODO: OPTION_VALUE_ARTIST2=Artist2
 ;TODO: OPTION_VALUE_YEAR=Year
 ;TODO: OPTION_VALUE_DECADE=Decade
+;TODO: OPTION_VALUE_RECENTS=Recents
+;TODO: OPTION_VALUE_LASTADDED=Last added
 ;TODO: OPTION_VALUE_PLAYLIST=Playlist
 
 ;TODO: OPTION_VALUE_WHEN_EXISTS=When exists
@@ -110,7 +116,7 @@
 ;TODO: SING_OPTIONS_SOUND_CLICK_ASSIST=Click assist
 ;TODO: SING_OPTIONS_SOUND_BEAT_CLICK=Beat click
 ;TODO: SING_OPTIONS_SOUND_MUSICAUTOGAIN=Music gain
-;TODO: SING_OPTIONS_SOUND_PREVIEWVOLUME=Preview volume
+;TODO: SING_OPTIONS_SOUND_SONGVOLUME=Song volume
 ;TODO: SING_OPTIONS_SOUND_PREVIEWFADING=Preview fading
 
 ;TODO: SING_OPTIONS_SOUND_VOICEPASSTHROUGH_DESC=Listen to your voice
@@ -118,7 +124,7 @@
 ;TODO: SING_OPTIONS_SOUND_CLICK_ASSIST_DESC=Listen to click on each note
 ;TODO: SING_OPTIONS_SOUND_BEAT_CLICK_DESC=Listen to tempo click
 ;TODO: SING_OPTIONS_SOUND_MUSICAUTOGAIN_DESC=Normalize songs volume
-;TODO: SING_OPTIONS_SOUND_PREVIEWVOLUME_DESC=Adjust volume in song selection
+;TODO: SING_OPTIONS_SOUND_SONGVOLUME_DESC=Adjust the volume of the songs
 ;TODO: SING_OPTIONS_SOUND_PREVIEWFADING_DESC=Fade out audio when changing songs
 
 ;TODO: OPTION_VALUE_GAIN_SOFT=Soft
@@ -199,12 +205,22 @@
 ;TODO: SING_OPTIONS_ADVANCED_ASKBEFOREEXIT_DESC=Confirm when exiting the game
 ;TODO: SING_OPTIONS_ADVANCED_PARTYPOPUP_DESC=Show menu when selecting a song in party mode
 ;TODO: SING_OPTIONS_ADVANCED_TOPSCORES_DESC=Displays a player's top 5 scores
-;TODO: SING_OPTIONS_ADVANCED_SING_TIMEBAR_MODE_DESC=Choose the time to show in the bottom bar when singing a songl
+;TODO: SING_OPTIONS_ADVANCED_SING_TIMEBAR_MODE_DESC=Choose the time to show in the bottom bar when singing a song
+
+;TODO: SING_OPTIONS_ADVANCED_RESTORE_CONFIG=Restore configuration
+;TODO: SING_OPTIONS_ADVANCED_RESTORE_CONFIG_CONFIRMATION=Restore the configuration to default values?
+;TODO: SING_OPTIONS_ADVANCED_ERROR_RESTORING_CONFIG=Unable to restore configuration
+;TODO: SING_OPTIONS_ADVANCED_ERROR_DELETING_CONFIG=Error deleting the configuration
+
+;TODO: SING_OPTIONS_ADVANCED_RESTORE_SCORES=Restore scores
+;TODO: SING_OPTIONS_ADVANCED_RESTORE_SCORES_CONFIRMATION=Are you sure you want to delete all scores?
+;TODO: SING_OPTIONS_ADVANCED_ERROR_RESTORING_SCORES=Unable to restore scores
+;TODO: SING_OPTIONS_ADVANCED_ERROR_DELETING_SCORES=Error deleting the scores
 
 ;TODO: OPTION_VALUE_ALL=All
 ;TODO: OPTION_VALUE_PLAYER=Player
-;TODO: OPTION_VALUE_CURRENT=Actual
-;TODO: OPTION_VALUE_REMAINING=Restante
+;TODO: OPTION_VALUE_CURRENT=Current
+;TODO: OPTION_VALUE_REMAINING=Remaining
 ;TODO: OPTION_VALUE_TOTAL=Total
 
 ;TODO: SING_OPTIONS_NETWORK_INSERT_USER_INFO=Synchronize the web account with the game to submit your scores
@@ -311,6 +327,20 @@
 ;TODO: SING_OPTIONS_WEBCAM_EFFECT_EQUALIZED=Equalized
 ;TODO: SING_OPTIONS_WEBCAM_EFFECT_ERODE=Erode
 
+;TODO: SING_OPTIONS_PROFILES_PROFILE=Profile
+;TODO: SING_OPTIONS_PROFILES_PROFILE_DESC=Select the profile number to edit
+;TODO: SING_OPTIONS_PROFILES_NAME=Name
+;TODO: SING_OPTIONS_PROFILES_NAME_DESC=Player name
+;TODO: SING_OPTIONS_PROFILES_COLOR=Color
+;TODO: SING_OPTIONS_PROFILES_COLOR_DESC=Player color
+;TODO: SING_OPTIONS_PROFILES_LEVEL=Level
+;TODO: SING_OPTIONS_PROFILES_LEVEL_DESC=Player level
+;TODO: SING_OPTIONS_PROFILES_AVATAR=Avatar
+
+;TODO: SING_OPTIONS_SONGDIRS_DESC=Add alternative paths to load your songs
+;TODO: SING_OPTIONS_SONGDIRS_NOTEXIST_FOLDER=The folder does not exist, do you want to create it?
+;TODO: SING_OPTIONS_SONGDIRS_ENTER_FOLDER_NAME=Write here the path of the songs folder
+
 ;TODO: SING_LEGEND_SELECT=Select
 ;TODO: SING_LEGEND_NAVIGATE=Navigate
 ;TODO: SING_LEGEND_CONTINUE=Continue
@@ -343,10 +373,7 @@
 ;TODO: SING_SCORE_SUPERSTAR=Superstar
 ;TODO: SING_SCORE_ULTRASTAR=Ultrastar
 
-;TODO: SING_TOP_5_CHARTS=Top 5 players
-;TODO: SING_TOP_5_CHARTS_WHEREAMI=Top 5
-;TODO: SING_TOP_5_CHARTS_CONTINUE=To song selection
-;TODO: SING_TOP_5_CHARTS_SWITCH_DIFFICULTY=Switch difficulty
+;TODO: SING_TOP_10_CHARTS=Top 10 players
 
 ;TODO: POPUP_PERFECT=Perfect!
 ;TODO: POPUP_AWESOME=Awesome!
@@ -557,11 +584,12 @@
 ;TODO: STAT_FORMAT_BANDS=%0:s \n\n %1:dx Sung
 
 ;TODO: PARTY_SELECT_MODE=Mode
-;TODO: PARTY_MODE_CLASSIC=Classic
-;TODO: PARTY_MODE_CLASSIC_FREE=Classic free
 ;TODO: PARTY_MODE_CHALLENGE=Challenge
+;TODO: PARTY_MODE_CLASSIC=Classic
 ;TODO: PARTY_MODE_TOURNAMENT=Tournament
 ;TODO: PARTY_MODE_JUKEBOX=Jukebox
+
+;TODO: PARTY_MODE_DESC=Write the name of your team and players
 
 ;TODO: PARTY_MODE_TOURNAMENT_PLAYER_DESC=Insert number of players and their names
 ;TODO: PARTY_MODE_TOURNAMENT_NUMBER_PLAYERS=Number of players
@@ -613,7 +641,6 @@
 ;TODO: MSG_QUESTION_TITLE=Question
 ;TODO: MSG_QUIT_USWP=Really leave UltraStar?
 ;TODO: MSG_END_PARTY=Really leave party mode?
-;TODO: MSG_END_SONGDIRS=Exit without saving?
 
 ;TODO: ERROR_NO_SONGS=No songs loaded
 ;TODO: ERROR_NO_PLUGINS=No plugins loaded
@@ -626,9 +653,9 @@
 ;TODO: ERROR_PLAYER_DEVICE_ASSIGNMENT=Player %d is assigned to multiple microphones\n\n Please check your microphone options
 ;TODO: ERROR_PLAYER_NO_DEVICE_ASSIGNMENT=Player %d is not assigned to a microphone\n\n Please check your microphone options
 
-;# ---------------------------
-;#  -- COMMON TRANSLATIONS --
-;# ---------------------------
+
+
+
 
 ;TODO: C_ABOUT=About...
 ;TODO: C_ADVANCED=Advanced
@@ -673,6 +700,7 @@
 ;TODO: C_CONTINUE=Continue
 ;TODO: C_CREATEDBY=Created by
 
+;TODO: C_DEFAULT=Default
 ;TODO: C_DELETE_USER=Delete user
 ;TODO: C_DIFFICULTY=Difficulty
 ;TODO: C_DUET=Duet
@@ -739,6 +767,7 @@
 ;TODO: C_STATISTICS=Statistics
 ;TODO: C_STATS=Stats
 
+;TODO: C_TEAM=Team
 ;TODO: C_THEME=Theme
 ;TODO: C_THEMES=Themes
 ;TODO: C_TOP=Top
