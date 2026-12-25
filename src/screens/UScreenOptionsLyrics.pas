@@ -49,7 +49,7 @@ type
       CurrentOutlineColor: string;
       NextColor: string;
       NextOutlineColor: string;
-      function GetColorPosition(Colors: array of UTF8String; HexColor: string): integer; //Get color position from ini array or set the last for personalized color
+      function GetColorPosition(Colors: array of UTF8String; HexColor: string; OtherIndex: integer): integer;
       procedure SetColor(); //Change range colors and selected color for each line type and property
       procedure SetModeValues(); //Set ini values into selects for each mode
       procedure SetValues(); //Set lyric sample and slides properties
@@ -190,8 +190,8 @@ begin
               if Self.SelectProperty = 0 then //fill
                 case Self.SelectLines of
                   0:
-                    if Self.SelectColor < High(UIni.IHexSingColor) then
-                      Self.SingColor := UIni.IHexSingColor[Self.SelectColor];
+                    if Self.SelectColor < Length(UIni.PlayerColorHex) then
+                      Self.SingColor := UIni.PlayerColorHex[Self.SelectColor];
                   1:
                     if Self.SelectColor < High(UIni.IHexGrayColor) then
                       Self.CurrentColor := UIni.IHexGrayColor[Self.SelectColor];
@@ -218,17 +218,17 @@ begin
                     0:
                       begin
                         Self.SingColor := HexColor;
-                        Self.SelectsS[6].SelectedOption := Self.GetColorPosition(UIni.IHexSingColor, HexColor);
+                        Self.SelectsS[6].SelectedOption := Self.GetColorPosition(UIni.PlayerColorHex, HexColor, High(UIni.LineColor));
                       end;
                     1:
                       begin
                         Self.CurrentColor := HexColor;
-                        Self.SelectsS[6].SelectedOption := Self.GetColorPosition(UIni.IHexGrayColor, HexColor)
+                        Self.SelectsS[6].SelectedOption := Self.GetColorPosition(UIni.IHexGrayColor, HexColor, High(UIni.IHexGrayColor))
                       end;
                     2:
                       begin
                         Self.NextColor := HexColor;
-                        Self.SelectsS[6].SelectedOption := Self.GetColorPosition(UIni.IHexGrayColor, HexColor)
+                        Self.SelectsS[6].SelectedOption := Self.GetColorPosition(UIni.IHexGrayColor, HexColor, High(UIni.IHexGrayColor))
                       end;
                   end
                 else //outline
@@ -238,7 +238,7 @@ begin
                     1: Self.CurrentOutlineColor := HexColor;
                     2: Self.NextOutlineColor := HexColor;
                   end;
-                  Self.SelectsS[6].SelectedOption := Self.GetColorPosition(UIni.IHexOColor, HexColor);
+                  Self.SelectsS[6].SelectedOption := Self.GetColorPosition(UIni.IHexOColor, HexColor, High(UIni.IHexOColor));
                 end;
               end;
           end;
@@ -275,11 +275,11 @@ begin
 end;
 
 { Get color position from ini array or set the last for personalized color }
-function TScreenOptionsLyrics.GetColorPosition(Colors: array of UTF8String; HexColor: string): integer;
+function TScreenOptionsLyrics.GetColorPosition(Colors: array of UTF8String; HexColor: string; OtherIndex: integer): integer;
 begin
   Result := UCommon.GetArrayIndex(Colors, HexColor);
   if Result = -1 then
-    Result := High(Colors);
+    Result := OtherIndex;
 end;
 
 { Change range colors and selected color for each line type and property }
@@ -289,26 +289,26 @@ begin
     case Self.SelectLines of
       0: //sing
         begin
-          Self.SelectColor := Self.GetColorPosition(UIni.IHexSingColor, Self.SingColor);
+          Self.SelectColor := Self.GetColorPosition(UIni.PlayerColorHex, Self.SingColor, High(UIni.LineColor));
           Self.UpdateSelectSlideOptions(UThemes.Theme.OptionsLyrics.SelectColor, 6, UIni.LineColor, Self.SelectColor, 'C_COLOR_');
         end;
       1: //upper
         begin
-          Self.SelectColor := Self.GetColorPosition(UIni.IHexGrayColor, Self.CurrentColor);
+          Self.SelectColor := Self.GetColorPosition(UIni.IHexGrayColor, Self.CurrentColor, High(UIni.IHexGrayColor));
           Self.UpdateSelectSlideOptions(UThemes.Theme.OptionsLyrics.SelectColor, 6, UIni.GreyScaleColor, Self.SelectColor);
         end;
       2: //lower
         begin
-          Self.SelectColor := Self.GetColorPosition(UIni.IHexGrayColor, Self.NextColor);
+          Self.SelectColor := Self.GetColorPosition(UIni.IHexGrayColor, Self.NextColor, High(UIni.IHexGrayColor));
           Self.UpdateSelectSlideOptions(UThemes.Theme.OptionsLyrics.SelectColor, 6, UIni.GreyScaleColor, Self.SelectColor);
         end;
     end
   else //outline
   begin
     case Self.SelectLines of
-      0: Self.SelectColor := Self.GetColorPosition(UIni.IHexOColor, Self.SingOutlineColor);
-      1: Self.SelectColor := Self.GetColorPosition(UIni.IHexOColor, Self.CurrentOutlineColor);
-      2: Self.SelectColor := Self.GetColorPosition(UIni.IHexOColor, Self.NextOutlineColor);
+      0: Self.SelectColor := Self.GetColorPosition(UIni.IHexOColor, Self.SingOutlineColor, High(UIni.IHexOColor));
+      1: Self.SelectColor := Self.GetColorPosition(UIni.IHexOColor, Self.CurrentOutlineColor, High(UIni.IHexOColor));
+      2: Self.SelectColor := Self.GetColorPosition(UIni.IHexOColor, Self.NextOutlineColor, High(UIni.IHexOColor));
     end;
     Self.UpdateSelectSlideOptions(UThemes.Theme.OptionsLyrics.SelectColor, 6, UIni.OutlineColor, Self.SelectColor, 'C_COLOR_');
   end;

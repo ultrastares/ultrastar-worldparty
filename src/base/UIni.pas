@@ -280,6 +280,13 @@ type
 
       procedure ClearCustomResolutions();
 
+      { Return the position in the palette, starting from 1, of a color name }
+      function GetPlayerColorIndex(const Name: UTF8String): integer;
+      { Return the position in the palette, starting from 1, of the default color of a player or team (first is 0) }
+      function GetDefaultPlayerColor(Player: integer): integer;
+      { Return the first color not used by others from ColorIndex, going forward (Step = 1) or backward (Step = -1) }
+      function GetFreePlayerColor(ColorIndex, Current, Step: integer; const UsedColors: array of integer): integer;
+
   end;
 var
   Ini:         TIni;
@@ -353,20 +360,52 @@ const
   ILyricsEffect:              array[0..4] of UTF8String = ('Simple', 'Zoom', 'Slide', 'Ball', 'Shift');
   ILyricsAlpha:               array[0..19] of UTF8String = ('0.05', '0.10', '0.15', '0.20', '0.25', '0.30', '0.35', '0.40', '0.45', '0.50', '0.55', '0.60', '0.65', '0.70', '0.75', '0.80', '0.85', '0.90', '0.95', '1.00');
 
+  // game palette with HTML color codes (name, hexadecimal value)
+  Palette: array[0..28, 0..1] of UTF8String = (
+    ('Red', 'FF0000'),
+    ('Tomato', 'FF6347'),
+    ('Brown', 'A52A2A'),
+    ('Chocolate', 'D2691E'),
+    ('Orange', 'FFA500'),
+    ('Gold', 'FFD700'),
+    ('Yellow', 'FFFF00'),
+    ('GreenYellow', 'ADFF2F'),
+    ('LimeGreen', '32CD32'),
+    ('Green', '008000'),
+    ('Turquoise', '40E0D0'),
+    ('Cyan', '00FFFF'),
+    ('Teal', '008080'),
+    ('SkyBlue', '87CEEB'),
+    ('SteelBlue', '4682B4'),
+    ('DodgerBlue', '1E90FF'),
+    ('Blue', '0000FF'),
+    ('DarkBlue', '00008B'),
+    ('DarkViolet', '9400D3'),
+    ('Purple', '800080'),
+    ('Magenta', 'FF00FF'),
+    ('Violet', 'EE82EE'),
+    ('DeepPink', 'FF1493'),
+    ('Pink', 'FFC0CB'),
+    ('Lavender', 'E6E6FA'),
+    ('Beige', 'F5F5DC'),
+    ('Silver', 'C0C0C0'),
+    ('Gray', '808080'),
+    ('Black', '000000')
+  );
+  DefaultPlayerColorNames: array[0..IMaxPlayerCount - 1] of UTF8String = ('DodgerBlue', 'Red', 'LimeGreen', 'Yellow', 'Magenta', 'Orange');
+
   //for lyric colors
   ILine:                      array[0..2] of UTF8String = ('Sing', 'Top', 'Bottom');
   IProperty:                  array[0..1] of UTF8String = ('Fill', 'Outline');
-  LineColor:                  array[0..21] of UTF8String = ('Blue', 'Green', 'Pink', 'Red', 'Violet', 'Orange', 'Yellow', 'Magenta', 'Brown', 'Black', 'Turquoise', 'Salmon', 'GreenYellow', 'Lavender', 'Beige', 'Teal', 'Orchid', 'SteelBlue', 'Plum', 'Chocolate', 'Gold', 'Other');
   LineInactiveColor:          array[0..9] of UTF8String = ('Black', 'Gray +3', 'Gray +2', 'Gray +1', 'Gray', 'Gray -1', 'Gray -2', 'Gray -3', 'White', 'Other');
   OutlineColor:               array[0..2] of UTF8String = ('Black', 'White', 'Other');
 
-  IHexSingColor: array[0..21] of UTF8String = ('0096FF', '3FBF3F', 'FF3FC0', 'DC0000', 'B43FE6', 'FF9000', 'FFFF00', 'D7006F', 'C07F1F', '000000', '00FFE6', 'FF7F66', '99FF66', 'CCCCFF', 'FFE6CC', '339999', '9900CC', '336699', 'FF99FF', '8A5C2E', 'FFCC33', '');
   IHexGrayColor: array[0..9] of UTF8String = ('000000', '202020', '303030', '606060', '808080', 'A0A0A0', 'C0C0C0', 'D6D6D6', 'FFFFFF', '');
   IHexOColor:    array[0..2] of UTF8String = ('000000', 'FFFFFF', '');
 
   JukeboxOffsetLyric: array [0..100] of UTF8String = ('0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21', '22', '23', '24', '25', '26', '27', '28', '29', '30', '31', '32', '33', '34', '35', '36', '37', '38', '39', '40', '41', '42', '43', '44', '45', '46', '47', '48', '49',
                                                         '50', '51', '52', '53', '54', '55', '56', '57', '58', '59', '60', '61', '62', '63', '64', '65', '66', '67', '68', '69', '70', '71', '72', '73', '74', '75', '76', '77', '78', '79', '80', '81', '82', '83', '84', '85', '86', '87', '88', '89', '90', '91', '92', '93', '94', '95', '96', '97', '98', '99', '100');
-  IColor:             array[0..9] of UTF8String = ('Blue', 'Green', 'Pink', 'Red', 'Violet', 'Orange', 'Yellow', 'Magenta', 'Brown', 'Black');
+  IColor:             array[0..9] of UTF8String = ('Blue', 'Green', 'Pink', 'Red', 'DarkViolet', 'Orange', 'Yellow', 'Magenta', 'Brown', 'Black');
 
   // Jukebox
   IJukeboxSongMenu:       array[0..1] of UTF8String = ('Off', 'On');
@@ -405,6 +444,11 @@ const
  *}
 
 var
+  // lists filled from Palette on load
+  PlayerColors: array[0..High(Palette)] of UTF8String;
+  PlayerColorHex: array[0..High(Palette)] of UTF8String;
+  PlayerColorRGB: array[1..High(Palette) + 1] of TRGB;
+  LineColor: array[0..High(Palette) + 1] of UTF8String;
   GreyScaleColor:             array[0..9] of UTF8String;
   IWebcamBrightness: array [0..200] of UTF8String;
   IRed:       array[0..255] of UTF8String;
@@ -833,6 +877,8 @@ end;
 procedure TIni.Load();
 var
   IniFile: TMemIniFile;
+  Keys: TStringList;
+  Key: string;
   I: integer;
   IShowWebScore: array of UTF8String;
   LanguageIsoCode: integer;
@@ -850,11 +896,35 @@ begin
 
   Log.LogStatus('Using config : ' + FileName.ToNative, 'Ini');
   IniFile := TMemIniFile.Create(FileName.ToNative);
+  if IniFile.SectionExists('Game') then //move options of the old section to General without overwriting the existing ones
+  begin
+    Keys := TStringList.Create();
+    IniFile.ReadSection('Game', Keys);
+    for Key in Keys do
+      if not IniFile.ValueExists('General', Key) then
+        IniFile.WriteString('General', Key, IniFile.ReadString('Game', Key, ''));
+    Keys.Free();
+    IniFile.EraseSection('Game');
+    //old color numbers don't match the current palette, so use the default colors
+    IniFile.EraseSection('PlayerColor');
+    IniFile.EraseSection('TeamColor');
+    if not Filename.IsReadOnly() then
+      IniFile.UpdateFile();
+  end;
+
+  for I := 0 to High(Palette) do
+  begin
+    PlayerColors[I] := Palette[I, 0];
+    PlayerColorHex[I] := Palette[I, 1];
+    PlayerColorRGB[I + 1] := HexToRGB(Palette[I, 1]);
+    LineColor[I] := Palette[I, 0];
+  end;
+  LineColor[High(LineColor)] := 'Other';
 
   for I := 0 to IMaxPlayerCount-1 do
   begin
     Name[I] := IniFile.ReadString('Name', 'P'+IntToStr(I+1), 'Player'+IntToStr(I+1));
-    PlayerColor[I] := IniFile.ReadInteger('PlayerColor', 'P'+IntToStr(I+1), I + 1);
+    PlayerColor[I] := IniFile.ReadInteger('PlayerColor', 'P'+IntToStr(I+1), Self.GetDefaultPlayerColor(I));
     Self.SingColor[I] := Self.PlayerColor[I];
     PlayerAvatar[I] := IniFile.ReadString('PlayerAvatar', 'P'+IntToStr(I+1), '');
     PlayerLevel[I] := IniFile.ReadInteger('PlayerLevel', 'P'+IntToStr(I+1), 0);
@@ -862,7 +932,7 @@ begin
 
   // Color Team
   for I := 0 to 2 do
-    TeamColor[I] := IniFile.ReadInteger('TeamColor', 'T'+IntToStr(I+1), I + 1);
+    TeamColor[I] := IniFile.ReadInteger('TeamColor', 'T'+IntToStr(I+1), Self.GetDefaultPlayerColor(I));
 
   // Templates for Names Mod
   for I := 0 to 2 do
@@ -967,7 +1037,7 @@ begin
   Self.LyricsFont := ReadArrayIndex(ILyricsFont, IniFile, 'Lyrics', 'Font', 0);
   Self.LyricsEffect := ReadArrayIndex(ILyricsEffect, IniFile, 'Lyrics', 'Effect', 2);
   Self.LyricsTransparency := ReadArrayIndex(ILyricsAlpha, IniFile, 'Lyrics', 'Transparency', 19);
-  Self.LyricsSingColor := IniFile.ReadString('Lyrics', 'SingColor', IHexSingColor[7]);
+  Self.LyricsSingColor := IniFile.ReadString('Lyrics', 'SingColor', PlayerColorHex[Self.GetPlayerColorIndex('Magenta') - 1]);
   Self.LyricsSingOutlineColor := IniFile.ReadString('Lyrics', 'SingOutlineColor', IHexOColor[0]);
   Self.LyricsCurrentColor := IniFile.ReadString('Lyrics', 'CurrentColor', IHexGrayColor[8]);
   Self.LyricsCurrentOutlineColor := IniFile.ReadString('Lyrics', 'CurrentOutlineColor', IHexOColor[0]);
@@ -987,7 +1057,7 @@ begin
   Self.JukeboxFont := ReadArrayIndex(ILyricsFont, IniFile, 'JukeboxLyrics', 'Font', 2);
   Self.JukeboxEffect := ReadArrayIndex(ILyricsEffect, IniFile, 'JukeboxLyrics', 'Effect', 2);
   Self.JukeboxTransparency := ReadArrayIndex(ILyricsAlpha, IniFile, 'JukeboxLyrics', 'Transparency', 19);
-  Self.JukeboxSingColor := IniFile.ReadString('JukeboxLyrics', 'SingColor', IHexSingColor[7]);
+  Self.JukeboxSingColor := IniFile.ReadString('JukeboxLyrics', 'SingColor', PlayerColorHex[Self.GetPlayerColorIndex('Magenta') - 1]);
   Self.JukeboxSingOutlineColor := IniFile.ReadString('JukeboxLyrics', 'SingOutlineColor', IHexOColor[1]);
   Self.JukeboxCurrentColor := IniFile.ReadString('JukeboxLyrics', 'CurrentColor', IHexGrayColor[1]);
   Self.JukeboxCurrentOutlineColor := IniFile.ReadString('JukeboxLyrics', 'CurrentOutlineColor', IHexOColor[1]);
@@ -1054,6 +1124,7 @@ begin
 
   for I := 0 to MaxProfiles do
   begin
+      ProfilesColors[I] := Self.GetDefaultPlayerColor(0) - 1;
       Profile := SplitString(IniFile.ReadString('Profiles', 'Profile' + IntToStr(I + 1), ''), '|');
       if Length(Profile) = 4 then
       begin
@@ -1697,6 +1768,40 @@ begin
 
   // update index
   Resolution := GetArrayIndex(IResolution, ResString);
+end;
+
+function TIni.GetPlayerColorIndex(const Name: UTF8String): integer;
+begin
+  Result := GetArrayIndex(PlayerColors, Name) + 1;
+  if Result = 0 then
+    raise Exception.Create('Unknown palette color: ' + Name);
+end;
+
+function TIni.GetDefaultPlayerColor(Player: integer): integer;
+begin
+  Result := Self.GetPlayerColorIndex(DefaultPlayerColorNames[Player]);
+end;
+
+function TIni.GetFreePlayerColor(ColorIndex, Current, Step: integer; const UsedColors: array of integer): integer;
+var
+  I: integer;
+  Used: boolean;
+begin
+  Result := ColorIndex;
+  repeat
+    if Result > Length(PlayerColors) then
+      Result := 1
+    else if Result < 1 then
+      Result := Length(PlayerColors);
+
+    Used := false;
+    for I := 0 to High(UsedColors) do
+      if (I <> Current) and (UsedColors[I] = Result) then
+        Used := true;
+
+    if Used then
+      Result := Result + Step;
+  until not Used;
 end;
 
 end.

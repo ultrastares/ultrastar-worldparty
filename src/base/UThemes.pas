@@ -1438,14 +1438,9 @@ function ColorExists(Name: string): integer;
 procedure LoadColor(var R, G, B: real; ColorName: string);
 function GetSystemColor(Color: integer): TRGB;
 function ColorSqrt(RGB: TRGB): TRGB;
-
-function GetLyricColor(Color: integer): TRGB;
-function GetLyricBarColor(Color: integer): TRGB;
-
 function GetPlayerColor(Color: integer): TRGB;
 function GetPlayerLightColor(Color: integer): TRGB;
-procedure LoadPlayersColors;
-procedure LoadTeamsColors;
+procedure LoadPlayersColors(const ColorIndexes: array of integer);
 
 var
   //Skin:         TSkin;
@@ -3005,147 +3000,34 @@ begin
   LastC := C;
 
   // players colors
-  SetLength(Color, Length(Color)+18);
+  SetLength(Color, Length(Color) + UIni.IMaxPlayerCount * 3);
 
-  LoadPlayersColors;
+  LoadPlayersColors(UIni.Ini.PlayerColor);
 
   SL.Free;
 
 end;
 
-procedure LoadPlayersColors;
+{ Set colors P1..P6 (dark, light and lightest) from palette indexes; players without index keep their current colors }
+procedure LoadPlayersColors(const ColorIndexes: array of integer);
 var
-  C:      integer;
+  C, I: integer;
+  Player: string;
 begin
+  if Length(ColorIndexes) > UIni.IMaxPlayerCount then
+    raise Exception.Create('Invalid number of player colors');
 
-  C := LastC;
-
-  // P1
-  C := C+1;
-  Color[C].Name := 'P1Dark';
-  Color[C].RGB := GetPlayerColor(Ini.PlayerColor[0]);
-
-  C := C+1;
-  Color[C].Name := 'P1Light';
-  Color[C].RGB := GetPlayerLightColor(Ini.PlayerColor[0]);
-
-  C := C+1;
-  Color[C].Name := 'P1Lightest';
-  Color[C].RGB := ColorSqrt(Color[C-1].RGB);
-
-  // P2
-  C := C+1;
-  Color[C].Name := 'P2Dark';
-  Color[C].RGB := GetPlayerColor(Ini.PlayerColor[1]);
-
-  C := C+1;
-  Color[C].Name := 'P2Light';
-  Color[C].RGB := GetPlayerLightColor(Ini.PlayerColor[1]);
-
-  C := C+1;
-  Color[C].Name := 'P2Lightest';
-  Color[C].RGB := ColorSqrt(Color[C-1].RGB);
-
-  // P3
-  C := C+1;
-  Color[C].Name := 'P3Dark';
-  Color[C].RGB := GetPlayerColor(Ini.PlayerColor[2]);
-
-  C := C+1;
-  Color[C].Name := 'P3Light';
-  Color[C].RGB := GetPlayerLightColor(Ini.PlayerColor[2]);
-
-  C := C+1;
-  Color[C].Name := 'P3Lightest';
-  Color[C].RGB := ColorSqrt(Color[C-1].RGB);
-
-  // P4
-  C := C+1;
-  Color[C].Name := 'P4Dark';
-  Color[C].RGB := GetPlayerColor(Ini.PlayerColor[3]);
-
-  C := C+1;
-  Color[C].Name := 'P4Light';
-  Color[C].RGB := GetPlayerLightColor(Ini.PlayerColor[3]);
-
-  C := C+1;
-  Color[C].Name := 'P4Lightest';
-  Color[C].RGB := ColorSqrt(Color[C-1].RGB);
-
-  // P5
-  C := C+1;
-  Color[C].Name := 'P5Dark';
-  Color[C].RGB := GetPlayerColor(Ini.PlayerColor[4]);
-
-  C := C+1;
-  Color[C].Name := 'P5Light';
-  Color[C].RGB := GetPlayerLightColor(Ini.PlayerColor[4]);
-
-  C := C+1;
-  Color[C].Name := 'P5Lightest';
-  Color[C].RGB := ColorSqrt(Color[C-1].RGB);
-
-  // P6
-  C := C+1;
-  Color[C].Name := 'P6Dark';
-  Color[C].RGB := GetPlayerColor(Ini.PlayerColor[5]);
-
-  C := C+1;
-  Color[C].Name := 'P6Light';
-  Color[C].RGB := GetPlayerLightColor(Ini.PlayerColor[5]);
-
-  C := C+1;
-  Color[C].Name := 'P6Lightest';
-  Color[C].RGB := ColorSqrt(Color[C-1].RGB);
-
-end;
-
-procedure LoadTeamsColors;
-var
-  C:      integer;
-begin
-
-  C := LastC;
-
-  // P1
-  C := C+1;
-  Color[C].Name := 'P1Dark';
-  Color[C].RGB := GetPlayerColor(Ini.TeamColor[0]);
-
-  C := C+1;
-  Color[C].Name := 'P1Light';
-  Color[C].RGB := GetPlayerLightColor(Ini.TeamColor[0]);
-
-  C := C+1;
-  Color[C].Name := 'P1Lightest';
-  Color[C].RGB := ColorSqrt(Color[C-1].RGB);
-
-  // P2
-  C := C+1;
-  Color[C].Name := 'P2Dark';
-  Color[C].RGB := GetPlayerColor(Ini.TeamColor[1]);
-
-  C := C+1;
-  Color[C].Name := 'P2Light';
-  Color[C].RGB := GetPlayerLightColor(Ini.TeamColor[1]);
-
-  C := C+1;
-  Color[C].Name := 'P2Lightest';
-  Color[C].RGB := ColorSqrt(Color[C-1].RGB);
-
-  // P3
-  C := C+1;
-  Color[C].Name := 'P3Dark';
-  Color[C].RGB := GetPlayerColor(Ini.TeamColor[2]);
-
-  C := C+1;
-  Color[C].Name := 'P3Light';
-  Color[C].RGB := GetPlayerLightColor(Ini.TeamColor[2]);
-
-  C := C+1;
-  Color[C].Name := 'P3Lightest';
-  Color[C].RGB := ColorSqrt(Color[C-1].RGB);
-
+  for I := 0 to High(ColorIndexes) do
+  begin
+    C := LastC + 1 + I * 3;
+    Player := 'P' + IntToStr(I + 1);
+    Color[C].Name := Player + 'Dark';
+    Color[C].RGB := GetPlayerColor(ColorIndexes[I]);
+    Color[C + 1].Name := Player + 'Light';
+    Color[C + 1].RGB := GetPlayerLightColor(ColorIndexes[I]);
+    Color[C + 2].Name := Player + 'Lightest';
+    Color[C + 2].RGB := ColorSqrt(Color[C + 1].RGB);
+  end;
 end;
 
 function ColorExists(Name: string): integer;
@@ -3173,309 +3055,24 @@ end;
 
 function GetSystemColor(Color: integer): TRGB;
 begin
-  case Color of
-    0:  begin
-          // blue
-          Result.R := 71/255;
-          Result.G := 175/255;
-          Result.B := 247/255;
-        end;
-    1:  begin
-          // green
-          Result.R := 63/255;
-          Result.G := 191/255;
-          Result.B := 63/255;
-        end;
-    2:  begin
-          // pink
-          Result.R := 255/255;
-{          Result.G := 63/255;
-          Result.B := 192/255;}
-          Result.G := 175/255;
-          Result.B := 247/255;
-        end;
-    3:  begin
-          // red
-          Result.R := 247/255;
-          Result.G := 71/255;
-          Result.B := 71/255;
-        end;
-        //'Violet', 'Orange', 'Yellow', 'Brown', 'Black'
-        //New Theme-Color Patch
-    4:  begin
-          // violet
-          Result.R := 212/255;
-          Result.G := 71/255;
-          Result.B := 247/255;
-        end;
-    5:  begin
-          // orange
-          Result.R := 247/255;
-          Result.G := 144/255;
-          Result.B := 71/255;
-        end;
-    6:  begin
-          // yellow
-          Result.R := 230/255;
-          Result.G := 230/255;
-          Result.B := 95/255;
-        end;
-    7:  begin
-          // Magenta
-          Result.R := 215/255;
-          Result.G := 0/255;
-          Result.B := 111/255;
-        end;
-    8:  begin
-          // brown
-          Result.R := 192/255;
-          Result.G := 127/255;
-          Result.B := 31/255;
-        end;
-    9:  begin
-          // black
-          Result.R := 0;
-          Result.G := 0;
-          Result.B := 0;
-        end;
-    else
-        begin
-          // blue
-          Result.R := 71/255;
-          Result.G := 175/255;
-          Result.B := 247/255;
-        end;
-    //New Theme-Color Patch End
-
-    end;
+  if (Color < Low(UIni.IColor)) or (Color > High(UIni.IColor)) then
+    Color := Low(UIni.IColor);
+  Result := GetPlayerColor(UIni.Ini.GetPlayerColorIndex(UIni.IColor[Color]));
 end;
 
 function GetPlayerColor(Color: integer): TRGB;
 begin
-  case (Color) of
-    1://blue
-    begin
-      Result.R := 5/255;
-      Result.G := 153/255;
-      Result.B := 204/255;
-    end;
-    2: //red
-    begin
-      Result.R := 230/255;
-      Result.G := 0;
-      Result.B := 0;
-    end;
-    3: //green
-    begin
-      Result.R := 0;
-      Result.G := 190/255;
-      Result.B := 0;
-    end;
-    4: //yellow
-    begin
-      Result.R := 255/255;
-      Result.G := 255/255;
-      Result.B := 0;
-    end;
-    5: //Magenta
-    begin
-      Result.R := 215/255;
-      Result.G := 0/255;
-      Result.B := 111;
-    end;
-    6: //orange
-    begin
-      Result.R := 255/255;
-      Result.G := 127/255;
-      Result.B := 0;
-    end;
-    7: //pink
-    begin
-      Result.R := 255/255;
-      Result.G := 110/255;
-      Result.B := 180/255;
-    end;
-    8: //purple
-    begin
-      Result.R := 175/255;
-      Result.G := 0;
-      Result.B := 210/255;
-    end;
-    9: //gold
-    begin
-      Result.R := 218/255;
-      Result.G := 165/255;
-      Result.B := 32/255;
-    end;
-    10: //gray
-    begin
-      Result.R := 150/255;
-      Result.G := 150/255;
-      Result.B := 150/255;
-    end;
-    11: //dark blue
-    begin
-      Result.R := 0;
-      Result.G := 0;
-      Result.B := 220/255;
-    end;
-    12: //sky
-    begin
-      Result.R := 0;
-      Result.G := 110/255;
-      Result.B := 210/255;
-    end;
-    13: //cyan
-    begin
-      Result.R := 0/255;
-      Result.G := 215/255;
-      Result.B := 215/255;
-    end;
-    14: //flame
-    begin
-      Result.R := 210/255;
-      Result.G := 70/255;
-      Result.B := 0/255;
-    end;
-    15: //orchid
-    begin
-      Result.R := 210/255;
-      Result.G := 0;
-      Result.B := 210/255;
-    end;
-    16: //harlequin
-    begin
-      Result.R := 110/255;
-      Result.G := 210/255;
-      Result.B := 0;
-    end;
-    17: //lime
-    begin
-      Result.R := 160/255;
-      Result.G := 210/255;
-      Result.B := 0;
-    end;
-    else
-    begin
-      Result.R := 5/255;
-      Result.G := 153/255;
-      Result.B := 204/255;
-    end;
-  end;
+  if (Color < Low(UIni.PlayerColorRGB)) or (Color > High(UIni.PlayerColorRGB)) then
+    Color := UIni.Ini.GetDefaultPlayerColor(0);
+  Result := UIni.PlayerColorRGB[Color];
 end;
 
 function GetPlayerLightColor(Color: integer): TRGB;
 begin
-  case (Color) of
-    1://blue
-    begin
-      Result.R := 145/255;
-      Result.G := 215/255;
-      Result.B := 240/255;
-    end;
-    2: //red
-    begin
-      Result.R := 245/255;
-      Result.G := 162/255;
-      Result.B := 162/255;
-    end;
-    3: //green
-    begin
-      Result.R := 152/255;
-      Result.G := 250/255;
-      Result.B := 153/255;
-    end;
-    4: //yellow
-    begin
-      Result.R := 255/255;
-      Result.G := 246/255;
-      Result.B := 143/255;
-    end;
-    5: //Magenta
-    begin
-      Result.R := 215/255;
-      Result.G := 0/255;
-      Result.B := 111/255;
-    end;
-    6: //orange
-    begin
-      Result.R := 255/255;
-      Result.G := 204/255;
-      Result.B := 156/255;
-    end;
-    7: //pink
-    begin
-      Result.R := 255/255;
-      Result.G := 192/255;
-      Result.B := 205/255;
-    end;
-    8: //violet
-    begin
-      Result.R := 240/255;
-      Result.G := 170/255;
-      Result.B := 255/255;
-    end;
-    9: //gold
-    begin
-      Result.R := 255/255;
-      Result.G := 214/255;
-      Result.B := 118/255;
-    end;
-    10: //gray
-    begin
-      Result.R := 220/255;
-      Result.G := 220/255;
-      Result.B := 220/255;
-    end;
-    11: //dark blue
-    begin
-      Result.R := 90/255;
-      Result.G := 90/255;
-      Result.B := 255/255;
-    end;
-    12: //sky
-    begin
-      Result.R := 80/255;
-      Result.G := 160/255;
-      Result.B := 235/255;
-    end;
-    13: //cyan
-    begin
-      Result.R := 150/255;
-      Result.G := 230/255;
-      Result.B := 230/255;
-    end;
-    14: //flame
-    begin
-      Result.R := 230/255;
-      Result.G := 130/255;
-      Result.B := 80/255;
-    end;
-    15: //orchid
-    begin
-      Result.R := 230/255;
-      Result.G := 100/255;
-      Result.B := 230/255;
-    end;
-    16: //harlequin
-    begin
-      Result.R := 160/255;
-      Result.G := 230/255;
-      Result.B := 90/255;
-    end;
-    17: //lime
-    begin
-      Result.R := 190/255;
-      Result.G := 230/255;
-      Result.B := 100/255;
-    end;
-    else
-    begin
-      Result.R := 145/255;
-      Result.G := 215/255;
-      Result.B := 240/255;
-    end;
-  end;
+  Result := GetPlayerColor(Color);
+  Result.R := (Result.R + 1) / 2;
+  Result.G := (Result.G + 1) / 2;
+  Result.B := (Result.B + 1) / 2;
 end;
 
 function ColorSqrt(RGB: TRGB): TRGB;
@@ -3483,155 +3080,6 @@ begin
   Result.R := sqrt(RGB.R);
   Result.G := sqrt(RGB.G);
   Result.B := sqrt(RGB.B);
-end;
-
-function GetLyricColor(Color: integer): TRGB;
-begin
-  case Color of
-    0:  begin
-          // blue
-          Result.R := 0;
-          Result.G := 150/255;
-          Result.B := 255/255;
-        end;
-    1:  begin
-          // green
-          Result.R := 63/255;
-          Result.G := 191/255;
-          Result.B := 63/255;
-        end;
-    2:  begin
-          // pink
-          Result.R := 255/255;
-          Result.G := 63/255;
-          Result.B := 192/255;{
-          Result.G := 175/255;
-          Result.B := 247/255; }
-        end;
-    3:  begin
-          // red
-          Result.R := 220/255;
-          Result.G := 0;
-          Result.B := 0;
-        end;
-        //'Violet', 'Orange', 'Yellow', 'Brown', 'Black'
-        //New Theme-Color Patch
-    4:  begin
-          // violet
-          Result.R := 180/255;
-          Result.G := 63/255;
-          Result.B := 230/255;
-        end;
-    5:  begin
-          // orange
-          Result.R := 255/255;
-          Result.G := 144/255;
-          Result.B := 0;
-        end;
-    6:  begin
-          // yellow
-          Result.R := 255/255;
-          Result.G := 255/255;
-          Result.B := 0;
-        end;
-    7: //Magenta
-    begin
-      Result.R := 215/255;
-      Result.G := 0/255;
-      Result.B := 111/255;
-    end;
-    8:  begin
-          // brown
-          Result.R := 192/255;
-          Result.G := 127/255;
-          Result.B := 31/255;
-        end;
-    9:  begin
-          // black
-          Result.R := 0;
-          Result.G := 0;
-          Result.B := 0;
-        end;
-        //New Theme-Color Patch End
-        // daniel20 colors
-    10:  //Turquoise
-        begin
-          Result.R := 0/255;
-          Result.G := 255/255;
-          Result.B := 230/255;
-        end;
-    11: //Salmon
-        begin
-          Result.R := 255/255;
-          Result.G := 127/255;
-          Result.B := 102/255;
-        end;
-    12: //GreenYellow
-        begin
-          Result.R := 153/255;
-          Result.G := 255/255;
-          Result.B := 102/255;
-        end;
-    13: //Lavender
-        begin
-          Result.R := 204/255;
-          Result.G := 204/255;
-          Result.B := 255/255;
-        end;
-    14: //Beige
-        begin
-          Result.R := 255/255;
-          Result.G := 230/255;
-          Result.B := 204/255;
-        end;
-    15: //Teal
-        begin
-          Result.R := 51/255;
-          Result.G := 153/255;
-          Result.B := 153/255;
-        end;
-    16: //Orchid
-        begin
-          Result.R := 153/255;
-          Result.G := 0;
-          Result.B := 204/255;
-        end;
-    17: //SteelBlue
-        begin
-          Result.R := 51/255;
-          Result.G := 102/255;
-          Result.B := 153/255;
-        end;
-    18: //Plum
-        begin
-          Result.R := 255/255;
-          Result.G := 153/255;
-          Result.B := 255/255;
-        end;
-    19: //Chocolate
-        begin
-          Result.R := 138/255;
-          Result.G := 92/255;
-          Result.B := 46/255;
-        end;
-    20: //Gold
-        begin
-          Result.R := 255/255;
-          Result.G := 204/255;
-          Result.B := 51/255;
-        end;
-    else begin
-          // blue
-          Result.R := 0;
-          Result.G := 150/255;
-          Result.B := 255/255;
-        end;
-    end;
-end;
-
-function GetLyricBarColor(Color: integer): TRGB;
-begin
-  Result := GetPlayerColor(Color);
 end;
 
 procedure TTheme.ThemePartyLoad;

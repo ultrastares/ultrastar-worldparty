@@ -81,7 +81,6 @@ type
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean; override;
       function ParseMouse(MouseButton: integer; BtnDown: boolean; X, Y: integer): boolean; override;
       procedure OnShow; override;
-      function NoRepeatColors(ColorP: integer; CurrentInteraction: integer; Pos: integer):integer;
     protected
       procedure SkipTo(Target: cardinal); override;
   end;
@@ -323,11 +322,11 @@ begin
   SelectsS[PlayerSelectLevel].SetSelectOpt(Levels[PlayerIndex]);
   ChangeSelectPlayerPosition(PlayerIndex);
   PlayerColorButton(Num[PlayerIndex]);
-  SetLength(ITmp, Length(PlayerColors));
-  SetLength(APlayerColor, Length(PlayerColors));
-  for I := 0 to High(PlayerColors) do      //for every color
+  SetLength(ITmp, Length(UIni.PlayerColors));
+  SetLength(APlayerColor, Length(UIni.PlayerColors));
+  for I := 0 to High(UIni.PlayerColors) do      //for every color
   begin
-    ITmp[I] := ULanguage.Language.Translate('C_COLOR_'+PlayerColors[I]);
+    ITmp[I] := ULanguage.Language.Translate('C_COLOR_'+UIni.PlayerColors[I]);
     APlayerColor[I] := I + 1;
   end;
   Self.ColorIndex := Self.Num[Self.PlayerIndex] - 1;
@@ -410,13 +409,13 @@ begin
   if not Self.Drafts[Self.PlayerIndex, Profile].Initialized then
   begin
     P := Profile - 1;
-    if (UIni.Ini.ProfilesColors[P] < 0) or (UIni.Ini.ProfilesColors[P] >= Length(PlayerColors)) or
+    if (UIni.Ini.ProfilesColors[P] < 0) or (UIni.Ini.ProfilesColors[P] >= Length(UIni.PlayerColors)) or
        (UIni.Ini.ProfilesLevels[P] < 0) or (UIni.Ini.ProfilesLevels[P] > High(UIni.IDifficulty)) or
        (UIni.Ini.ProfilesAvatars[P] < 0) or (UIni.Ini.ProfilesAvatars[P] > High(Self.PlayerAvatarButton)) then
       ULog.Log.LogWarn('Profile contains unavailable values: ' + IntToStr(Profile), 'TScreenPlayerSelector.SelectProfile');
     Self.Drafts[Self.PlayerIndex, Profile].Initialized := true;
     Self.Drafts[Self.PlayerIndex, Profile].Name := UIni.Ini.ProfilesNames[P];
-    Self.Drafts[Self.PlayerIndex, Profile].Color := EnsureRange(UIni.Ini.ProfilesColors[P] + 1, 1, Length(PlayerColors));
+    Self.Drafts[Self.PlayerIndex, Profile].Color := EnsureRange(UIni.Ini.ProfilesColors[P] + 1, 1, Length(UIni.PlayerColors));
     Self.Drafts[Self.PlayerIndex, Profile].Level := EnsureRange(UIni.Ini.ProfilesLevels[P], 0, High(UIni.IDifficulty));
     Self.Drafts[Self.PlayerIndex, Profile].Avatar := EnsureRange(UIni.Ini.ProfilesAvatars[P], 0, High(Self.PlayerAvatarButton));
   end;
@@ -495,28 +494,6 @@ begin
   Result := true;
 end;
 
-function TScreenPlayerSelector.NoRepeatColors(ColorP:integer; CurrentInteraction:integer; Pos:integer):integer;
-var
-  Z, Count:integer;
-begin
-  Count := StrToInt(UIni.IPlayers[Self.CountIndex]);
-
-  if (ColorP > Length(PlayerColors)) then
-    ColorP := NoRepeatColors(1, CurrentInteraction, Pos);
-
-  if (ColorP <= 0) then
-    ColorP := NoRepeatColors(High(PlayerColors), CurrentInteraction, Pos);
-
-  for Z := Count -1 downto 0 do
-  begin
-    if (Num[Z] = ColorP) and (Z <> CurrentInteraction) then
-      ColorP := NoRepeatColors(ColorP + Pos, CurrentInteraction, Pos)
-  end;
-
-  Result := ColorP;
-
-end;
-
 constructor TScreenPlayerSelector.Create;
 var
   I: integer;
@@ -537,7 +514,7 @@ begin
   Self.ProfileSelect := Self.AddSelectSlide(UThemes.Theme.PlayerSelector.SelectProfile, Self.ProfileOption, ['']);
   Self.PlayerName := Self.AddButton(UThemes.Theme.PlayerSelector.PlayerButtonName);
   Button[PlayerName].Text[0].Writable := true;
-  Self.PlayerColor := AddSelectSlide(UThemes.Theme.PlayerSelector.SelectPlayerColor, Self.ColorIndex, PlayerColors, 'OPTION_VALUE_');
+  Self.PlayerColor := AddSelectSlide(UThemes.Theme.PlayerSelector.SelectPlayerColor, Self.ColorIndex, UIni.PlayerColors, 'OPTION_VALUE_');
   Self.PlayerSelectLevel := Self.AddSelectSlide(UThemes.Theme.PlayerSelector.SelectPlayerLevel, Self.LevelIndex, UIni.IDifficulty, 'OPTION_VALUE_');
   Self.PlayerAvatar := Self.AddButton(UThemes.Theme.PlayerSelector.PlayerButtonAvatar);
   Self.SaveProfileButton := Self.AddButton(UThemes.Theme.PlayerSelector.SaveProfileButton);
@@ -559,7 +536,7 @@ begin
       Self.Drafts[I, J] := Default(TPlayerDraft);
     Self.SelectedProfiles[I] := 0;
     Self.Names[I] := ULanguage.Language.Translate('OPTION_PLAYER_' + IntToStr(I + 1));
-    Self.Num[I] := I + 1;
+    Self.Num[I] := UIni.Ini.GetDefaultPlayerColor(I);
     Self.Levels[I] := 0;
     Self.PlayerAvatars[I] := 0;
     Self.PlayerIndex := I;

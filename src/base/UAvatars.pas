@@ -143,7 +143,7 @@ begin
   for I := 0 to High(Self.AvatarPlayerTextures) - 1 do
   begin
     Self.AvatarPlayerTextures[I + 1] := Self.AvatarPlayerNoTextures[I + 1];
-    Col := UThemes.GetPlayerColor(UIni.Ini.PlayerColor[I]);
+    Col := UThemes.GetPlayerColor(UIni.Ini.SingColor[I]);
     Self.AvatarPlayerTextures[I + 1].ColR := Col.R;
     Self.AvatarPlayerTextures[I + 1].ColG := Col.G;
     Self.AvatarPlayerTextures[I + 1].ColB := Col.B;
@@ -159,10 +159,12 @@ begin
       end;
   end;
 
-  UThemes.LoadPlayersColors();
+  UThemes.LoadPlayersColors(UIni.Ini.SingColor);
   UThemes.Theme.ThemeScoreLoad();
-  if Assigned(UGraphic.ScreenScore) then
+  if Assigned(UGraphic.ScreenScore) and not Party then
   begin
+    FreeAndNil(UGraphic.ScreenScore);
+    FreeAndNil(UGraphic.ScreenSing);
     UGraphic.ScreenScore := UScreenScore.TScreenScore.Create();
     UGraphic.ScreenSing := UScreenSingController.TScreenSingController.Create();
   end;

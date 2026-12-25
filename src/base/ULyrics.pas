@@ -714,7 +714,7 @@ begin
     if Self.Player < 1 then
       Self.LineColor_act := HexToRGB(UIni.Ini.LyricsSingColor)
     else
-      Self.LineColor_act := UThemes.GetPlayerColor(UIni.Ini.PlayerColor[Player - 1]);
+      Self.LineColor_act := UThemes.GetPlayerColor(UIni.Ini.SingColor[Player - 1]);
 
     Self.LineColor_en := HexToRGB(UIni.Ini.LyricsCurrentColor);
     Self.LineColor_dis := HexToRGB(UIni.Ini.LyricsNextColor);

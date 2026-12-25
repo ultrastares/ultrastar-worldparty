@@ -81,7 +81,6 @@ type
       procedure OnShow; override;
 
       procedure SetAnimationProgress(Progress: real); override;
-      function NoRepeatColors(ColorP:integer; Interaction:integer; Pos:integer):integer;
       procedure TeamColorButton(K: integer; Interact: integer);
 
   end;
@@ -141,7 +140,6 @@ end;
 procedure TScreenPartyPlayer.UpdateParty;
 var
     I, J: integer;
-    Col: TRGB;
 begin
 
   {//Save PlayerNames
@@ -159,22 +157,21 @@ begin
 
   for I := 0 to CountTeams + 1 do
   begin
-    Ini.SingColor[I] := Num[I];
-    Ini.TeamColor[I] := Num[I];
+    UIni.Ini.SingColor[I] := Num[I];
+    UIni.Ini.TeamColor[I] := Num[I];
 
     Party.AddTeam(Button[I * 5].Text[0].Text);
 
     for J := 0 to CountPlayer[I] do
       Party.AddPlayer(I, Button[I * 5 + 1 + J].Text[0].Text);
 
-    // no avatar on Party
-    UAvatars.GetAvatarsList().LoadConfig(true);
   end;
 
+  // no avatar on Party
+  UAvatars.GetAvatarsList().LoadConfig(true);
 
   // MOD Colors
-  Ini.SaveTeamColors;
-  LoadTeamsColors;
+  UIni.Ini.SaveTeamColors;
   Theme.ThemePartyLoad;
   ScreenSong.ColorizeJokers;
 
@@ -283,8 +280,7 @@ begin
             else Team := 2; //13
           end;
 
-          Num[Team] := Num[Team] - 1;
-          Num[Team] := NoRepeatColors(Num[Team], Team, -1);
+          Num[Team] := UIni.Ini.GetFreePlayerColor(Num[Team] - 1, Team, -1, Slice(Num, CountTeams + 2));
           TeamColorButton(Num[Team], Team);
         end
         else
@@ -303,8 +299,7 @@ begin
 
           //Button[Team * 5].Text[0].Text := 'BUTTON ' + IntTostr(Team);
 
-          Num[Team] := Num[Team] + 1;
-          Num[Team] := NoRepeatColors(Num[Team], Team, 1);
+          Num[Team] := UIni.Ini.GetFreePlayerColor(Num[Team] + 1, Team, 1, Slice(Num, CountTeams + 2));
           TeamColorButton(Num[Team], Team);
         end
         else
@@ -320,7 +315,7 @@ begin
 
           if (Interaction = 0) then
           begin
-            Num[2] := NoRepeatColors(Num[2], 2, 1);
+            Num[2] := UIni.Ini.GetFreePlayerColor(Num[2], 2, 1, Slice(Num, CountTeams + 2));
             TeamColorButton(Num[2], 2);
           end;
 
@@ -368,7 +363,7 @@ begin
   Team1Name := AddButton(Theme.PartyPlayer.Team1Name);
   Button[Team1Name].Text[0].Text := ULanguage.Language.Translate('C_TEAM') + ' ' +('1');
   Button[Team1Name].Text[0].Writable := true;
-  
+
   Theme.PartyPlayer.SelectPlayers1.oneItemOnly := true;
   Theme.PartyPlayer.SelectPlayers1.showArrows := true;
   SelectPlayers[0]  := AddSelectSlide(Theme.PartyPlayer.SelectPlayers1, CountPlayer[0], IPlayers);
@@ -440,8 +435,8 @@ begin
   Button[ButtonID].Text[0].Writable := true;
 
   Button[Team2Name].Text[0].Selected  := true;
-  
-  AddButton(Theme.PartyPlayer.ButtonContinue); 
+
+  AddButton(Theme.PartyPlayer.ButtonContinue);
 
   Interaction := 0;
 
@@ -459,45 +454,38 @@ begin
   inherited;
 
   for I := 0 to 2 do
-    Num[I] := NoRepeatColors(Ini.TeamColor[I], I, 1);
+    Num[I] := UIni.Ini.GetFreePlayerColor(UIni.Ini.TeamColor[I], I, 1, Slice(Num, CountTeams + 2));
 
   Party.Clear;
 
   UpdateInterface;
 end;
 
-function TScreenPartyPlayer.NoRepeatColors(ColorP:integer; Interaction:integer; Pos:integer):integer;
-var
-  Z:integer;
-begin
-
-  if (ColorP >= 10) then
-    ColorP := NoRepeatColors(1, Interaction, Pos);
-
-  if (ColorP <= 0) then
-    ColorP := NoRepeatColors(9, Interaction, Pos);
-
-  for Z := 0 to CountTeams + 1 do
-  begin
-    if Z <> Interaction then
-    begin
-     if (Num[Z] = ColorP) then
-       ColorP := NoRepeatColors(ColorP + Pos, Interaction, Pos)
-    end;
-  end;
-
-  Result := ColorP;
-
-end;
-
 procedure TScreenPartyPlayer.TeamColorButton(K: integer; Interact: integer);
 var
-  Col, DesCol: TRGB;
+  Col, DesCol, StaticCol: TRGB;
   I: integer;
+  ColorName: string;
 begin
 
   Col := GetPlayerLightColor(K);
   DesCol := GetPlayerColor(K);
+
+  for I := 0 to High(Theme.PartyPlayer.Statics) do
+  begin
+    ColorName := Theme.PartyPlayer.Statics[I].Color;
+    if ColorName = 'P' + IntToStr(Interact + 1) + 'Dark' then
+      StaticCol := DesCol
+    else if ColorName = 'P' + IntToStr(Interact + 1) + 'Light' then
+      StaticCol := Col
+    else if ColorName = 'P' + IntToStr(Interact + 1) + 'Lightest' then
+      StaticCol := ColorSqrt(Col)
+    else
+      Continue;
+    Statics[I].Texture.ColR := StaticCol.R;
+    Statics[I].Texture.ColG := StaticCol.G;
+    Statics[I].Texture.ColB := StaticCol.B;
+  end;
 
   for I := 0 to 4 do
   begin

@@ -86,9 +86,6 @@ type
       procedure SkipTo(Target: cardinal); virtual;
   end;
 
-const
-  PlayerColors: array[0..16] of UTF8String = ('Blue', 'Red', 'Green', 'Yellow', 'Magenta', 'Orange', 'Pink',  'Violet', 'Brown', 'Gray', 'DarkBlue', 'Sky', 'Cyan', 'Flame', 'Orchid', 'Harlequin', 'GreenYellow');
-
 implementation
 
 uses

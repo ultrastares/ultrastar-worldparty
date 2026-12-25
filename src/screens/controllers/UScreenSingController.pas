@@ -690,10 +690,10 @@ begin
   begin
     if (PlayersPlay = 4) then
     begin
-      screenSingViewRef.ColPlayer[0] := GetPlayerColor(Ini.PlayerColor[0]);
-      screenSingViewRef.ColPlayer[1] := GetPlayerColor(Ini.PlayerColor[1]);
-      screenSingViewRef.ColPlayer[2] := GetPlayerColor(Ini.PlayerColor[2]);
-      screenSingViewRef.ColPlayer[3] := GetPlayerColor(Ini.PlayerColor[3]);
+      screenSingViewRef.ColPlayer[0] := GetPlayerColor(UIni.Ini.SingColor[0]);
+      screenSingViewRef.ColPlayer[1] := GetPlayerColor(UIni.Ini.SingColor[1]);
+      screenSingViewRef.ColPlayer[2] := GetPlayerColor(UIni.Ini.SingColor[2]);
+      screenSingViewRef.ColPlayer[3] := GetPlayerColor(UIni.Ini.SingColor[3]);
     end;
   end;
 

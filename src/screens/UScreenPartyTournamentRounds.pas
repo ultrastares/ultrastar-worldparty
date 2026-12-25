@@ -42,7 +42,6 @@ uses
   UDisplay,
   UMusic,
   UPartyTournament,
-  UScreenSingController,
   UScreenPartyTournamentWin,
   UThemes;
 
@@ -109,12 +108,12 @@ type
       function GetPlayersFinal(): NextPlayers;
 
       procedure PlayerColorButton(K: integer; Interact: integer);
-      function NoRepeatColors(ColorP: integer; Interaction: integer; Pos: integer):integer;
   end;
 
 implementation
 
 uses
+  UAvatars,
   UGraphic,
   UMain,
   ULanguage,
@@ -158,13 +157,10 @@ begin
           else
           begin
 
-            Ini.SingColor[0] := Num[0];
-            Ini.SingColor[1] := Num[1];
+            UIni.Ini.SingColor[0] := Num[0];
+            UIni.Ini.SingColor[1] := Num[1];
 
-            LoadPlayersColors;
-
-            freeandnil(ScreenSing);
-            ScreenSing  := TScreenSingController.Create;
+            UAvatars.GetAvatarsList().LoadConfig();
 
             AudioPlayback.PlaySound(SoundLib.Start);
             FadeTo(@ScreenSong);
@@ -186,8 +182,7 @@ begin
            else
              Player := 1;
 
-           Num[Player] := Num[Player] - 1;
-           Num[Player] := NoRepeatColors(Num[Player], Player, -1);
+           Num[Player] := UIni.Ini.GetFreePlayerColor(Num[Player] - 1, Player, -1, Num);
            PlayerColorButton(Num[Player], Interaction);
          end
          else
@@ -205,8 +200,7 @@ begin
            else
              Player := 1;
 
-           Num[Player] := Num[Player] + 1;
-           Num[Player] := NoRepeatColors(Num[Player], Player, 1);
+           Num[Player] := UIni.Ini.GetFreePlayerColor(Num[Player] + 1, Player, 1, Num);
            PlayerColorButton(Num[Player], Interaction);
          end
          else
@@ -218,30 +212,6 @@ begin
 
     end;
   end;
-end;
-
-function TScreenPartyTournamentRounds.NoRepeatColors(ColorP:integer; Interaction:integer; Pos:integer):integer;
-var
-  Z:integer;
-begin
-
-  if (ColorP >= 10) then
-    ColorP := NoRepeatColors(1, Interaction, Pos);
-
-  if (ColorP <= 0) then
-    ColorP := NoRepeatColors(9, Interaction, Pos);
-
-  for Z := 0 to 1 do
-  begin
-    if Z <> Interaction then
-    begin
-     if (Num[Z] = ColorP) then
-       ColorP := NoRepeatColors(ColorP + Pos, Interaction, Pos)
-    end;
-  end;
-
-  Result := ColorP;
-
 end;
 
 procedure TScreenPartyTournamentRounds.PlayerColorButton(K: integer; Interact: integer);
@@ -271,7 +241,7 @@ begin
     DG1 := DesCol.G;
     DB1 := DesCol.B;
 
-    Ini.SingColor[0] := K;
+    UIni.Ini.SingColor[0] := K;
   end
   else
   begin
@@ -283,7 +253,7 @@ begin
     DG2 := DesCol.G;
     DB2 := DesCol.B;
 
-    Ini.SingColor[1] := K;
+    UIni.Ini.SingColor[1] := K;
   end;
 
   Interaction := Interact;
@@ -332,28 +302,28 @@ begin
 
   TextWinner := AddText(Theme.PartyTournamentRounds.TextWinner);
 
-  Num[0] := 1;
-  Num[1] := 2;
+  Num[0] := UIni.Ini.GetDefaultPlayerColor(0);
+  Num[1] := UIni.Ini.GetDefaultPlayerColor(1);
 
-  Col := GetPlayerColor(1);
+  Col := GetPlayerColor(Num[0]);
 
   R1 := Col.R;
   G1 := Col.G;
   B1 := Col.B;
 
-  Col := GetPlayerLightColor(1);
+  Col := GetPlayerLightColor(Num[0]);
 
   DR1 := Col.R;
   DG1 := Col.G;
   DB1 := Col.B;
 
-  Col := GetPlayerColor(2);
+  Col := GetPlayerColor(Num[1]);
 
   R2 := Col.R;
   G2 := Col.G;
   B2 := Col.B;
 
-  Col := GetPlayerLightColor(2);
+  Col := GetPlayerLightColor(Num[1]);
 
   DR2 := Col.R;
   DG2 := Col.G;

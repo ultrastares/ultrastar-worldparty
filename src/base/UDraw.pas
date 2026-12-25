@@ -105,7 +105,6 @@ uses
   ULog,
   ULyrics,
   UNote,
-  UParty,
   UMusic,
   URecord,
   UScreenSingController,
@@ -361,10 +360,7 @@ begin;
   //  Log.LogStatus('Oscilloscope', 'SingDraw');
   //glColor3f(Skin_OscR, Skin_OscG, Skin_OscB);
 
-  if (Party.bPartyGame) then
-    Col := GetPlayerColor(Ini.TeamColor[NrSound])
-  else
-    Col := GetPlayerColor(Ini.PlayerColor[NrSound]);
+  Col := GetPlayerColor(UIni.Ini.SingColor[NrSound]);
 
   glColor3f(Col.R, Col.G, Col.B);
 {
@@ -928,23 +924,7 @@ begin
       glEnable(GL_TEXTURE_2D);
       glEnable(GL_BLEND);
 
-      Col := HexToRGB(UIni.Ini.LyricsSingColor);
-      if (CurrentSong.isDuet) then
-      begin
-        if (PlayersPlay = 1) or (PlayersPlay = 2) then
-          Col := GetLyricBarColor(Ini.SingColor[CP])
-        else
-        begin
-          if (PlayersPlay = 3) or (PlayersPlay = 6) then
-          begin
-            if (PlayersPlay = 3) then
-              Col := GetLyricBarColor(Ini.SingColor[CP]);
-
-            if (PlayersPlay = 6) then
-              Col := GetLyricBarColor(CP + 1);
-          end
-        end
-      end;
+      Col := LyricEngine.LineColor_act;
       glColor4f(Col.R, Col.G, Col.B, BarAlpha);
 
       glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);

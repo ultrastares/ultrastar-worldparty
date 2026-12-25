@@ -62,6 +62,7 @@ implementation
 
 uses
   dglOpenGL,
+  UAvatars,
   UGraphic,
   UNote,
   UIni,
@@ -82,6 +83,7 @@ const
 function TScreenMain.ParseInput(PressedKey: Cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean;
 var
   Screen: PMenu;
+  I: integer;
 begin
   Result := true;
   if (PressedDown) then
@@ -103,7 +105,13 @@ begin
             begin
               if Self.CheckSongs() then
               begin
-                UGraphic.ScreenSong.Mode := smNormal;
+                if UGraphic.ScreenSong.Mode <> smNormal then
+                begin
+                  UGraphic.ScreenSong.Mode := smNormal;
+                  for I := 0 to UIni.IMaxPlayerCount - 1 do
+                    UIni.Ini.SingColor[I] := UIni.Ini.PlayerColor[I];
+                  UAvatars.GetAvatarsList().LoadConfig();
+                end;
                 Screen := @UGraphic.ScreenSong;
               end;
             end;
