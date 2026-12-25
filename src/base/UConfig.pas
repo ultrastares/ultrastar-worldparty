@@ -122,12 +122,8 @@ const
   VERSION_RELEASE = 1;
 
   (*
-   * Current version of UltraStar WorldParty
+   * The current version is read from the VERSION file, see the implementation section
    *)
-   USWP_VERSION_MAJOR   = 24;
-   USWP_VERSION_MINOR   = 9;
-   USWP_VERSION_RELEASE = '';
-   USWP_VERSION_STATE   = '';
    USWP_STRING = 'UltraStar WorldParty';
 
   (*
@@ -186,29 +182,48 @@ const
                      (PROJECTM_VERSION_RELEASE * VERSION_RELEASE);
   {$ENDIF}
 
-function USWPVersionStr(): string;
-function USWPShortVersionStr(): string;
+function USWPVersionNumber(): string; //only major and minor: 26.12 for 26.12.1-beta.1
+function USWPVersionStr(): string; //game name and readable version: 26.12 Beta 1 for 26.12.0-beta.1
 
 implementation
 
 uses
-  StrUtils, Math;
+  StrUtils;
 
-function USWPShortVersionStr(): string;
+(*
+ * The build scripts copy the content of the VERSION file to this environment variable,
+ * whose value is embedded when compiling. It must be a semver string, like 26.12.0-beta.1
+ *)
+const
+  USWP_VERSION = {$I %USWP_VERSION%};
+  //a division by zero here means that the USWP_VERSION environment variable is not set
+  USWP_VERSION_CHECK = 1 div Length(USWP_VERSION);
+
+function USWPVersionNumber(): string;
 begin
-  Result :=
-    USWP_STRING +
-    IfThen(USWP_VERSION_STATE <> '', ' '+USWP_VERSION_STATE);
+  Result := ExtractWord(1, USWP_VERSION, ['.', '-'])+'.'+ExtractWord(2, USWP_VERSION, ['.', '-']);
 end;
 
 function USWPVersionStr(): string;
+var
+  Patch, PreRelease: string;
 begin
-  Result := Format('%s %d.%.2d%s', [
-    USWP_STRING,
-    USWP_VERSION_MAJOR,
-    USWP_VERSION_MINOR,
-    IfThen(USWP_VERSION_STATE <> '', ' '+USWP_VERSION_STATE)
-  ]);
+  Result := USWP_STRING+' '+USWPVersionNumber();
+  Patch := ExtractWord(3, ExtractWord(1, USWP_VERSION, ['-']), ['.']);
+  if (Patch <> '') and (Patch <> '0') then
+    Result := Result+'.'+Patch;
+
+  PreRelease := Copy(USWP_VERSION, Pos('-', USWP_VERSION + '-') + 1, Length(USWP_VERSION));
+  if PreRelease <> '' then
+  begin
+    PreRelease := StringReplace(PreRelease, '.', ' ', [rfReplaceAll]);
+    if LowerCase(Copy(PreRelease, 1, 2)) = 'rc' then
+      PreRelease := UpperCase(PreRelease)
+    else
+      PreRelease[1] := UpCase(PreRelease[1]);
+
+    Result := Result+' '+PreRelease;
+  end;
 end;
 
 end.

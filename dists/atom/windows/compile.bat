@@ -1,6 +1,7 @@
 @echo off
 cd /d "%~1\src"
 if errorlevel 1 exit /b 1
+set /p USWP_VERSION=<..\VERSION
 if %2==compile-dll (
     if not exist ..\build mkdir ..\build
     if errorlevel 1 exit /b 1

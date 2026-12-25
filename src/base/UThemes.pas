@@ -44,7 +44,6 @@ type
     (bgtNone, bgtColor, bgtTexture, bgtVideo, bgtFade, bgtAuto);
 
 const
-  ThemeMinVersion = 19.12;
   DefaultTheme = 'Argon';
   BGT_Names: array [TBackgroundType] of string =
     ('none', 'color', 'texture', 'video', 'fade', 'auto');
@@ -1451,6 +1450,7 @@ var
 implementation
 
 uses
+  UConfig,
   ULanguage,
   UPathUtils,
   UFileSystem,
@@ -1522,8 +1522,8 @@ begin
 
     if Entry.DefaultSkin = '' then
       Log.CriticalError('Could not find the default skin '+DefaultSkin+' of theme '+Entry.Name)
-    else if Ini.ReadFloat('Theme', 'Version', 0) < ThemeMinVersion then
-      Log.CriticalError('The theme '+Entry.Name+' must be updated to be compatible with the '+FormatFloat('00.00', ThemeMinVersion)+' version themes style')
+    else if Trim(Ini.ReadString('Theme', 'Version', '')) <> USWPVersionNumber() then
+      Log.CriticalError('The theme '+Entry.Name+' is not for this version of the game, it must have Version = '+USWPVersionNumber())
     else
     begin
       Log.LogStatus('Found theme '+Entry.Name, 'Theme.LoadList');

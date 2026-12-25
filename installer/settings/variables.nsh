@@ -4,8 +4,9 @@
 
 ; Product Information:
 
-!define VersionStr "24.09"
-!define FullVersion "24.09"
+; read from the VERSION file in the root of the repository
+!searchparse /file "..\VERSION" "" VersionStr
+!define FullVersion "${VersionStr}"
 
 !define installername " Installer"
 !define installerexe "WorldParty ${VersionStr} installer"
