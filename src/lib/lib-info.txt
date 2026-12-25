@@ -6,6 +6,8 @@ ffmpeg:
 - several bugs were fixed
 - many IFDEFS were added to the header to support multiple versions of ffmpeg (starting with end of 2006) and not only one specific version. This is necessary as we cannot control which version is used on linux. We could ship the ffmpeg lib with USDX and link statically but a stripped down ffmpeg is 15MB in size and takes 5 minutes to compile (so static linkage is not a good option).
 - the headers were updated to reflect the changes in the ffmpeg C-headers (http://svn.mplayerhq.hu/ffmpeg/trunk/ and http://svn.mplayerhq.hu/mplayer/trunk/libswscale/)
+- Windows x64 uses the FFmpeg 9.1 bindings in ffmpeg-9.0 and the LGPL shared runtime documented in that directory.
+- The older ffmpeg-4.0 bindings remain for platforms that still select them.
 
 freeimage:
 - inserted by eddie. Some compatibility fixes for platforms different than mac os x.

@@ -310,7 +310,7 @@ begin
   {$ELSEIF LIBAVFORMAT_VERSION < 54029104}
   errnum := avformat_open_input(@fFormatContext, PAnsiChar('ufile:'+FileName.ToUTF8), nil, nil);
   {$ELSE}
-  errnum := FFmpegCore.AVFormatOpenInput(@fFormatContext, PAnsiChar(UTF8ToAnsi(FileName.ToUTF8)));//'ufile:'+FileName.ToUTF8));
+  errnum := FFmpegCore.AVFormatOpenInput(@fFormatContext, PAnsiChar('ufile:'+FileName.ToUTF8));
   {$IFEND}
   if (errnum <> 0) then
   begin
@@ -346,14 +346,20 @@ begin
 {$ELSE}
   fStream := PPAVStream(PtrUInt(fFormatContext^.streams) + fStreamIndex * Sizeof(pointer))^;
 {$IFEND}
+  {$IF LIBAVFORMAT_VERSION < 59000000}
   fCodecContext := fStream^.codec;
+  {$IFEND}
 
   fPreferDTS := false;
   // workaround for FFmpeg bug #6560
   if (LeftStr(fFormatContext^.iformat^.name, 4) = 'mov,') or (fFormatContext^.iformat^.name = 'mov') then
     fPreferDTS := true;
 
+  {$IF LIBAVFORMAT_VERSION >= 59000000}
+  fCodec := avcodec_find_decoder(fStream^.codecpar^.codec_id);
+  {$ELSE}
   fCodec := avcodec_find_decoder(fCodecContext^.codec_id);
+  {$IFEND}
   if (fCodec = nil) then
   begin
     Log.LogError('No matching codec found', 'TVideoPlayback_ffmpeg.Open');
@@ -361,8 +367,19 @@ begin
     Exit;
   end;
 
+  {$IF LIBAVFORMAT_VERSION >= 59000000}
+  fCodecContext := FFmpegCore.GetCodecContext(fStream, fCodec);
+  if fCodecContext = nil then
+  begin
+    Close();
+    Exit;
+  end;
+  {$IFEND}
+
   // set debug options
+  {$IF LIBAVCODEC_VERSION_MAJOR < 59}
   fCodecContext^.debug_mv := 0;
+  {$IFEND}
   fCodecContext^.debug := 0;
 
   // detect bug-workarounds automatically
@@ -375,6 +392,11 @@ begin
 
   // Note: avcodec_open() and avcodec_close() are not thread-safe and will
   // fail if called concurrently by different threads.
+  {$IF LIBAVCODEC_VERSION_MAJOR >= 59}
+  // let FFmpeg choose the number of decoding threads (default is just one)
+  fCodecContext^.thread_count := 0;
+  {$IFEND}
+
   FFmpegCore.LockAVCodec();
   try
     {$IF LIBAVCODEC_VERSION >= 53005000)}
@@ -417,18 +439,31 @@ begin
   fAVFrame := avcodec_alloc_frame();
   fAVFrameRGB := avcodec_alloc_frame();
   {$ENDIF}
-  fFrameBuffer := av_malloc(avpicture_get_size(PIXEL_FMT_FFMPEG,
-      (fCodecContext^.width + BUFFER_ALIGN - 1) and -BUFFER_ALIGN, fCodecContext^.height));
-
-  if ((fAVFrame = nil) or (fAVFrameRGB = nil) or (fFrameBuffer = nil)) then
+  if ((fAVFrame = nil) or (fAVFrameRGB = nil)) then
   begin
     Log.LogError('Failed to allocate buffers', 'TVideoPlayback_ffmpeg.Open');
     Close();
     Exit;
   end;
 
+  {$IF LIBAVCODEC_VERSION_MAJOR >= 59}
+  errnum := av_image_alloc(@fAVFrameRGB^.data[0], @fAVFrameRGB^.linesize[0],
+      (fCodecContext^.width + BUFFER_ALIGN - 1) and -BUFFER_ALIGN,
+      fCodecContext^.height, PIXEL_FMT_FFMPEG, 1);
+  if errnum >= 0 then
+    fFrameBuffer := fAVFrameRGB^.data[0];
+  {$ELSE}
+  fFrameBuffer := av_malloc(avpicture_get_size(PIXEL_FMT_FFMPEG,
+      (fCodecContext^.width + BUFFER_ALIGN - 1) and -BUFFER_ALIGN, fCodecContext^.height));
+  if fFrameBuffer = nil then
+  begin
+    Log.LogError('Failed to allocate frame buffer', 'TVideoPlayback_ffmpeg.Open');
+    Close();
+    Exit;
+  end;
   errnum := avpicture_fill(PAVPicture(fAVFrameRGB), fFrameBuffer, PIXEL_FMT_FFMPEG,
       (fCodecContext^.width + BUFFER_ALIGN - 1) and -BUFFER_ALIGN, fCodecContext^.height);
+  {$IFEND}
   if (errnum < 0) then
   begin
     Log.LogError('avpicture_fill failed: ' + FFmpegCore.GetErrorString(errnum), 'TVideoPlayback_ffmpeg.Open');
@@ -445,10 +480,23 @@ begin
     fAspect := fAspect * fCodecContext^.width /
                          fCodecContext^.height;
 
+  {$IF LIBAVFORMAT_VERSION >= 59000000}
+  if (fStream^.r_frame_rate.num > 0) and (fStream^.r_frame_rate.den > 0) then
+    r_frame_rate := av_q2d(fStream^.r_frame_rate)
+  else if (fStream^.avg_frame_rate.num > 0) and (fStream^.avg_frame_rate.den > 0) then
+    r_frame_rate := av_q2d(fStream^.avg_frame_rate)
+  else
+  begin
+    Log.LogStatus('Unknown video frame rate, using 25 fps', 'TVideoPlayback_ffmpeg.Open');
+    r_frame_rate := 25;
+  end;
+  {$ELSE}
   r_frame_rate := av_q2d(av_stream_get_r_frame_rate(fStream));
+  {$IFEND}
 
   fFrameDuration := 1/r_frame_rate;
 
+  {$IF LIBAVFORMAT_VERSION < 59000000}
   // hack to get reasonable framerate (for divx and others)
   if (fFrameDuration < 0.02) then // 0.02 <-> 50 fps
   begin
@@ -457,6 +505,7 @@ begin
       fFrameDuration := fFrameDuration/10;
     fFrameDuration := 1/fFrameDuration;
   end;
+  {$IFEND}
 
   Log.LogInfo('Framerate: '+inttostr(floor(1/fFrameDuration))+'fps', 'TVideoPlayback_ffmpeg.Open');
 
@@ -567,10 +616,15 @@ procedure TVideo_FFmpeg.Close;
 begin
   if (fFrameBuffer <> nil) then
     av_free(fFrameBuffer);
+  {$IF LIBAVCODEC_VERSION_MAJOR >= 59}
+  av_frame_free(@fAVFrameRGB);
+  av_frame_free(@fAVFrame);
+  {$ELSE}
   if (fAVFrameRGB <> nil) then
     av_free(fAVFrameRGB);
   if (fAVFrame <> nil) then
     av_free(fAVFrame);
+  {$IFEND}
 
   fAVFrame     := nil;
   fAVFrameRGB  := nil;
@@ -581,7 +635,11 @@ begin
     // avcodec_close() is not thread-safe
     FFmpegCore.LockAVCodec();
     try
+      {$IF LIBAVFORMAT_VERSION >= 59000000}
+      avcodec_free_context(@fCodecContext);
+      {$ELSE}
       avcodec_close(fCodecContext);
+      {$IFEND}
     finally
       FFmpegCore.UnlockAVCodec();
     end;
@@ -599,6 +657,12 @@ begin
   fCodecContext  := nil;
   fFormatContext := nil;
 
+  if fSwScaleContext <> nil then
+  begin
+    sws_freeContext(fSwScaleContext);
+    fSwScaleContext := nil;
+  end;
+
   if (fPboId <> 0) then
     glDeleteBuffersARB(1, @fPboId);
 
@@ -615,7 +679,11 @@ begin
     fFrameTime := pts;
   end;
   // update the video clock
+  {$IF LIBAVCODEC_VERSION_MAJOR >= 59}
+  FrameDelay := fFrameDuration;
+  {$ELSE}
   FrameDelay := av_q2d(fCodecContext^.time_base);
+  {$IFEND}
   // if we are repeating a frame, adjust clock accordingly
   FrameDelay := FrameDelay + Frame^.repeat_pict * (FrameDelay * 0.5);
   fFrameTime := fFrameTime + FrameDelay;
@@ -628,6 +696,87 @@ end;
  * @param pts will be updated to the presentation time of the decoded frame.
  * returns true if a frame could be decoded. False if an error or EOF occured.
  *}
+{$IF LIBAVCODEC_VERSION_MAJOR >= 59}
+function TVideo_FFmpeg.DecodeFrame(): boolean;
+var
+  Packet: PAVPacket;
+  ErrorCode: integer;
+  pts, dts: int64;
+begin
+  Result := false;
+  if fEOF then
+    Exit;
+
+  while true do
+  begin
+    ErrorCode := avcodec_receive_frame(fCodecContext, fAVFrame);
+    if ErrorCode = 0 then
+      Break;
+    if ErrorCode = AVERROR_EOF then
+    begin
+      fEOF := true;
+      Exit;
+    end;
+    if ErrorCode <> AVERROR(EAGAIN) then
+    begin
+      Log.LogError('Video decoding error: ' + FFmpegCore.GetErrorString(ErrorCode),
+        'TVideoPlayback_FFmpeg.DecodeFrame');
+      Exit;
+    end;
+
+    Packet := av_packet_alloc();
+    if Packet = nil then
+    begin
+      Log.LogError('Failed to allocate video packet', 'TVideoPlayback_FFmpeg.DecodeFrame');
+      Exit;
+    end;
+    try
+      ErrorCode := av_read_frame(fFormatContext, Packet);
+      if ErrorCode < 0 then
+      begin
+        if (ErrorCode = AVERROR_EOF) or (avio_feof(fFormatContext^.pb) <> 0) then
+          ErrorCode := avcodec_send_packet(fCodecContext, nil)
+        else
+        begin
+          Log.LogError('Video reading error: ' + FFmpegCore.GetErrorString(ErrorCode),
+            'TVideoPlayback_FFmpeg.DecodeFrame');
+          Exit;
+        end;
+      end
+      else if Packet^.stream_index = fStreamIndex then
+        ErrorCode := avcodec_send_packet(fCodecContext, Packet)
+      else
+        Continue;
+
+      if (ErrorCode < 0) and (ErrorCode <> AVERROR_EOF) then
+      begin
+        Log.LogError('Video packet error: ' + FFmpegCore.GetErrorString(ErrorCode),
+          'TVideoPlayback_FFmpeg.DecodeFrame');
+        Exit;
+      end;
+    finally
+      av_packet_free(@Packet);
+    end;
+  end;
+
+  pts := fAVFrame^.pts;
+  dts := fAVFrame^.pkt_dts;
+  if pts = AV_NOPTS_VALUE then
+    pts := dts;
+  if pts = AV_NOPTS_VALUE then
+  begin
+    if fFrameTexValid then
+      fFrameTime := fFrameTime + fFrameDuration;
+  end
+  else
+  begin
+    if fStream^.start_time <> AV_NOPTS_VALUE then
+      pts := pts - fStream^.start_time;
+    fFrameTime := pts * av_q2d(fStream^.time_base);
+  end;
+  Result := true;
+end;
+{$ELSE}
 function TVideo_FFmpeg.DecodeFrame(): boolean;
 var
   FrameFinished: Integer;
@@ -768,6 +917,7 @@ begin
 
   Result := true;
 end;
+{$IFEND}
 
 procedure TVideo_FFmpeg.GetFrame(Time: Extended);
 var
@@ -812,7 +962,7 @@ begin
     {$endif}
 
     // check if time has reached the next frame
-    if (TimeDiff < fFrameDuration) then
+    if (TimeDiff + 0.000001 < fFrameDuration) then
     begin
       {$ifdef DebugFrames}
       // frame delay debug display
@@ -844,7 +994,7 @@ begin
   // Either if we are one frame behind or if the skip threshold has been reached.
   // Do not skip if the difference is less than fFrameDuration as there is no next frame.
   // Note: We assume that fFrameDuration is the length of one frame.
-  if (TimeDiff >= Max(fFrameDuration, SKIP_FRAME_DIFF)) then
+  if (TimeDiff + 0.000001 >= Max(fFrameDuration, SKIP_FRAME_DIFF)) then
   begin
     {$IFDEF DebugFrames}
     //frame drop debug display
@@ -857,26 +1007,37 @@ begin
     {$endif}
 
     // update video-time
-    DropFrameCount := Trunc(TimeDiff / fFrameDuration);
+    DropFrameCount := Trunc((TimeDiff + 0.000001) / fFrameDuration);
+    {$IF LIBAVCODEC_VERSION_MAJOR < 59}
     fFrameTime := fFrameTime + DropFrameCount*fFrameDuration;
+    {$IFEND}
 
     // skip frames
+    // Note: DropFrameCount is only an upper bound. With a variable frame rate the
+    // frames may last longer than fFrameDuration, so stop as soon as we caught up.
     for i := 1 to DropFrameCount do
+    begin
+      if (not Success) or
+         (CurrentTime - fFrameTime + 0.000001 < Max(fFrameDuration, SKIP_FRAME_DIFF)) then
+        Break;
       Success := DecodeFrame();
+    end;
   end;
 
   // check if we got an EOF or error
   if (not Success) then
   begin
-    if fLoop then
+    if fLoop and fEOF then
     begin
       // we have to loop, so rewind
       SetPosition(0);
       // record the start-time of the current loop, so we can
       // determine the position in the stream (fFrameTime-fLoopTime) later.
       fLoopTime := Time;
+      Success := DecodeFrame();
     end;
-    Exit;
+    if not Success then
+      Exit;
   end;
 
   {*

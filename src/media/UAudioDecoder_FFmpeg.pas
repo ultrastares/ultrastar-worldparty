@@ -1,25 +1,25 @@
-{*
-    UltraStar WorldParty - Karaoke Game
-	
-	UltraStar WorldParty is the legal property of its developers, 
-	whose names	are too numerous to list here. Please refer to the 
-	COPYRIGHT file distributed with this source distribution.
-
-    This program is free software: you can redistribute it and/or modify
-    it under the terms of the GNU General Public License as published by
-    the Free Software Foundation, either version 3 of the License, or
-    (at your option) any later version.
-
-    This program is distributed in the hope that it will be useful,
-    but WITHOUT ANY WARRANTY; without even the implied warranty of
-    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-    GNU General Public License for more details.
-
-    You should have received a copy of the GNU General Public License
-    along with this program. Check "LICENSE" file. If not, see 
-	<http://www.gnu.org/licenses/>.
+{* UltraStar WorldParty - Karaoke Game
+ *
+ * UltraStar WorldParty is the legal property of its developers. Please
+ * refer to the COPYRIGHT file distributed with this source distribution.
+ *
+ * This program is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation; either version 3
+ * of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program; see the file COPYING. If not, write to
+ * the Free Software Foundation, Inc., 51 Franklin Street, Fifth Floor,
+ * Boston, MA 02110-1301, USA.
+ *
+ * FFmpeg 9 compatibility code adapted from UltraStar Deluxe (GPL-2.0-or-later).
  *}
-
 
 unit UAudioDecoder_FFmpeg;
 
@@ -77,11 +77,6 @@ uses
 const
   MAX_AUDIOQ_SIZE = (5 * 16 * 1024);
 
-const
-  // TODO: The factor 3/2 might not be necessary as we do not need extra
-  // space for synchronizing as in the tutorial.
-  AUDIO_BUFFER_SIZE = (192000 * 3) div 2;
-
 type
   TFFmpegDecodeStream = class(TAudioDecodeStream)
     private
@@ -104,6 +99,7 @@ type
       fSeekPos:     double;    // stream position to seek for (in secs) (locked by StateLock)
       fSeekFlush:   boolean;   // true if the buffers should be flushed after seeking (locked by StateLock)
       SeekFinishedCond: PSDL_Cond;
+      fStartTime:   int64; // start time in PTS
 
       fLoop: boolean; // (locked by StateLock)
 
@@ -130,15 +126,13 @@ type
       fDecoderResumeCond:        PSDL_Cond;
 
       // state-vars for DecodeFrame (locked by DecoderLock)
-      fAudioPaket:        TAVPacket;
-      fAudioPaketData:    PByteArray;
       fAudioPaketSize:    integer;
       fAudioPaketSilence: integer; // number of bytes of silence to return
 
       // state-vars for AudioCallback (locked by DecoderLock)
       fAudioBufferPos:  integer;
       fAudioBufferSize: integer;
-      fAudioBuffer:     PByteArray;
+      fAudioBuffer:     PByte;
       fAudioBufferFrame: PAVFrame;
 
       fFilename: IPath;
@@ -149,6 +143,8 @@ type
       function IsSeeking(): boolean;
       function IsQuit(): boolean;
       function GetLoopInternal(): boolean;
+      procedure PutSkippedSamples(pkt: PAVPacket; DeltaPTS: int64);
+      function GetSkippedSamples(pkt: PAVPacket): int64;
 
       procedure Reset();
 
@@ -158,7 +154,8 @@ type
       procedure ResumeParser();
 
       function DecodeFrame(): integer;
-      procedure FlushCodecBuffers();
+      function FlushCodecBuffers(): boolean;
+      procedure FlushSwrContext();
       procedure PauseDecoderUnlocked();
       procedure ResumeDecoderUnlocked();
       procedure PauseDecoder();
@@ -174,6 +171,8 @@ type
       function GetAudioFormatInfo(): TAudioFormatInfo; override;
       function GetPosition: real;            override;
       procedure SetPosition(Time: real);     override;
+      function GetStartTime: real;
+      procedure SetStartTime(Time: real);
       function GetLoop(): boolean;           override;
       procedure SetLoop(Enabled: boolean);   override;
       function IsEOF(): boolean;             override;
@@ -197,6 +196,14 @@ var
 
 function ParseThreadMain(Data: Pointer): integer; cdecl; forward;
 
+function CodecCanFlush(ctx: PAVCodecContext): boolean;
+begin
+{$IF LIBAVCODEC_VERSION < 60000000}
+	Result := @ctx.codec.flush <> nil;
+{$ELSE}
+	Result := true;
+{$ENDIF}
+end;
 
 { TFFmpegDecodeStream }
 
@@ -212,22 +219,6 @@ begin
   fDecoderUnlockedCond := SDL_CreateCond();
   fDecoderResumeCond := SDL_CreateCond();
   fAudioBufferFrame := av_frame_alloc();
-  // according to the documentation of avcodec_decode_audio(2), sample-data
-  // should be aligned on a 16 byte boundary. Otherwise internal calls
-  // (e.g. to SSE or Altivec operations) might fail or lack performance on some
-  // CPUs. Although GetMem() in Delphi and FPC seems to use a 16 byte or higher
-  // alignment for buffers of this size (alignment depends on the size of the
-  // requested buffer), we will set the alignment explicitly as the minimum
-  // alignment used by Delphi and FPC is on an 8 byte boundary.
-  // 
-  // Note: AudioBuffer was previously defined as a field of type TAudioBuffer
-  // (array[0..AUDIO_BUFFER_SIZE-1] of byte) and hence statically allocated.
-  // Fields of records are aligned different to memory allocated with GetMem(),
-  // aligning depending on the type but will be at least 2 bytes.
-  // AudioBuffer was not aligned to a 16 byte boundary. The {$ALIGN x} directive
-  // was not applicable as Delphi in contrast to FPC provides at most 8 byte
-  // alignment ({$ALIGN 16} is not supported) by this directive.
-  fAudioBuffer := GetAlignedMem(AUDIO_BUFFER_SIZE, 16);
 
   Reset();
 end;
@@ -240,8 +231,8 @@ begin
   fErrorState := false;
   fLoop := false;
   fQuitRequest := false;
+  fStartTime := 0;
 
-  fAudioPaketData := nil;
   fAudioPaketSize := 0;
   fAudioPaketSilence := 0;
 
@@ -252,8 +243,6 @@ begin
   fParserPauseRequestCount := 0;
   fDecoderLocked := false;
   fDecoderPauseRequestCount := 0;
-
-  FillChar(fAudioPaket, SizeOf(TAVPacket), 0);
 end;
 
 {*
@@ -272,6 +261,7 @@ begin
   SDL_DestroyCond(fDecoderUnlockedCond);
   SDL_DestroyCond(fDecoderResumeCond);
   av_frame_free(@fAudioBufferFrame);
+
   inherited;
 end;
 
@@ -279,8 +269,13 @@ function TFFmpegDecodeStream.Open(const Filename: IPath): boolean;
 var
   SampleFormat: TAudioSampleFormat;
   PackedSampleFormat: TAVSampleFormat;
-  // TestFrame: TAVPacket;
   AVResult: integer;
+  CodecID: TAVCodecID;
+  NumChannels: cint;
+  {$IF LIBAVUTIL_VERSION >= 59000000}
+  RequestChannelLayout: TAVChannelLayout;
+  DownmixRequested: boolean;
+  {$ENDIF}
 begin
   Result := false;
 
@@ -296,13 +291,7 @@ begin
   Self.fFilename := Filename;
 
   // use custom 'ufile' protocol for UTF-8 support
-  {$IF LIBAVFORMAT_VERSION < 53001003}
-  AVResult := av_open_input_file(fFormatCtx, PAnsiChar('ufile:'+FileName.ToUTF8), nil, 0, nil);
-  {$ELSEIF LIBAVFORMAT_VERSION < 54029104}
-  AVResult := avformat_open_input(@fFormatCtx, PAnsiChar('ufile:'+FileName.ToUTF8), nil, nil);
-  {$ELSE}
   AVResult := FFmpegCore.AVFormatOpenInput(@fFormatCtx, PAnsiChar('ufile:'+FileName.ToUTF8));
-  {$IFEND}
   if (AVResult <> 0) then
   begin
     Log.LogError('Failed to open file "' + Filename.ToNative + '" ('+FFmpegCore.GetErrorString(AVResult)+')', 'UAudio_FFmpeg');
@@ -313,15 +302,7 @@ begin
   fFormatCtx^.flags := fFormatCtx^.flags or AVFMT_FLAG_GENPTS;
 
   // retrieve stream information
-  //{$IF LIBAVFORMAT_VERSION >= 54006000)}
-  // av_find_stream_info is deprecated and should be replaced by av_read_frame. Untested.
-  //AVResult := av_read_frame(fFormatCtx, TestFrame);
-
-  {$IF LIBAVFORMAT_VERSION >= 53002000)}
   AVResult := avformat_find_stream_info(fFormatCtx, nil);
-  {$ELSE}
-  AVResult := av_find_stream_info(fFormatCtx);
-  {$IFEND}
   if (AVResult < 0) then
   begin
     Log.LogError('No stream info found: "' + Filename.ToNative + '"', 'UAudio_FFmpeg');
@@ -346,26 +327,20 @@ begin
 
   //Log.LogStatus('AudioStreamIndex is: '+ inttostr(ffmpegStreamID), 'UAudio_FFmpeg');
 
-{$IF LIBAVFORMAT_VERSION <= 52111000} // <= 52.111.0
-  fAudioStream := fFormatCtx.streams[fAudioStreamIndex];
-{$ELSE}
   fAudioStream := PPAVStream(PtrUInt(fFormatCtx.streams) + fAudioStreamIndex * Sizeof(pointer))^;
-{$IFEND}
   fAudioStreamPos := 0;
-  fCodecCtx := fAudioStream^.codec;
-
-  // TODO: should we use this or not? Should we allow 5.1 channel audio?
-
-  {$IF LIBAVCODEC_VERSION >= 56042000}
-  fCodecCtx^.request_channel_layout := ($20000000 or $40000000); //avcodec.c AV_CH_LAYOUT_STEREO_DOWNMIX;
-  {$ELSEIF LIBAVCODEC_VERSION >= 51042000}
-  if (fCodecCtx^.channels > 0) then
-    fCodecCtx^.request_channels := Min(2, fCodecCtx^.channels)
+  if (fAudioStream^.start_time <> AV_NOPTS_VALUE) then
+    fStartTime := fAudioStream^.start_time
   else
-    fCodecCtx^.request_channels := 2;
-  {$IFEND}
+    fStartTime := 0;
 
-  fCodec := avcodec_find_decoder(fCodecCtx^.codec_id);
+{$IF LIBAVFORMAT_VERSION < 59000000}
+  CodecID := fAudioStream^.codec^.codec_id;
+{$ELSE}
+  CodecID := fAudioStream^.codecpar^.codec_id;
+{$ENDIF}
+
+  fCodec := avcodec_find_decoder(CodecID);
   if (fCodec = nil) then
   begin
     Log.LogError('Unsupported codec!', 'UAudio_FFmpeg');
@@ -374,8 +349,32 @@ begin
     Exit;
   end;
 
+  fCodecCtx := FFmpegCore.GetCodecContext(fAudioStream, fCodec);
+  if fCodecCtx = nil then
+  begin
+    Close();
+    Exit;
+  end;
+
+  {$IF LIBAVUTIL_VERSION >= 59000000}
+  NumChannels := fCodecCtx^.ch_layout.nb_channels;
+  {$ELSE}
+  NumChannels := fCodecCtx^.channels;
+  {$IFEND}
+
+  // TODO: should we use this or not? Should we allow 5.1 channel audio?
+  {$IF LIBAVUTIL_VERSION >= 59000000}
+  // "downmix" is a private option of the decoder, so its children must be searched too.
+  // Only use it for AC3 as other decoders do not guarantee the requested layout.
+  DownmixRequested :=
+    ((CodecID = AV_CODEC_ID_AC3) or (CodecID = AV_CODEC_ID_EAC3)) and
+    (av_channel_layout_from_string(@RequestChannelLayout, 'stereo') = 0) and
+    (av_opt_set_chlayout(fCodecCtx, 'downmix', @RequestChannelLayout, AV_OPT_SEARCH_CHILDREN) = 0);
+  {$ELSE}
+  fCodecCtx^.request_channel_layout := ($20000000 or $40000000); //avcodec.c AV_CH_LAYOUT_STEREO_DOWNMIX;
+  {$IFEND}
+
   // set debug options
-  fCodecCtx^.debug_mv := 0;
   fCodecCtx^.debug := 0;
 
   // request required sample format
@@ -406,6 +405,12 @@ begin
     Exit;
   end;
 
+  {$IF LIBAVUTIL_VERSION >= 59000000}
+  // the decoder changes the channel layout on opening if it does the downmix
+  if DownmixRequested then
+    NumChannels := fCodecCtx^.ch_layout.nb_channels;
+  {$IFEND}
+
   // now initialize the audio-format
   PackedSampleFormat := av_get_packed_sample_fmt(fCodecCtx^.sample_fmt);
   if (PackedSampleFormat <> fCodecCtx^.sample_fmt) then
@@ -415,14 +420,23 @@ begin
     // convert to AV_SAMPLE_FMT_S16 anyway and most architectures have assembly
     // optimized conversion routines from AV_SAMPLE_FMT_FLTP to AV_SAMPLE_FMT_S16.
     PackedSampleFormat := AV_SAMPLE_FMT_S16;
+    {$IF LIBAVUTIL_VERSION >= 59000000}
+    fSwrContext := nil;
+    swr_alloc_set_opts2(@fSwrContext, @fCodecCtx^.ch_layout, PackedSampleFormat, fCodecCtx^.sample_rate,
+                        @fCodecCtx^.ch_layout, fCodecCtx^.sample_fmt, fCodecCtx^.sample_rate, 0, nil);
+    {$ELSE}
     fSwrContext := swr_alloc_set_opts(nil, fCodecCtx^.channel_layout, PackedSampleFormat, fCodecCtx^.sample_rate,
                                       fCodecCtx^.channel_layout, fCodecCtx^.sample_fmt, fCodecCtx^.sample_rate, 0, nil);
+    {$IFEND}
     if (fSwrContext = nil) then
       Log.LogStatus('Error: Failed to create SwrContext', 'TFFmpegDecodeStream.Open')
     else
     begin
-      av_opt_set_int(fSwrContext, 'ich', fCodecCtx^.channels, 0);
-      av_opt_set_int(fSwrContext, 'och', fCodecCtx^.channels, 0);
+      {$IF LIBAVUTIL_VERSION < 59000000}
+      // Not necessary when channel_layout has been set correctly
+      av_opt_set_int(fSwrContext, 'ich', NumChannels, 0);
+      av_opt_set_int(fSwrContext, 'och', NumChannels, 0);
+      {$IFEND}
       if (swr_init(fSwrContext) < 0) then
       begin
         swr_free(@fSwrContext);
@@ -436,15 +450,14 @@ begin
     // try standard format
     SampleFormat := asfS16;
   end;
-  if fCodecCtx^.channels > 255 then
-    Log.LogStatus('Error: CodecCtx^.channels > 255', 'TFFmpegDecodeStream.Open');
+  if NumChannels > 255 then
+    Log.LogStatus('Error: Number of channels > 255', 'TFFmpegDecodeStream.Open');
   fFormatInfo := TAudioFormatInfo.Create(
-    byte(fCodecCtx^.channels),
+    byte(NumChannels),
     fCodecCtx^.sample_rate,
     SampleFormat
   );
-  fBytesPerSample := av_get_bytes_per_sample(PackedSampleFormat) * fCodecCtx^.channels;
-
+  fBytesPerSample := av_get_bytes_per_sample(PackedSampleFormat) * NumChannels;
   fPacketQueue := TPacketQueue.Create();
 
   // finally start the decode thread
@@ -490,23 +503,23 @@ begin
     // avcodec_close() is not thread-safe
     FFmpegCore.LockAVCodec();
     try
+      {$IF LIBAVFORMAT_VERSION < 59000000}
       avcodec_close(fCodecCtx);
+      {$ELSE}
+      avcodec_free_context(@fCodecCtx);
+      {$ENDIF}
     finally
       FFmpegCore.UnlockAVCodec();
     end;
+    {$IF LIBAVFORMAT_VERSION < 59000000}
     fCodecCtx := nil;
+    {$ENDIF}
   end;
 
   // Close the video file
   if (fFormatCtx <> nil) then
   begin
-    {$IF LIBAVFORMAT_VERSION < 53024002}
-    av_close_input_file(fFormatCtx);
-    {$ELSEIF LIBAVFORMAT_VERSION < 54029104}
-    avformat_close_input(@fFormatCtx);
-    {$ELSE}
     FFmpegCore.AVFormatCloseInput(@fFormatCtx);
-    {$IFEND}
     fFormatCtx := nil;
   end;
 
@@ -611,9 +624,92 @@ begin
   SDL_UnlockMutex(fStateLock);
 end;
 
+function TFFmpegDecodeStream.GetStartTime: real;
+begin
+  SDL_LockMutex(fStateLock);
+  if (fAudioStream <> nil) then
+    Result := fStartTime * av_q2d(fAudioStream^.time_base)
+  else
+    Result := 0;
+  SDL_UnlockMutex(fStateLock);
+end;
+
+procedure TFFMpegDecodeStream.SetStartTime(Time: real);
+begin
+  SDL_LockMutex(fStateLock);
+  if (fAudioStream <> nil) then
+    fStartTime := Max(fAudioStream^.start_time, Round(Time / av_q2d(fAudioStream^.time_base)));
+  SDL_UnlockMutex(fStateLock);
+end;
+
 function TFFmpegDecodeStream.GetLoopInternal(): boolean;
 begin
   Result := fLoop;
+end;
+
+procedure TFFmpegDecodeStream.PutSkippedSamples(pkt: PAVPacket; DeltaPTS: int64);
+var
+  data: pcuint8;
+  size: csize_t;
+  ExistingSkippedSamples: cuint32;
+  SkippedSamples: cuint32;
+begin
+
+  // Calculate the number of samples for the decoder to skip based on the delta timestamp
+  SkippedSamples := Round(DeltaPTS * av_q2d(fAudioStream^.time_base) *
+    fCodecCtx^.sample_rate);
+  data := av_packet_get_side_data(pkt, AV_PKT_DATA_SKIP_SAMPLES, @size);
+  if data = nil then
+  begin
+    data := av_packet_new_side_data(pkt, AV_PKT_DATA_SKIP_SAMPLES, 10);
+    if data = nil then
+    begin
+      Log.LogError('Failed to allocate skip-samples data', 'TFFmpegDecodeStream.PutSkippedSamples');
+      Exit;
+    end;
+    FillChar(data^, 10, 0);
+  end
+  else if size < 10 then
+  begin
+    Log.LogError('Invalid skip-samples data', 'TFFmpegDecodeStream.PutSkippedSamples');
+    Exit;
+  end;
+  ExistingSkippedSamples := pcuint32(data)^;
+  {$IFDEF ENDIAN_BIG}
+  ExistingSkippedSamples := swap(ExistingSkippedSamples);
+  {$ENDIF}
+  SkippedSamples := Max(SkippedSamples, ExistingSkippedSamples);
+
+  // FFmpeg's AVPacket side data uses a generic binary API. The required data format varies
+  // based on the side data type. The skip samples type is 10 bytes, formatted as follows:
+  //   Number of samples to skip from beginning of packet: 32 bit unsigned integer, little endian
+  //   Number of samples to skip from end of packet: 32 bit unsigned integer, little endian
+  //   Reason for start skip (no format given): 8 bit unsigned integer
+  //   Reason for end skip (0=padding silence, 1=convergence): 8 bit unsigned integer
+
+  {$IFDEF ENDIAN_BIG}
+  SkippedSamples := swap(SkippedSamples);
+  {$ENDIF}
+  puint32(data)^ := SkippedSamples;
+  // data is owned by FFmpeg (should not be freed by us)
+end;
+
+function TFFmpegDecodeStream.GetSkippedSamples(pkt: PAVPacket): int64;
+var
+  size: csize_t;
+  data: pcuint8;
+  SkippedSamples: cuint32;
+begin
+  Result := 0;
+  data := av_packet_get_side_data(pkt, AV_PKT_DATA_SKIP_SAMPLES, @size);
+  if (data = nil) or (size < 10) then
+    Exit;
+  SkippedSamples := pcuint32(data)^;
+  {$IFDEF ENDIAN_BIG}
+  SkippedSamples := swap(SkippedSamples);
+  {$ENDIF}
+  Result := Round(SkippedSamples / (av_q2d(fAudioStream^.time_base) * fCodecCtx^.sample_rate));
+  // data is owned by FFmpeg (should not be freed by us)
 end;
 
 function TFFmpegDecodeStream.GetLoop(): boolean;
@@ -664,25 +760,14 @@ begin
     fErrorState := false;
 
     // do not seek if we are already at the correct position.
-    // This is important especially for seeking to position 0 if we already are
-    // at the beginning. Although seeking with AVSEEK_FLAG_BACKWARD for pos 0 works,
-    // it is still a bit choppy (although much better than w/o AVSEEK_FLAG_BACKWARD).
     if (Time = fAudioStreamPos) then
       Exit;    
 
     // configure seek parameters
     fSeekPos := Time;
     fSeekFlush := Flush;
-    fSeekFlags := AVSEEK_FLAG_ANY;
+    fSeekFlags := AVSEEK_FLAG_BACKWARD;
     fSeekRequest := true;
-
-    // Note: the BACKWARD-flag seeks to the first position <= the position
-    // searched for. Otherwise e.g. position 0 might not be seeked correct.
-    // For some reason ffmpeg sometimes doesn't use position 0 but the key-frame
-    // following. In streams with few key-frames (like many flv-files) the next
-    // key-frame after 0 might be 5secs ahead.
-    if (Time <= fAudioStreamPos) then
-      fSeekFlags := fSeekFlags or AVSEEK_FLAG_BACKWARD;
 
     // send a reuse signal in case the parser was stopped (e.g. because of an EOF)
     SDL_CondSignal(fParserIdleCond);
@@ -728,14 +813,15 @@ end;
  *)
 function TFFmpegDecodeStream.ParseLoop(): boolean;
 var
-  Packet: TAVPacket;
-  SeekTarget: int64;
-  ByteIOCtx: PAVIOContext;
+  Packet: PAVPacket;
+  SeekTarget, SeekPosition: int64;
+  ContainerStartTime: int64;  // start time of the container in AV_TIME_BASE units
   ErrorCode: integer;
   StartSilence: double;       // duration of silence at start of stream
   StartSilencePtr: PDouble;  // pointer for the EMPTY status packet 
-  fileSize: integer;
   urlError: integer;
+  errnum: integer;
+  SeekCheckPTS: boolean;
 
   // Note: pthreads wakes threads waiting on a mutex in the order of their
   // priority and not in FIFO order. SDL does not provide any option to
@@ -760,6 +846,8 @@ var
 
 begin
   Result := true;
+  Packet := nil;
+  SeekCheckPTS := false;
 
   while LockParser() do
   begin
@@ -771,18 +859,35 @@ begin
         // first try: seek on the audio stream
         SeekTarget := Round(fSeekPos / av_q2d(fAudioStream^.time_base));
         StartSilence := 0;
-        if (SeekTarget < fAudioStream^.start_time) then
-          StartSilence := (fAudioStream^.start_time - SeekTarget) * av_q2d(fAudioStream^.time_base);
-        ErrorCode := av_seek_frame(fFormatCtx, fAudioStreamIndex, SeekTarget, fSeekFlags);
+        if (SeekTarget < fStartTime) then
+        begin
+          StartSilence := (fStartTime - SeekTarget) * av_q2d(fAudioStream^.time_base);
+          SeekTarget := fStartTime;
+        end;
+        SeekPosition := SeekTarget;
+        if (fAudioStream^.codecpar^.seek_preroll > 0) and
+           (fCodecCtx^.sample_rate > 0) then
+          Dec(SeekPosition, Round(fAudioStream^.codecpar^.seek_preroll /
+            fCodecCtx^.sample_rate / av_q2d(fAudioStream^.time_base)))
+        else if (fCodecCtx^.codec_id = AV_CODEC_ID_AAC) and
+                (fCodecCtx^.sample_rate > 0) and (fCodecCtx^.frame_size > 0) then
+          Dec(SeekPosition, Round(fCodecCtx^.frame_size /
+            fCodecCtx^.sample_rate / av_q2d(fAudioStream^.time_base)));
+        ErrorCode := av_seek_frame(fFormatCtx, fAudioStreamIndex, SeekPosition, fSeekFlags);
 
         if (ErrorCode < 0) then
         begin
           // second try: seek on the default stream (necessary for flv-videos and some ogg-files)
-          SeekTarget := Round(fSeekPos * AV_TIME_BASE);
-          StartSilence := 0;
-          if (SeekTarget < fFormatCtx^.start_time) then
-            StartSilence := (fFormatCtx^.start_time - SeekTarget) / AV_TIME_BASE;
-          ErrorCode := av_seek_frame(fFormatCtx, -1, SeekTarget, fSeekFlags);
+          // Note: positions are given in AV_TIME_BASE units here
+          ContainerStartTime := fFormatCtx^.start_time;
+          if (ContainerStartTime = AV_NOPTS_VALUE) then
+            ContainerStartTime := 0;
+          SeekPosition := Round(fSeekPos * AV_TIME_BASE);
+          if (SeekPosition < ContainerStartTime) then
+            SeekPosition := ContainerStartTime;
+          // SeekTarget and StartSilence of the first try are still valid as they
+          // refer to the audio stream (SeekTarget is compared to packet timestamps).
+          ErrorCode := av_seek_frame(fFormatCtx, -1, SeekPosition, fSeekFlags);
         end;
 
         // pause decoder and lock state (keep the lock-order to avoid deadlocks).
@@ -795,7 +900,7 @@ begin
           begin
             // seeking failed
             fErrorState := true;
-            Log.LogError('Seek Error in "'+fFormatCtx^.filename+'"', 'UAudioDecoder_FFmpeg');
+            Log.LogError('Seek Error in "'+fFormatCtx^.url+'"', 'UAudioDecoder_FFmpeg');
           end
           else
           begin
@@ -809,7 +914,14 @@ begin
               fAudioBufferPos := 0;
               fAudioPaketSize := 0;
               fAudioPaketSilence := 0;
-              FlushCodecBuffers();
+              if not FlushCodecBuffers() then
+              begin
+                ErrorCode := -1;
+                fErrorState := true;
+                fPacketQueue.PutStatus(PKT_STATUS_FLAG_ERROR, nil);
+              end;
+              if (fSwrContext <> nil) then
+                FlushSwrContext();
               
               // Set preliminary stream position. The position will be set to
               // the correct value as soon as the first packet is decoded.
@@ -833,10 +945,13 @@ begin
 
           fSeekRequest := false;
           SDL_CondBroadcast(SeekFinishedCond);
+          SeekCheckPTS := true;
         finally
           ResumeDecoderUnlocked();
           SDL_UnlockMutex(fStateLock);
         end;
+        if ErrorCode < 0 then
+          Break;
       end;
 
       if (fPacketQueue.GetSize() > MAX_AUDIOQ_SIZE) then
@@ -845,21 +960,14 @@ begin
         Continue;
       end;
 
-      if (av_read_frame(fFormatCtx, Packet) < 0) then
+      if (Packet = nil) then
+        Packet := av_packet_alloc();
+      errnum := av_read_frame(fFormatCtx, Packet);
+      if (errnum < 0) then
       begin
-        // failed to read a frame, check reason
-        {$IF (LIBAVFORMAT_VERSION_MAJOR >= 52)}
-        ByteIOCtx := fFormatCtx^.pb;
-        {$ELSE}
-        ByteIOCtx := @fFormatCtx^.pb;
-        {$IFEND}
 
         // check for end-of-file (eof is not an error)
-        {$IF (LIBAVFORMAT_VERSION_MAJOR < 56)}
-        if (url_feof(ByteIOCtx) <> 0) then
-        {$ELSE}
-        if (avio_feof(ByteIOCtx) <> 0) then
-        {$IFEND}
+        if (errnum = AVERROR_EOF) then
         begin
           SDL_LockMutex(fStateLock);
           if (GetLoopInternal()) then
@@ -879,28 +987,11 @@ begin
         end;
 
         // check for errors
-        {$IF (LIBAVFORMAT_VERSION >= 52103000)}
-        urlError := ByteIOCtx^.error;
-        {$ELSE}
-        urlError := url_ferror(ByteIOCtx);
-        {$IFEND}
+        urlError := fFormatCtx^.pb^.error;
         if (urlError <> 0) then
         begin
           // an error occured -> abort and wait for repositioning or termination
           fPacketQueue.PutStatus(PKT_STATUS_FLAG_ERROR, nil);
-          Break;
-        end;
-
-        // url_feof() does not detect an EOF for some files
-        // so we have to do it this way.
-        {$IF (LIBAVFORMAT_VERSION >= 53009000)}
-        fileSize := avio_size(fFormatCtx^.pb);
-        {$ELSE}
-        fileSize := fFormatCtx^.file_size;
-        {$IFEND}
-        if ((fileSize <> 0) and (ByteIOCtx^.pos >= fileSize)) then
-        begin
-          fPacketQueue.PutStatus(PKT_STATUS_FLAG_EOF, nil);
           Break;
         end;
 
@@ -909,16 +1000,30 @@ begin
         Break;
       end;
 
-      if (Packet.stream_index = fAudioStreamIndex) then
-        fPacketQueue.Put(@Packet)
+      if (Packet^.stream_index = fAudioStreamIndex) then
+      begin
+        if (SeekCheckPTS) then
+        begin
+
+          // This is the first packet returned by the demuxer after a seek operation.
+          // If the packet timestamp is not exactly what was requested, then instruct
+          // the decoder to skip the extra samples in the output.
+          if (Packet^.pts <> AV_NOPTS_VALUE) and (Packet^.pts < SeekTarget) then
+            PutSkippedSamples(Packet, SeekTarget - Packet^.pts);
+          SeekCheckPTS := false;
+        end;
+        fPacketQueue.Put(Packet);
+        Packet := nil;
+      end
       else
-        av_packet_unref(@Packet);
+        av_packet_unref(Packet);
 
     finally
       SDL_LockMutex(fStateLock);
       UnlockParser();
     end;
   end;
+  av_packet_free(@Packet);
   if (IsQuit()) then
   begin
     Result := false;
@@ -957,10 +1062,16 @@ begin
   SDL_UnlockMutex(fStateLock);
 end;
 
-procedure TFFmpegDecodeStream.FlushCodecBuffers();
+function TFFmpegDecodeStream.FlushCodecBuffers(): boolean;
+{$IF LIBAVFORMAT_VERSION >= 59000000}
+var
+  NewCtx: PAVCodecContext;
+  ErrorCode: integer;
+{$ENDIF}
 begin
+  Result := true;
   // if no flush operation is specified, avcodec_flush_buffers will not do anything.
-  if (@fCodecCtx.codec.flush <> nil) then
+  if CodecCanFlush(fCodecCtx) and (fCodecCtx^.codec_id <> AV_CODEC_ID_AAC) then
   begin
     // flush buffers used by avcodec_decode_audio, etc.
     avcodec_flush_buffers(fCodecCtx);
@@ -972,66 +1083,86 @@ begin
     // We will just reopen the codec.
     FFmpegCore.LockAVCodec();
     try
+      {$IF LIBAVFORMAT_VERSION < 59000000}
       avcodec_close(fCodecCtx);
-      {$IF LIBAVCODEC_VERSION >= 53005000}
-      avcodec_open2(fCodecCtx, fCodec, nil);
+      Result := avcodec_open2(fCodecCtx, fCodec, nil) >= 0;
       {$ELSE}
-      avcodec_open(fCodecCtx, fCodec);
-      {$IFEND}
+      NewCtx := FFmpegCore.GetCodecContext(fAudioStream, fCodec);
+      if NewCtx = nil then
+        Result := false
+      else
+      begin
+        NewCtx^.request_sample_fmt := fCodecCtx^.request_sample_fmt;
+        NewCtx^.debug := fCodecCtx^.debug;
+        NewCtx^.workaround_bugs := fCodecCtx^.workaround_bugs;
+        ErrorCode := avcodec_open2(NewCtx, fCodec, nil);
+        if ErrorCode < 0 then
+        begin
+          Log.LogError('Failed to reopen audio codec: ' + FFmpegCore.GetErrorString(ErrorCode),
+            'TFFmpegDecodeStream.FlushCodecBuffers');
+          avcodec_free_context(@NewCtx);
+          Result := false;
+        end
+        else
+        begin
+          avcodec_free_context(@fCodecCtx);
+          fCodecCtx := NewCtx;
+        end;
+      end;
+      {$ENDIF}
     finally
       FFmpegCore.UnlockAVCodec();
     end;
   end;
 end;
 
+procedure TFFmpegDecodeStream.FlushSwrContext();
+var
+  I, NumSamples: integer;
+  Buffer: array[0..1023] of Byte;
+  BufferPtr: PByte;
+begin
+  BufferPtr := @Buffer[0];
+  NumSamples := SizeOf(Buffer) div fBytesPerSample;
+  repeat
+    I := swr_convert(fSwrContext, BufferPtr, NumSamples, nil, 0);
+  until I <= 0;
+end;
+
 function TFFmpegDecodeStream.DecodeFrame(): integer;
 var
+  Packet: PAVPacket;
   PaketDecodedSize: integer; // size of packet data used for decoding
   DataSize: integer;         // size of output data decoded by FFmpeg
   BlockQueue: boolean;
   SilenceDuration: double;
-  {$IF (LIBAVCODEC_VERSION >= 52122000) and (LIBAVCODEC_VERSION < 57037100)}
-  AVPacket: TAVPacket;
-  {$IFEND}
   got_frame_ptr: integer;
+  RestartLoop: boolean;
   {$IFDEF DebugFFmpegDecode}
   TmpPos: double;
   {$ENDIF}
+  PTS: int64;
 begin
   Result := -1;
+  Packet := nil;
 
   if (EOF) then
     Exit;
 
+  if (fAudioPaketSilence > 0) then
+  begin
+    Result := 0;
+    Exit;
+  end;
+
   while(true) do
   begin
-    {$IF (LIBAVCODEC_VERSION >= 52122000) and (LIBAVCODEC_VERSION < 57037100)}
-    AVPacket := fAudioPaket;
-    {$IFEND}
-
-    // for titles with start_time > 0 we have to generate silence
-    // until we reach the pts of the first data packet.
-    if (fAudioPaketSilence > 0) then
-    begin
-      DataSize := Min(fAudioPaketSilence, AUDIO_BUFFER_SIZE);
-      FillChar(fAudioBuffer[0], DataSize, 0);
-      Dec(fAudioPaketSilence, DataSize);
-      fAudioStreamPos := fAudioStreamPos + DataSize / fFormatInfo.BytesPerSec;
-      Result := DataSize;
-      Exit;
-    end;
 
     // read packet data
     while (fAudioPaketSize > 0) do
     begin
-      DataSize := AUDIO_BUFFER_SIZE;
-      {$IF (LIBAVCODEC_VERSION >= 52122000) and (LIBAVCODEC_VERSION < 57037100)}
-      AVPacket.data := fAudioPaketData;
-      AVPacket.size := fAudioPaketSize;
-      {$IFEND}
-
       got_frame_ptr := avcodec_receive_frame(fCodecCtx, fAudioBufferFrame);
-      if got_frame_ptr = AVERROR(EAGAIN) then
+      if (got_frame_ptr = AVERROR(EAGAIN)) then
         PaketDecodedSize := fAudioPaketSize
       else
         PaketDecodedSize := 0;
@@ -1039,7 +1170,7 @@ begin
       if(got_frame_ptr <> 0) then
       begin
         DataSize := fAudioBufferFrame.nb_samples * fBytesPerSample;
-        fAudioBuffer := PByteArray(fAudioBufferFrame.data[0]);
+        fAudioBuffer := fAudioBufferFrame.data[0];
       end
       else
         DataSize := 0;
@@ -1054,7 +1185,6 @@ begin
         Break;
       end;
 
-      Inc(PByte(fAudioPaketData), PaketDecodedSize);
       Dec(fAudioPaketSize, PaketDecodedSize);
 
       // check if avcodec_decode_audio returned data, otherwise fetch more frames
@@ -1069,10 +1199,6 @@ begin
       Exit;
     end;
 
-    // free old packet data
-    if (fAudioPaket.data <> nil) then
-      av_packet_unref(@fAudioPaket);
-
     // do not block queue on seeking (to avoid deadlocks on the DecoderLock)
     if (IsSeeking()) then
       BlockQueue := false
@@ -1081,41 +1207,65 @@ begin
 
     // request a new packet and block if none available.
     // If this fails, the queue was aborted.
-    if (fPacketQueue.Get(fAudioPaket, BlockQueue) <= 0) then
+    if (fPacketQueue.Get(Packet, BlockQueue) <= 0) then
       Exit;
 
     // handle Status-packet
-    if (PAnsiChar(fAudioPaket.data) = STATUS_PACKET) then
+    if (PAnsiChar(Packet^.data) = STATUS_PACKET) then
     begin
-      fAudioPaket.data := nil;
-      fAudioPaketData := nil;
       fAudioPaketSize := 0;
 
-      case (fAudioPaket.flags) of
+      case (Packet^.flags) of
         PKT_STATUS_FLAG_FLUSH:
         begin
           // just used if SetPositionIntern was called without the flush flag.
-          FlushCodecBuffers;
+          if not FlushCodecBuffers then
+          begin
+            SetError(true);
+            av_packet_free(@Packet);
+            Exit;
+          end;
         end;
         PKT_STATUS_FLAG_EOF: // end-of-file
         begin
+          SDL_LockMutex(fStateLock);
+          RestartLoop := fLoop and not fSeekRequest;
+          if RestartLoop then
+          begin
+            fSeekPos := 0;
+            fSeekFlush := false;
+            fSeekFlags := AVSEEK_FLAG_BACKWARD;
+            fSeekRequest := true;
+            SDL_CondSignal(fParserIdleCond);
+          end;
+          SDL_UnlockMutex(fStateLock);
+          if RestartLoop then
+          begin
+            av_packet_free(@Packet);
+            Continue;
+          end;
           // ignore EOF while seeking
           if (not IsSeeking()) then
             SetEOF(true);
           // buffer contains no data -> result = -1
+          av_packet_free(@Packet);
           Exit;
         end;
         PKT_STATUS_FLAG_ERROR:
         begin
           SetError(true);
           Log.LogStatus('I/O Error', 'TFFmpegDecodeStream.DecodeFrame');
+          av_packet_free(@Packet);
           Exit;
         end;
         PKT_STATUS_FLAG_EMPTY:
         begin
-          SilenceDuration := 0; //FIXME idk why but info return nill PDouble(fPacketQueue.GetStatusInfo(fAudioPaket))^;
+          SilenceDuration := PDouble(fPacketQueue.GetStatusInfo(Packet))^;
           fAudioPaketSilence := Round(SilenceDuration * fFormatInfo.SampleRate) * fFormatInfo.FrameSize;
-          fPacketQueue.FreeStatusInfo(fAudioPaket);
+          fPacketQueue.FreeStatusInfo(Packet);
+          av_packet_free(@Packet);
+          Result := 0;
+          Exit;
         end
         else
         begin
@@ -1123,29 +1273,35 @@ begin
         end;
       end;
 
+      av_packet_free(@Packet);
       Continue;
     end;
 
-    fAudioPaketData := fAudioPaket.data;
-    fAudioPaketSize := fAudioPaket.size;
+    fAudioPaketSize := Packet^.size;
 
-    {$IF LIBAVCODEC_VERSION >= 57037100}
-    avcodec_send_packet(fCodecCtx, @fAudioPaket);
-    {$IFEND}
+    avcodec_send_packet(fCodecCtx, Packet);
 
     // if available, update the stream position to the presentation time of this package
-    if(fAudioPaket.pts <> AV_NOPTS_VALUE) then
+    if(Packet^.pts <> AV_NOPTS_VALUE) then
     begin
+      PTS := Packet^.pts;
+
+      // If skipped samples are set due to a seek operation, take this into account when
+      // updating the stream position
+      if (Packet^.side_data_elems > 0) then
+        Inc(PTS, GetSkippedSamples(Packet));
       {$IFDEF DebugFFmpegDecode}
       TmpPos := fAudioStreamPos;
       {$ENDIF}
-      fAudioStreamPos := av_q2d(fAudioStream^.time_base) * fAudioPaket.pts;
+      fAudioStreamPos := av_q2d(fAudioStream^.time_base) * PTS;
       {$IFDEF DebugFFmpegDecode}
       DebugWriteln('Timestamp: ' + floattostrf(fAudioStreamPos, ffFixed, 15, 3) + ' ' +
                    '(Calc: ' + floattostrf(TmpPos, ffFixed, 15, 3) + '), ' +
                    'Diff: ' + floattostrf(fAudioStreamPos-TmpPos, ffFixed, 15, 3));
       {$ENDIF}
     end;
+
+    av_packet_free(@Packet);
   end;
 end;
 
@@ -1197,7 +1353,7 @@ begin
     begin
       BufferPtr := @Buffer[0];
       BufferPos := swr_convert(fSwrContext, BufferPtr, BufferSize div fBytesPerSample,
-                               fAudioBufferFrame.extended_data^, 0);
+                               fAudioBufferFrame.extended_data, 0);
       if (BufferPos < 0) then // might happen if out of memory
         Exit;
       BufferPos := BufferPos * fBytesPerSample;
@@ -1225,11 +1381,23 @@ begin
 
       RemainByteCount := BufferSize - BufferPos;
 
+      // for titles with start_time > 0 we have to generate silence
+      // until we reach the pts of the first data packet.
+      if (fAudioPaketSilence > 0) then
+      begin
+        CopyByteCount := Min(fAudioPaketSilence, RemainByteCount);
+        FillChar(Buffer[BufferPos], CopyByteCount, 0);
+        Dec(fAudioPaketSilence, CopyByteCount);
+        Inc(BufferPos, CopyByteCount);
+        fAudioStreamPos := fAudioStreamPos + CopyByteCount / fFormatInfo.BytesPerSec;
+        continue;
+      end;
+
       if (fSwrContext <> nil) then
       begin
         BufferPtr := @Buffer[BufferPos];
         CopyByteCount := swr_convert(fSwrContext, BufferPtr, RemainByteCount div fBytesPerSample,
-                                     fAudioBufferFrame.extended_data^, fAudioBufferFrame.nb_samples);
+                                     fAudioBufferFrame.extended_data, fAudioBufferFrame.nb_samples);
         if (CopyByteCount < 0) then
           Exit;
         CopyByteCount := CopyByteCount * fBytesPerSample;
@@ -1277,12 +1445,7 @@ begin
   // by the FFmpeg guys only and do not provide any useful information in
   // respect to USDX.
   {$IFNDEF EnableFFmpegErrorOutput}
-    {$IF LIBAVUTIL_VERSION_MAJOR >= 50}
     av_log_set_level(AV_LOG_FATAL);
-    {$ELSE}
-    // FATAL and ERROR share one log-level, so we have to use QUIET
-    av_log_set_level(AV_LOG_QUIET);
-    {$IFEND}
   {$ENDIF}
 
   Result := true;
