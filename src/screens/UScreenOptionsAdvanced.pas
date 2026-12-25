@@ -125,11 +125,11 @@ begin
   inherited Create;
 
   LoadFromTheme(Theme.OptionsAdvanced);
-  AddSelectSlide(Theme.OptionsAdvanced.SelectDebug, UIni.Ini.Debug, UIni.IDebug, 'OPTION_VALUE_');
-  AddSelectSlide(Theme.OptionsAdvanced.SelectOscilloscope, UIni.Ini.Oscilloscope, UIni.IOscilloscope, 'OPTION_VALUE_');
+  Self.AddSelectSlide(UThemes.Theme.OptionsAdvanced.SelectDebug, UIni.Ini.Debug, UIni.Switch, 'OPTION_VALUE_');
+  Self.AddSelectSlide(UThemes.Theme.OptionsAdvanced.SelectOscilloscope, UIni.Ini.Oscilloscope, UIni.Switch, 'OPTION_VALUE_');
   AddSelectSlide(Theme.OptionsAdvanced.SelectOnSongClick, UIni.Ini.OnSongClick, UIni.IOnSongClick, 'OPTION_VALUE_');
-  AddSelectSlide(Theme.OptionsAdvanced.SelectAskBeforeExit, UIni.Ini.AskBeforeExit, UIni.IAskBeforeExit, 'OPTION_VALUE_');
-  AddSelectSlide(Theme.OptionsAdvanced.SelectPartyPopup, UIni.Ini.PartyPopup, UIni.IPartyPopup, 'OPTION_VALUE_');
+  Self.AddSelectSlide(UThemes.Theme.OptionsAdvanced.SelectAskBeforeExit, UIni.Ini.AskBeforeExit, UIni.Switch, 'OPTION_VALUE_');
+  Self.AddSelectSlide(UThemes.Theme.OptionsAdvanced.SelectPartyPopup, UIni.Ini.PartyPopup, UIni.Switch, 'OPTION_VALUE_');
   AddSelectSlide(Theme.OptionsAdvanced.SelectTopScores, UIni.Ini.TopScores, UIni.ITopScores, 'OPTION_VALUE_');
   Self.AddSelectSlide(Theme.OptionsAdvanced.SelectSingTimebarMode, UIni.Ini.SingTimebarMode, UIni.ISingTimebarMode, 'OPTION_VALUE_');
   AddButton(Theme.OptionsAdvanced.ButtonRestoreConfig);
