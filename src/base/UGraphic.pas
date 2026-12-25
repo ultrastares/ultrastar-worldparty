@@ -120,9 +120,7 @@ var
   Screens:    integer;
   ScreenAct:  integer;
   ScreenX:    integer;
-  LastX, LastY:    integer;
   LastW, LastH:    integer;
-  HasValidPosition:     boolean;
   HasValidSize:         boolean;
 
   ScreenLoading:            TScreenLoading = nil;
@@ -302,7 +300,6 @@ function SwitchVideoMode(Mode: FullscreenModes): FullscreenModes;
 function HasWindowState(Flag: integer): boolean;
 
 // events
-procedure OnWindowMoved(x,y: integer);
 procedure OnWindowResized(w,h: integer);
 
 implementation
@@ -554,10 +551,21 @@ begin
   Result := SDL_GetWindowFlags(screen) and Flag <> 0;
 end;
 
+{ Resizes the window and centers it in the display where it was }
+procedure ResizeAndCenterWindow(W, H: integer);
+var
+  Position: integer;
+begin
+  Position := SDL_WINDOWPOS_CENTERED_MASK or SDL_GetWindowDisplayIndex(screen);
+  SDL_SetWindowSize(screen, W, H); // the final size is needed to center the window properly
+  SDL_SetWindowPosition(screen, Position, Position);
+end;
+
 procedure UpdateResolution();
   var
     Disp: TSDL_DisplayMode;
     Event: TSDL_event;
+    CurrentW, CurrentH: integer;
 begin
   if CurrentWindowMode = Mode_Borderless then Exit;
   case CurrentWindowMode of
@@ -571,13 +579,11 @@ begin
     Mode_Windowed:
     begin
       Ini.GetResolution(Disp.W, Disp.H);
-      SDL_SetWindowSize(screen, Disp.W, Disp.H);
+      SDL_GetWindowSize(screen, @CurrentW, @CurrentH);
 
-      // re-center window if it wasn't moved already, keeps it centered
-      if not HasValidPosition then
-      begin
-        SDL_SetWindowPosition(screen, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
-      end;
+      // re-center window only when the resolution changes, otherwise keep the position chosen by the user
+      if (CurrentW <> Disp.W) or (CurrentH <> Disp.H) then
+        ResizeAndCenterWindow(Disp.W, Disp.H);
 
       // simulate window re-drawing, otherwise the context will be different sized
       Event.user.type_ := SDL_WINDOWEVENT;
@@ -627,7 +633,7 @@ begin
 
     ScreenW := LastW; ScreenH := LastH;
     if not HasValidSize then Ini.GetResolution(ScreenW, ScreenH);
-    SDL_SetWindowSize(screen, ScreenW, ScreenH);
+    ResizeAndCenterWindow(ScreenW, ScreenH);
   end;
 
   CurrentWindowMode := Mode;
@@ -638,19 +644,6 @@ begin
   if Mode = Mode_Windowed then Mode := CurrentWindowMode;
   SetVideoMode(CurrentWindowMode xor Mode);
   Result := CurrentWindowMode;
-end;
-
-procedure OnWindowMoved(x,y: integer);
-begin
-  if CurrentWindowMode <> Mode_Windowed then Exit;
-  if (SDL_GetWindowFlags(screen) and (SDL_WINDOW_MINIMIZED or SDL_WINDOW_MAXIMIZED) <> 0) then Exit;
-
-  if not WindowModeDirty then
-  begin
-    HasValidPosition := true;
-    LastX := x;
-    LastY := y;
-  end;
 end;
 
 procedure OnWindowResized(w,h: integer);
@@ -677,13 +670,7 @@ begin
     // override render size
     ScreenW := LastW;
     ScreenH := LastH;
-    SDL_SetWindowPosition(screen, LastX, LastY);
-
-    // if there wasn't a windowed mode before, center window
-    if not HasValidPosition then
-    begin
-      SDL_SetWindowPosition(screen, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
-    end;
+    ResizeAndCenterWindow(ScreenW, ScreenH);
   end
   else
   begin
