@@ -282,7 +282,8 @@ begin
   if USongs.Songs.GetLoadProgress().Finished then
   begin
     UIni.Ini.Load();
-    FreeAndNil(USongs.CatSongs);
+    UNote.CurrentSong := nil;
+    FreeAndNil(USongs.CatSongs); //before songs because it checks them to free the categories
     FreeAndNil(USongs.Songs);
     USongs.CatSongs := TCatSongs.Create();
     USongs.Songs := TSongs.Create();

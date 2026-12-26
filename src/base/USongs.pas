@@ -116,6 +116,7 @@ type
       ShowCategories: boolean;
       Sorting: integer;
       VisibleSongs: integer;
+      procedure ClearSongs();
       procedure SortSongs();
     public
       Song: array of TSong; //songs categorized
@@ -123,6 +124,7 @@ type
       CatNumShow: integer; //selected category (-1 = all songs/all categories, -3 = playlist)
       CatCount: integer; //number of categories
       constructor Create();
+      destructor Destroy(); override;
       function FindGlobalIndex(VisibleIndex:integer): integer; //find global index of all songs from a index of visible songs subgroup
       function FindVisibleIndex(Index: integer): integer; //find the index of a song in the subset of all visible songs
       function GetVisibleSongs(): integer; //returns number of visible songs
@@ -157,7 +159,7 @@ constructor TSongsParse.Create();
 begin
   inherited Create(false);
   Self.Event := RTLEventCreate();
-  Self.FreeOnTerminate := true;
+  Self.FreeOnTerminate := false;
   Self.TxtParsed := 0;
   Self.Txts := TList.Create();
   Self.TxtsParsed := TList.Create();
@@ -165,6 +167,9 @@ end;
 
 destructor TSongsParse.Destroy();
 begin
+  Self.Terminate();
+  RtlEventSetEvent(Self.Event); //wake up the thread, it is always waiting for new txts
+  Self.WaitFor();
   RTLeventDestroy(Self.Event);
   Self.Txts.Free();
   Self.TxtsParsed.Free();
@@ -183,7 +188,9 @@ begin
     begin
       Song := TSong(Self.TxtsParsed.Items[I]);
       if Song.Analyse() then
-        Self.Txts.Add(Song);
+        Self.Txts.Add(Song)
+      else
+        Song.Free();
 
       Inc(Self.TxtParsed);
     end;
@@ -222,7 +229,16 @@ begin
 end;
 
 destructor TSongs.Destroy();
+var
+  I: integer;
 begin
+  Self.Terminate();
+  Self.PreloadCovers(true); //wake up the thread if the covers preload is paused
+  Self.WaitFor();
+  for I := 0 to Self.SongList.Count - 1 do
+    TSong(Self.SongList.Items[I]).Free();
+
+  Self.SongList.Free();
   RTLeventDestroy(Self.Event);
   inherited;
 end;
@@ -282,7 +298,7 @@ begin
       for I := 0 to Self.CoresAvailable do
       begin
         Self.SongList.AddList(Self.Threads[I].GetTxts()); //add all songs parsed to main list
-        Self.Threads[I].Terminate();
+        FreeAndNil(Self.Threads[I]);
       end;
 
       Log.LogStatus('Search complete: '+IntToStr(Processed)+' songs found ('+IntToStr(Processed - Self.SongList.Count)+' with errors)', 'SongList');
@@ -295,10 +311,13 @@ begin
       Self.PreloadCover := true;
       for I := 0 to Self.SongList.Count - 1 do
       begin
-        Song := TSong(Self.SongList.Items[I]);
-        if not Self.PreloadCover then
+        if (not Self.PreloadCover) and (not Self.Terminated) then
           RtlEventWaitFor(Self.Event);
 
+        if Self.Terminated then
+          Break;
+
+        Song := TSong(Self.SongList.Items[I]);
         SDL_FreeSurface(UImage.LoadImage(Song.Path.Append(Song.Cover)));
       end;
       Self.ProgressSong.CoversPreload := false;
@@ -419,6 +438,24 @@ begin
   Self.ShowCategories := false;
   Self.Sorting := -1;
   Self.VisibleSongs := 0;
+end;
+
+destructor TCatSongs.Destroy();
+begin
+  Self.ClearSongs();
+  inherited;
+end;
+
+{* Empty songs array freeing only the categories, because the songs belong to TSongs *}
+procedure TCatSongs.ClearSongs();
+var
+  I: integer;
+begin
+  for I := 0 to High(Self.Song) do
+    if Self.Song[I].Main then
+      Self.Song[I].Free();
+
+  SetLength(Self.Song, 0);
 end;
 
 procedure TCatSongs.SortSongs();
@@ -549,7 +586,7 @@ begin
     Self.VisibleSongs := 0;
     Self.SortSongs();
     CurCategory := '';
-    SetLength(Self.Song, 0);
+    Self.ClearSongs();
     NewCategory := nil;
     for I := 0 to Songs.SongList.Count - 1 do
     begin

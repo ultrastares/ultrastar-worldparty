@@ -37,7 +37,7 @@ uses
 type
   TScreenOptionsGeneral = class(TMenu)
     private
-      Language, SongMenu: integer; static;
+      Language, SongMenu, FindUnsetMedley: integer; static;
       procedure ReloadScreen();
       procedure ReloadScreens();
     public
@@ -80,12 +80,6 @@ begin
         begin
           if (Self.SelInteraction >= 0) and (Self.SelInteraction <= 7) then
           begin
-            if Self.SelInteraction = 6 then //rebuild songs arrays with new config
-            begin
-              UIni.Ini.Save();
-              UGraphic.ScreenMain.ReloadSongs(false);
-            end;
-
             AudioPlayback.PlaySound(SoundLib.Option);
             if PressedKey = SDLK_RIGHT then
               Self.InteractInc()
@@ -128,6 +122,7 @@ begin
   inherited;
   Self.Language := UIni.Ini.Language;
   Self.SongMenu := UIni.Ini.SongMenu;
+  Self.FindUnsetMedley := UIni.Ini.FindUnsetMedley;
   Self.Interaction := 0;
 end;
 
@@ -153,6 +148,8 @@ begin
     UGraphic.ScreenOptions := TScreenOptions.Create();
     UGraphic.ScreenOptionsGeneral := TScreenOptionsGeneral.Create();
   end;
+  if Self.FindUnsetMedley <> UIni.Ini.FindUnsetMedley then //medleys are calculated when songs are parsed
+    UGraphic.ScreenMain.ReloadSongs(false);
   AudioPlayback.PlaySound(SoundLib.Back);
   FadeTo(@ScreenOptions);
 end;
