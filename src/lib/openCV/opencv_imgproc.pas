@@ -8,11 +8,7 @@ interface
 
 uses
   SysUtils, opencv_types,
-  {$IFDEF WIN32}
-    Windows, Dialogs;
-  {$ELSE}
-    dynlibs;
-  {$ENDIF}
+  dynlibs;
 
 ///****************************************************************************************\
 //*                                    Image Processing                                    *
@@ -338,137 +334,62 @@ begin
   if DLLHandle >= 32 then
   begin
     //@cvPyrMeanShiftFiltering := GetProcAddress(DLLHandle,'cvPyrMeanShiftFiltering');
-    {$IFDEF WIN32}
-    //Assert(@cvPyrMeanShiftFiltering <> nil);
-    {$ENDIF}
     //
     // @cvPyrSegmentation := GetProcAddress(DLLHandle,'cvPyrSegmentation');
-    {$IFDEF WIN32}
-    //Assert(@cvPyrSegmentation <> nil);
-    {$ENDIF}
     //
     //@cvReleasePyramid := GetProcAddress(DLLHandle,'cvReleasePyramid');
-    {$IFDEF WIN32}
-    //Assert(@cvReleasePyramid <> nil);
-    {$ENDIF}
     //
     //@cvCreatePyramid := GetProcAddress(DLLHandle,'cvCreatePyramid');
-    {$IFDEF WIN32}
-    //Assert(@cvCreatePyramid <> nil);
-    {$ENDIF}
     //
     //@cvIntegral := GetProcAddress(DLLHandle,'cvIntegral');
-    {$IFDEF WIN32}
-    //Assert(@cvIntegral <> nil);
-    {$ENDIF}
     //
 
     @cvSmooth := GetProcAddress(DLLHandle,'cvSmooth');
-    {$IFDEF WIN32}
-    Assert(@cvSmooth <> nil);
-    {$ENDIF}
     //
     //@cvCopyMakeBorder := GetProcAddress(DLLHandle,'cvCopyMakeBorder');
-    {$IFDEF WIN32}
-    //Assert(@cvCopyMakeBorder <> nil);
-    {$ENDIF}
     //
 
     //@cvFilter2D := GetProcAddress(DLLHandle,'cvFilter2D');
-    {$IFDEF WIN32}
-    //Assert(@cvFilter2D <> nil);
-    {$ENDIF}
     //
 
     @cvCvtColor := GetProcAddress(DLLHandle,'cvCvtColor');
-    {$IFDEF WIN32}
-    Assert(@cvCvtColor <> nil);
-    {$ENDIF}
     //
     @cvEqualizeHist := GetProcAddress(DLLHandle,'cvEqualizeHist');
-    {$IFDEF WIN32}
-    Assert(@cvEqualizeHist <> nil);
-    {$ENDIF}
     //
     //@cvResize := GetProcAddress(DLLHandle,'cvResize');
-    {$IFDEF WIN32}
-    //Assert(@cvResize <> nil);
-    {$ENDIF}
     //
     //@cvHaarDetectObjects := GetProcAddress(DLLHandle,'cvHaarDetectObjects');
-    {$IFDEF WIN32}
-    //Assert(@cvHaarDetectObjects <> nil);
-    {$ENDIF}
     //
     //@cvPyrDown := GetProcAddress(DLLHandle,'cvPyrDown');
-    {$IFDEF WIN32}
-    //Assert(@cvPyrDown <> nil);
-    {$ENDIF}
     //
     //@cvPyrUp := GetProcAddress(DLLHandle,'cvPyrUp');
-    {$IFDEF WIN32}
-    //Assert(@cvPyrUp <> nil);
-    {$ENDIF}
     //
     @cvCanny := GetProcAddress(DLLHandle,'cvCanny');
-    {$IFDEF WIN32}
-    Assert(@cvCanny <> nil);
-    {$ENDIF}
 
     //
     @cvDilate := GetProcAddress(DLLHandle,'cvDilate');
-    {$IFDEF WIN32}
-    Assert(@cvDilate <> nil);
-    {$ENDIF}
     //
     @cvThreshold := GetProcAddress(DLLHandle,'cvThreshold');
-    {$IFDEF WIN32}
-    Assert(@cvThreshold <> nil);
-    {$ENDIF}
 
     //
     //@cvFindContours := GetProcAddress(DLLHandle,'cvFindContours');
-    {$IFDEF WIN32}
-    //Assert(@cvFindContours <> nil);
-    {$ENDIF}
     //
     //@cvApproxPoly := GetProcAddress(DLLHandle,'cvApproxPoly');
-    {$IFDEF WIN32}
-    //Assert(@cvApproxPoly <> nil);
-   {$ENDIF}
     //
     //@cvArcLength := GetProcAddress(DLLHandle,'cvArcLength');
-    {$IFDEF WIN32}
-    //Assert(@cvArcLength <> nil);
-   {$ENDIF}
     //
     //@cvContourArea := GetProcAddress(DLLHandle,'cvContourArea');
-    {$IFDEF WIN32}
-    //Assert(@cvContourArea <> nil);
-   {$ENDIF}
     //
     //@cvCheckContourConvexity := GetProcAddress(DLLHandle,'cvCheckContourConvexity');
-    {$IFDEF WIN32}
-    //Assert(@cvCheckContourConvexity <> nil);
-   {$ENDIF}
 
     //
     @cvErode := GetProcAddress(DLLHandle,'cvErode');
-    {$IFDEF WIN32}
-    Assert(@cvErode <> nil);
-    {$ENDIF}
 
     //
     //@cvSobel := GetProcAddress(DLLHandle,'cvSobel');
-    {$IFDEF WIN32}
-    //Assert(@cvSobel <> nil);
-   {$ENDIF}
 
        //
     //@cvLaplace := GetProcAddress(DLLHandle,'cvLaplace');
-    {$IFDEF WIN32}
-    //Assert(@cvLaplace <> nil);
-   {$ENDIF}
 
   end
   else

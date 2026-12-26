@@ -8,11 +8,7 @@ interface
 
 uses
   SysUtils, opencv_types,
-  {$IFDEF WIN32}
-    Windows, Dialogs;
-  {$ELSE}
-    dynlibs;
-  {$ENDIF}
+  dynlibs;
 
 var
 
@@ -143,144 +139,66 @@ begin
   if DLLHandle >= 32 then
   begin
     @cvCreateImage := GetProcAddress(DLLHandle,'cvCreateImage');
-    {$IFDEF WIN32}
-    Assert(@cvCreateImage <> nil);
-    {$ENDIF}
     //
     //@cvCreateMemStorage := GetProcAddress(DLLHandle,'cvCreateMemStorage');
-    {$IFDEF WIN32}
-    //Assert(@cvCreateMemStorage <> nil);
-    {$ENDIF}
     //
     //@cvLoad := GetProcAddress(DLLHandle,'cvLoad');
-    {$IFDEF WIN32}
-    //Assert(@cvLoad <> nil);
-    {$ENDIF}
     //
     //@cvClearMemStorage := GetProcAddress(DLLHandle,'cvClearMemStorage');
-    {$IFDEF WIN32}
-    //Assert(@cvClearMemStorage <> nil);
-    {$ENDIF}
     //
     //@cvGetSeqElem := GetProcAddress(DLLHandle,'cvGetSeqElem');
-    {$IFDEF WIN32}
-    //Assert(@cvGetSeqElem <> nil);
-    {$ENDIF}
     //
     //@cvRectangle := GetProcAddress(DLLHandle,'cvRectangle');
-    {$IFDEF WIN32}
-    //Assert(@cvRectangle <> nil);
-    {$ENDIF}
     //
     @cvReleaseImage := GetProcAddress(DLLHandle,'cvReleaseImage');
-    {$IFDEF WIN32}
-    Assert(@cvReleaseImage <> nil);
-    {$ENDIF}
     //
     @cvCloneImage := GetProcAddress(DLLHandle,'cvCloneImage');
-    {$IFDEF WIN32}
-    Assert(@cvCloneImage <> nil);
-    {$ENDIF}
     //
     //@cvCreateSeq := GetProcAddress(DLLHandle,'cvCreateSeq');
-    {$IFDEF WIN32}
-    //Assert(@cvCreateSeq <> nil);
-    {$ENDIF}
     //
     //@cvSetImageROI := GetProcAddress(DLLHandle,'cvSetImageROI');
-    {$IFDEF WIN32}
-    //Assert(@cvSetImageROI <> nil);
-    {$ENDIF}
     //
     //@cvSetImageCOI := GetProcAddress(DLLHandle,'cvSetImageCOI');
-    {$IFDEF WIN32}
-    //Assert(@cvSetImageCOI <> nil);
-    {$ENDIF}
     //
     //@cvCopy := GetProcAddress(DLLHandle,'cvCopy');
-    {$IFDEF WIN32}
-    //Assert(@cvCopy <> nil);
-    {$ENDIF}
     //
     //@cvSeqPush := GetProcAddress(DLLHandle,'cvSeqPush');
-    {$IFDEF WIN32}
-    //Assert(@cvSeqPush <> nil);
-    {$ENDIF}
     //
     //@cvStartReadSeq := GetProcAddress(DLLHandle,'cvStartReadSeq');
-    {$IFDEF WIN32}
-    //Assert(@cvStartReadSeq <> nil);
-    {$ENDIF}
     //
     //@cvStartReadSeq := GetProcAddress(DLLHandle,'cvStartReadSeq');
-    {$IFDEF WIN32}
-    //Assert(@cvStartReadSeq <> nil);
-    {$ENDIF}
 
     //
     //@cvPolyLine := GetProcAddress(DLLHandle,'cvPolyLine');
-    {$IFDEF WIN32}
-    //Assert(@cvPolyLine <> nil);
-    {$ENDIF}
     //
     //@cvChangeSeqBlock := GetProcAddress(DLLHandle,'cvChangeSeqBlock');
-    {$IFDEF WIN32}
-    //Assert(@cvChangeSeqBlock <> nil);
-    {$ENDIF}
 
     //
     @cvAbsDiff := GetProcAddress(DLLHandle,'cvAbsDiff');
-    {$IFDEF WIN32}
-    Assert(@cvAbsDiff <> nil);
-    {$ENDIF}
 
     //
     //@cvAdd := GetProcAddress(DLLHandle,'cvAdd');
-    {$IFDEF WIN32}
-    //Assert(@cvAdd <> nil);
-    {$ENDIF}
 
     //
     @cvAddS := GetProcAddress(DLLHandle,'cvAddS');
-    {$IFDEF WIN32}
-    Assert(@cvAddS <> nil);
-    {$ENDIF}
 
     //
     @cvNot := GetProcAddress(DLLHandle,'cvNot');
-    {$IFDEF WIN32}
-    Assert(@cvNot <> nil);
-    {$ENDIF}
 
     //
     @cvConvertScale := GetProcAddress(DLLHandle,'cvConvertScale');
-    {$IFDEF WIN32}
-    Assert(@cvConvertScale <> nil);
-    {$ENDIF}
 
     //
     @cvSplit := GetProcAddress(DLLHandle,'cvSplit');
-    {$IFDEF WIN32}
-    Assert(@cvSplit <> nil);
-    {$ENDIF}
 
         //
     @cvFlip := GetProcAddress(DLLHandle,'cvFlip');
-    {$IFDEF WIN32}
-    Assert(@cvFlip <> nil);
-    {$ENDIF}
 
     //
     //@cvInvert := GetProcAddress(DLLHandle,'cvInvert');
-    //{$IFDEF WIN32}
-    //Assert(@cvInvert <> nil);
-    //{$ENDIF}
 
     //
     @cvMerge := GetProcAddress(DLLHandle,'cvMerge');
-    {$IFDEF WIN32}
-    Assert(@cvMerge <> nil);
-    {$ENDIF}
   end
   else
   begin

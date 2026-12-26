@@ -8,11 +8,7 @@ interface
 
 uses
   SysUtils, opencv_types,
-  {$IFDEF WIN32}
-    Windows, Dialogs;
-  {$ELSE}
-    dynlibs;
-  {$ENDIF}
+  dynlibs;
 
 
 ///****************************************************************************************\
@@ -336,154 +332,70 @@ begin
   begin
 
 //    @cvInitSystem := GetProcAddress(DLLHandle,'cvInitSystem');
-//    {$IFDEF WIN32}
-//    Assert(@cvInitSystem <> nil);
-//    {$ENDIF}
 //    //
 //    @cvStartWindowThread := GetProcAddress(DLLHandle,'cvStartWindowThread');
-//    {$IFDEF WIN32}
-//    Assert(@cvStartWindowThread <> nil);
-//    {$ENDIF}
 //    //
 //
 //    @cvNamedWindow := GetProcAddress(DLLHandle,'cvNamedWindow');
-//    {$IFDEF WIN32}
-//    Assert(@cvNamedWindow <> nil);
-//    {$ENDIF}
 //    //
 //    @cvDestroyWindow := GetProcAddress(DLLHandle,'cvDestroyWindow');
-//    {$IFDEF WIN32}
-//    Assert(@cvDestroyWindow <> nil);
-//    {$ENDIF}
 ////    //
 //    @cvDestroyAllWindows := GetProcAddress(DLLHandle,'cvDestroyAllWindows');
-//    {$IFDEF WIN32}
-//    Assert(@cvDestroyAllWindows <> nil);
-//    {$ENDIF}
 //    //
 //    @cvResizeWindow := GetProcAddress(DLLHandle,'cvResizeWindow');
-//    {$IFDEF WIN32}
-//    Assert(@cvResizeWindow <> nil);
-//    {$ENDIF}
 //    //
 //    @cvMoveWindow := GetProcAddress(DLLHandle,'cvMoveWindow');
-//    {$IFDEF WIN32}
-//    Assert(@cvMoveWindow <> nil);
-//    {$ENDIF}
 //    //
 //    @cvLoadImage := GetProcAddress(DLLHandle,'cvLoadImage');
-//    {$IFDEF WIN32}
-//    Assert(@cvLoadImage <> nil);
-//    {$ENDIF}
 //    //
 //    @cvLoadImageM := GetProcAddress(DLLHandle,'cvLoadImageM');
-//    {$IFDEF WIN32}
-//    Assert(@cvLoadImageM <> nil);
-//    {$ENDIF}
 //    //
 //    @cvShowImage := GetProcAddress(DLLHandle,'cvShowImage');
-//    {$IFDEF WIN32}
-//    Assert(@cvShowImage <> nil);
-////    {$ENDIF}
 //    //
     @cvWaitKey := GetProcAddress(DLLHandle,'cvWaitKey');
-    {$IFDEF WIN32}
-    Assert(@cvWaitKey <> nil);
-    {$ENDIF}
 //    //
 //    @cvGetWindowHandle := GetProcAddress(DLLHandle,'cvGetWindowHandle');
-//    {$IFDEF WIN32}
-//    Assert(@cvGetWindowHandle <> nil);
-//    {$ENDIF}
 ////    //
 //    @cvGetWindowName := GetProcAddress(DLLHandle,'cvGetWindowName');
-//    {$IFDEF WIN32}
-//    Assert(@cvGetWindowName <> nil);
-//    {$ENDIF}
 //    //
 //    @cvCreateTrackbar := GetProcAddress(DLLHandle,'cvCreateTrackbar');
-//    {$IFDEF WIN32}
-//    Assert(@cvCreateTrackbar <> nil);
-//    {$ENDIF}
 //    //
 //    @cvGetTrackbarPos := GetProcAddress(DLLHandle,'cvGetTrackbarPos');
-//    {$IFDEF WIN32}
-//    Assert(@cvGetTrackbarPos <> nil);
-//    {$ENDIF}
 //    //
 //    @cvSetTrackbarPos := GetProcAddress(DLLHandle,'cvSetTrackbarPos');
-//    {$IFDEF WIN32}
-//    Assert(@cvSetTrackbarPos <> nil);
-//    {$ENDIF}
 //    //
 //    @cvCreateFileCapture := GetProcAddress(DLLHandle,'cvCreateFileCapture');
-//    {$IFDEF WIN32}
-//    Assert(@cvCreateFileCapture <> nil);
-////    {$ENDIF}
 //    //
     @cvCreateCameraCapture := GetProcAddress(DLLHandle,'cvCreateCameraCapture');
-    {$IFDEF WIN32}
-    Assert(@cvCreateCameraCapture <> nil);
-    {$ENDIF}
 //    //
 //    @cvConvertImage := GetProcAddress(DLLHandle,'cvConvertImage');
-//    {$IFDEF WIN32}
-//    Assert(@cvConvertImage <> nil);
-//    {$ENDIF}
 
     //
 //    @cvSaveImage := GetProcAddress(DLLHandle,'cvSaveImage');
-//    {$IFDEF WIN32}
-//    Assert(@cvSaveImage <> nil);
-//    {$ENDIF}
 
     //
 //    @cvCreateVideoWriter := GetProcAddress(DLLHandle,'cvCreateVideoWriter');
-//    {$IFDEF WIN32}
-//    Assert(@cvCreateVideoWriter <> nil);
-//    {$ENDIF}
 
     //
 //    @cvReleaseVideoWriter := GetProcAddress(DLLHandle,'cvReleaseVideoWriter');
-//    {$IFDEF WIN32}
-//    Assert(@cvReleaseVideoWriter <> nil);
-//    {$ENDIF}
 
     //
     @cvQueryFrame := GetProcAddress(DLLHandle,'cvQueryFrame');
-    {$IFDEF WIN32}
-    Assert(@cvQueryFrame <> nil);
-    {$ENDIF}
 
     //
     @cvGrabFrame := GetProcAddress(DLLHandle,'cvGrabFrame');
-    {$IFDEF WIN32}
-    Assert(@cvGrabFrame <> nil);
-    {$ENDIF}
 
     //
     @cvReleaseCapture := GetProcAddress(DLLHandle,'cvReleaseCapture');
-    {$IFDEF WIN32}
-    Assert(@cvReleaseCapture <> nil);
-    {$ENDIF}
 
     //
     @cvGetCaptureProperty := GetProcAddress(DLLHandle,'cvGetCaptureProperty');
-    {$IFDEF WIN32}
-    Assert(@cvGetCaptureProperty <> nil);
-    {$ENDIF}
 
     //
     @cvSetCaptureProperty := GetProcAddress(DLLHandle,'cvSetCaptureProperty');
-    {$IFDEF WIN32}
-    Assert(@cvSetCaptureProperty <> nil);
-    {$ENDIF}
 
     //
 //    @cvWriteFrame := GetProcAddress(DLLHandle,'cvWriteFrame');
-//    {$IFDEF WIN32}
-//    Assert(@cvWriteFrame <> nil);
-//    {$ENDIF}
 
   end
   else
