@@ -30,16 +30,20 @@ interface
 {$I switches.inc}
 
 uses
-  UScreenJukeboxPlaylist;
+  UMenu;
 
 type
-  TScreenPartyOptions = class(UScreenJukeboxPlaylist.TScreenJukeboxPlaylist)
+  TScreenPartyOptions = class(TMenu)
     private
       Mode, ButtonChallenge, ButtonClassic, ButtonTournament: integer;
-    protected
-      procedure SetPlaylistsItems();
+      PlayList: integer;
+      PlayListItems: integer;
+      PlayListItemsStrings: array of UTF8String;
+      SelectPlayList: integer;
+      SelectPlayListItems: integer;
+      procedure SetPlaylistsItems(); //sets playlist and playlist items slider
     public
-      constructor CreateExtra(); override;
+      constructor Create(); override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean; override;
       procedure OnShow; override;
   end;
@@ -48,6 +52,7 @@ implementation
 
 uses
   sdl2,
+  SysUtils,
   UDisplay,
   UGraphic,
   UIni,
@@ -81,8 +86,24 @@ begin
   begin // Key Down
     // check special keys
     case PressedKey of
-      SDLK_BACKSPACE, SDLK_DOWN, SDLK_ESCAPE, SDLK_LEFT, SDLK_RIGHT, SDLK_UP:
-        inherited;
+      SDLK_ESCAPE, SDLK_BACKSPACE:
+        Self.FadeTo(@ScreenMain, UMusic.SoundLib.Back);
+      SDLK_DOWN:
+        Self.InteractNext();
+      SDLK_UP:
+        Self.InteractPrev();
+      SDLK_RIGHT:
+        begin
+          UMusic.AudioPlayback.PlaySound(UMusic.SoundLib.Option);
+          Self.InteractInc();
+          Self.SetPlaylistsItems();
+        end;
+      SDLK_LEFT:
+        begin
+          UMusic.AudioPlayback.PlaySound(UMusic.SoundLib.Option);
+          Self.InteractDec();
+          Self.SetPlaylistsItems();
+        end;
       SDLK_RETURN:
         begin
           // restart time
@@ -132,8 +153,9 @@ begin
   end;   
 end;
 
-constructor TScreenPartyOptions.CreateExtra();
+constructor TScreenPartyOptions.Create();
 begin
+  inherited;
   Self.PlayList := 0;
   Self.PlayListItems := 0;
   Self.Mode := 0;
@@ -161,20 +183,50 @@ begin
 end;
 
 procedure TScreenPartyOptions.SetPlaylistsItems();
+var
+  I, J: integer;
 begin
-  if Self.Mode > 0 then
-  begin
-    Self.SelectsS[Self.SelectPlayList].Visible := false;
-    Self.SelectsS[Self.SelectPlayListItems].Visible := false;
-    Self.PlayListItems := 0;
-  end
-  else
-    inherited;
+  Self.SelectsS[Self.SelectPlayList].Visible := true;
+  Self.SelectsS[Self.SelectPlayListItems].Visible := true;
+  case Self.Playlist of
+    0: //all
+      begin
+        UGraphic.ScreenSong.Refresh(UIni.Ini.Sorting, false, false);
+        Self.SelectsS[Self.SelectPlayListItems].Visible := false;
+      end;
+    1: //playlist
+      begin
+        UGraphic.ScreenSong.Refresh(UIni.Ini.Sorting, false, false);
+        if Length(UPlaylist.PlaylistMan.Playlists) > 0 then
+        begin
+          SetLength(Self.PlayListItemsStrings, Length(UPlaylist.PlaylistMan.Playlists));
+          UPlaylist.PlaylistMan.GetNames(Self.PlayListItemsStrings);
+        end
+        else
+        begin
+          SetLength(Self.PlayListItemsStrings, 1);
+          Self.PlayListItemsStrings[0] := ULanguage.Language.Translate('SONG_MENU_PLAYLIST_NOEXISTING');
+        end;
+      end;
+    else //categories
+      UGraphic.ScreenSong.Refresh(Self.Playlist - 2, true, false);
+      SetLength(Self.PlayListItemsStrings, 0);
+      for I := 0 to High(USongs.CatSongs.Song) do
+        if USongs.CatSongs.Song[I].Main then
+        begin
+          J := Length(Self.PlayListItemsStrings);
+          SetLength(Self.PlayListItemsStrings, J + 1);
+          Self.PlayListItemsStrings[J] := USongs.CatSongs.Song[I].Artist+' ('+IntToStr(USongs.CatSongs.Song[I].CatNumber)+')';
+        end;
+  end;
+  Self.UpdateSelectSlideOptions(UThemes.Theme.PartyOptions.SelectPlayListItems, Self.SelectPlayListItems, Self.PlayListItemsStrings, Self.PlayListItems);
 end;
 
 procedure TScreenPartyOptions.OnShow();
 begin
   inherited;
+  Self.Interaction := 0;
+  Self.SetPlaylistsItems();
   if not Assigned(UGraphic.ScreenPartyNewRound) then //load the screens only the first time
   begin
     UGraphic.ScreenPartyNewRound := UScreenPartyNewRound.TScreenPartyNewRound.Create();

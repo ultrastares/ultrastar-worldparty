@@ -71,7 +71,7 @@ uses
   UParty,
   UScreenSong,
   UScreenPartyOptions,
-  UScreenJukeboxPlaylist,
+  UScreenJukebox,
   UScreenOptions,
   UScreenStatMain,
   UScreenAbout,
@@ -128,11 +128,16 @@ begin
             end;
             2: //jukebox
             begin
-              if not Assigned(UGraphic.ScreenJukeboxPlaylist) then //load the screens only the first time
-                UGraphic.ScreenJukeboxPlaylist := TScreenJukeboxPlaylist.Create();
-
               if Self.CheckSongs() then
-                Screen := @UGraphic.ScreenJukeboxPlaylist;
+              begin
+                if not Assigned(UGraphic.ScreenJukebox) then //load the screens only the first time
+                  UGraphic.ScreenJukebox := TScreenJukebox.Create();
+
+                if UGraphic.ScreenJukebox.LoadSongs() then
+                  Screen := @UGraphic.ScreenJukebox
+                else
+                  UGraphic.ScreenPopupError.ShowPopup(ULanguage.Language.Translate('PARTY_MODE_JUKEBOX_NO_SONGS'));
+              end;
             end;
             3: //about
             begin

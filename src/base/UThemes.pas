@@ -667,13 +667,15 @@ type
     SongDescription:      TThemeButton;
     FindSong:             TThemeButton;
     RepeatSongList:       TThemeButton;
-    SongListOrder:        TThemeButton;
+    SelectOrder:          TThemeSelectSlide;
     RandomSongList:       TThemeButton;
     Lyric:                TThemeButton;
     Options:              TThemeButton;
     SongListClose:        TThemeButton;
     SongListFixPin:       TThemeButton;
     TextListText:         TThemeText;
+    SelectFilterType:     TThemeSelectSlide;
+    SelectFilterValue:    TThemeSelectSlide;
     TextCountText:        TThemeText;
     SongCover:            TThemeStatic;
     SongListPlayPause:    TThemeButton;
@@ -719,11 +721,6 @@ type
     PointerR:           TThemeStatic;
     PointerG:           TThemeStatic;
     PointerB:           TThemeStatic;
-  end;
-
-  TThemeJukeboxPlaylist = class(TThemeBasic)
-    SelectPlayList: TThemeSelectSlide;
-    SelectPlayListItems: TThemeSelectSlide;
   end;
 
   TThemeLyricBar = record
@@ -1353,7 +1350,6 @@ type
     LyricBarDuetP2:         TThemeLyricBar;
     LyricBarJukebox:        TThemeLyricBar;
     Jukebox:                TThemeJukebox;
-    JukeboxPlaylist:        TThemeJukeboxPlaylist;
     Score:                  TThemeScore;
     Top10:                  TThemeTop10;
     Options:                TThemeOptions;
@@ -1770,12 +1766,14 @@ begin
       ThemeLoadButton(Jukebox.FindSong, 'JukeboxFind');
       ThemeLoadButton(Jukebox.RepeatSongList, 'JukeboxRepeat');
       ThemeLoadButton(Jukebox.SongListPlayPause, 'JukeboxPlayPause');
-      ThemeLoadButton(Jukebox.SongListOrder, 'JukeboxSort');
+      ThemeLoadSelectSlide(Jukebox.SelectOrder, 'JukeboxSelectOrder');
       ThemeLoadButton(Jukebox.RandomSongList, 'JukeboxRandom');
       ThemeLoadButton(Jukebox.Lyric, 'JukeboxLyric');
       ThemeLoadButton(Jukebox.SongListClose, 'JukeboxSongListClose');
       ThemeLoadButton(Jukebox.Options, 'JukeboxOptions');
       ThemeLoadText(Jukebox.TextListText, 'JukeboxListText');
+      ThemeLoadSelectSlide(Jukebox.SelectFilterType, 'JukeboxSelectFilterType');
+      ThemeLoadSelectSlide(Jukebox.SelectFilterValue, 'JukeboxSelectFilterValue');
       ThemeLoadText(Jukebox.TextCountText, 'JukeboxCountText');
       ThemeLoadStatic(Jukebox.SongCover, 'JukeboxSongCover');
       Self.ThemeLoadPosition(Self.Jukebox.Webcam, 'JukeboxWebcam');
@@ -1822,11 +1820,6 @@ begin
       ThemeLoadStatic(Jukebox.PointerR,        'JukeboxSongOptionsLyricPointerR');
       ThemeLoadStatic(Jukebox.PointerG,        'JukeboxSongOptionsLyricPointerG');
       ThemeLoadStatic(Jukebox.PointerB,        'JukeboxSongOptionsLyricPointerB');
-
-      // JukeboxPlaylist
-      ThemeLoadBasic(JukeboxPlaylist, 'JukeboxPlaylist');
-      ThemeLoadSelectSlide(JukeboxPlaylist.SelectPlayList, 'JukeboxPlaylistSelectPlayList');
-      ThemeLoadSelectSlide(JukeboxPlaylist.SelectPlayListItems, 'JukeboxPlaylistSelectPlayListItems');
 
       // Sing
       ThemeLoadBasic(Sing, 'Sing');
@@ -3422,7 +3415,6 @@ begin
   Self.Song := TThemeSong.Create();
   Self.Sing := TThemeSing.Create();
   Self.Jukebox := TThemeJukebox.Create();
-  Self.JukeboxPlaylist := TThemeJukeboxPlaylist.Create();
   Self.AboutMain := TThemeAboutMain.Create();
   Self.Developers := TThemeDevelopers.Create();
   Self.Score := TThemeScore.Create();

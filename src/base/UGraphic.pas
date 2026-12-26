@@ -61,7 +61,6 @@ uses
   UScreenSingController,
   UScreenJukebox,
   UScreenJukeboxOptions,
-  UScreenJukeboxPlaylist,
   UScreenScore,
   UScreenTop10,
   UScreenOpen,
@@ -131,7 +130,6 @@ var
 
   ScreenJukebox:            TScreenJukebox = nil;
   ScreenJukeboxOptions:     TScreenJukeboxOptions = nil;
-  ScreenJukeboxPlaylist:    TScreenJukeboxPlaylist = nil;
 
   ScreenScore:              TScreenScore = nil;
   ScreenTop10:              TScreenTop10 = nil;
@@ -739,7 +737,6 @@ begin
   FreeAndNil(ScreenOptionsSongdirs);
   FreeAndNil(ScreenJukebox);
   FreeAndNil(ScreenJukeboxOptions);
-  FreeAndNil(ScreenJukeboxPlaylist);
   FreeAndNil(ScreenTop10);
   FreeAndNil(ScreenOpen);
   FreeAndNil(ScreenAbout);

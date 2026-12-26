@@ -285,7 +285,6 @@ UVideo                       in 'media\UVideo.pas',
   UScreenPartyTournamentOptions in 'screens\UScreenPartyTournamentOptions.pas',
   UScreenPartyTournamentWin     in 'screens\UScreenPartyTournamentWin.pas',
   UScreenJukeboxOptions         in 'screens\UScreenJukeboxOptions.pas',
-  UScreenJukeboxPlaylist        in 'screens\UScreenJukeboxPlaylist.pas',
 
 
   UAvatars                   in 'base\UAvatars.pas',
