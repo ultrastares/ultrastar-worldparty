@@ -959,8 +959,8 @@ begin
     found_end := false;
 
     //set end if duration > MEDLEY_MIN_DURATION
-    if UNote.GetTimeFromBeat(Self.Medley.StartBeat) + MEDLEY_MIN_DURATION >
-      UNote.GetTimeFromBeat(Self.Medley.EndBeat) then
+    if UNote.GetTimeFromBeat(Self.Medley.StartBeat, Self) + MEDLEY_MIN_DURATION >
+      UNote.GetTimeFromBeat(Self.Medley.EndBeat, Self) then
     begin
       found_end := true;
     end;
@@ -974,9 +974,9 @@ begin
         len_notes := length(Lines[0].Line[I].Note);
         for J := 0 to len_notes - 1 do
         begin
-          if UNote.GetTimeFromBeat(Self.Medley.StartBeat) + MEDLEY_MIN_DURATION >
+          if UNote.GetTimeFromBeat(Self.Medley.StartBeat, Self) + MEDLEY_MIN_DURATION >
             UNote.GetTimeFromBeat(Lines[0].Line[I].Note[J].Start +
-            Lines[0].Line[I].Note[J].Length) then
+            Lines[0].Line[I].Note[J].Length, Self) then
           begin
             found_end := true;
             Self.Medley.EndBeat := Lines[0].Line[I].Note[len_notes-1].Start +
@@ -995,7 +995,7 @@ begin
   if Self.PreviewStart = 0 then
   begin
     if Self.Medley.Source = msCalculated then
-      Self.PreviewStart := UNote.GetTimeFromBeat(Self.Medley.StartBeat);
+      Self.PreviewStart := UNote.GetTimeFromBeat(Self.Medley.StartBeat, Self);
   end;
 end;
 
@@ -1082,12 +1082,8 @@ begin
 
   try
     Result := Self.ReadTxTHeader() and Self.LoadSong(DuetChange);
-    if Result then
-    begin
-      UNote.CurrentSong := Self;
-      if (not Self.isDuet) and (Self.Medley.Source = msNone) then //TODO needed a little bit more work to find refrains in duets
-        Self.FindRefrain();
-    end;
+    if Result and (not Self.isDuet) and (Self.Medley.Source = msNone) then //TODO needed a little bit more work to find refrains in duets
+      Self.FindRefrain();
   except
     Log.LogError('Reading headers from file failed. File incomplete or not Ultrastar txt?: ' + Self.Path.Append(Self.FileName).ToUTF8(true));
   end;
