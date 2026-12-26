@@ -611,6 +611,11 @@ begin
           deviceCfg.ChannelToPlayerMap[i] := CHANNEL_OFF;
         end;
 
+        // microphones configured with a non-existing channel use the last one
+        for i := 0 to High(Ini.MicrophonesDevices) do
+          if (Ini.MicrophonesDevices[i] = deviceCfg.Name) and (Ini.MicrophonesChannels[i] > High(deviceCfg.ChannelToPlayerMap)) then
+            Ini.MicrophonesChannels[i] := Max(High(deviceCfg.ChannelToPlayerMap), 0);
+
         // associate ini-index with device
         device.CfgIndex := deviceIniIndex;
         break;
