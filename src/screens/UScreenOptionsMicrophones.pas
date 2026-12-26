@@ -39,7 +39,6 @@ uses
 
 type
   TDrawState = record
-    ChannelIndex: integer;
     R, G, B: real;    // mapped player color (normal)
     RD, GD, BD: real; // mapped player color (dark)
   end;
@@ -51,48 +50,43 @@ type
 
   TScreenOptionsMicrophones = class(TMenu)
     private
-      // max. count of input-channels determined for all devices
-      MaxChannelCount: integer;
-
-      // current input device
-      CurrentDeviceIndex: integer;
+      // selected options of the select-slides
+      ProfileIndex: integer;
+      DeviceIndex: integer; // 0 is disabled, DeviceList starts at 1
+      InputIndex: integer;
+      ChannelIndex: integer;
       PreviewDeviceIndex: integer;
-
-      // string arrays for select-slide options
-      InputSourceNames: array of UTF8String;
-      InputDeviceNames: array of UTF8String;
-
-      // dynamic generated themes for channel select-sliders
-      SelectSlideChannelTheme: array of TThemeSelectSlide;
+      MissingDevice: string; // device of current profile when it is unplugged
 
       // indices for widget-updates
-      SelectInputSourceID:   integer;
-      SelectSlideChannelID: array of integer;
-      SelectThresholdID: integer;
+      Profile: integer;
+      Card: integer;
+      Input: integer;
+      Channel: integer;
+      ExitInteraction: integer;
 
-      // interaction IDs
-      ExitButtonIID: integer;
-
-      // dummy data for non-available channels
-      ChannelToPlayerMapDummy: integer;
-
-      // preview channel-buffers
-      PreviewChannel: array of TCaptureBuffer;
-      ChannelPeak: array of TPeakInfo;
+      // preview of the selected channel
+      PreviewBuffer: TCaptureBuffer;
+      ChannelPeak: TPeakInfo;
 
       // Device source volume
       SourceVolume: single;
       NextVolumePollTime: cardinal;
+      function GetSelectedDevice: TAudioInputDevice;
+      procedure LoadProfile;
+      procedure SaveProfile;
+      procedure UpdateInputDevice;
+      procedure ChangeOption(Increase: boolean);
+      procedure Close;
       procedure StartPreview;
       procedure StopPreview;
-      procedure UpdateInputDevice;
       function ValidateSettings: boolean;
-      procedure ChangeVolume(VolumeChange: single);
       procedure DrawVolume(x, y, Width, Height: single);
       procedure DrawVUMeter(const State: TDrawState; x, y, Width, Height: single);
       procedure DrawPitch(const State: TDrawState; x, y, Width, Height: single);
     public
       constructor Create; override;
+      destructor  Destroy; override;
       function    Draw: boolean; override;
       function    ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean; override;
       procedure   OnShow; override;
@@ -100,7 +94,6 @@ type
   end;
 
 var //slider translation
-  ChannelPlayer: array[0..6] of UTF8String = ('Off', '1', '2', '3', '4', '5', '6');
   MicBoost: array[0..3] of UTF8String = ('Off', '+6dB', '+12dB', '+18dB');
 
 const
@@ -134,359 +127,265 @@ uses
 function TScreenOptionsMicrophones.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean;
 begin
   Result := true;
-  if (PressedDown) then
-  begin // Key Down
-    // check special keys
+  if PressedDown then
     case PressedKey of
       SDLK_ESCAPE,
       SDLK_BACKSPACE:
-        begin
-          // TODO: Show Save/Abort screen
-          if (ValidateSettings()) then
-          begin
-            Ini.Save;
-            AudioPlayback.PlaySound(SoundLib.Back);
-            FadeTo(@ScreenOptions);
-          end;
-        end;
+        Self.Close();
       SDLK_RETURN:
-        begin
-          if (SelInteraction = ExitButtonIID) then
-          begin
-            if (ValidateSettings()) then
-            begin
-              Ini.Save;
-              AudioPlayback.PlaySound(SoundLib.Back);
-              FadeTo(@ScreenOptions);
-            end;
-          end;
-        end;
+        if Self.SelInteraction = Self.ExitInteraction then
+          Self.Close();
       SDLK_DOWN:
-        InteractNext;
-      SDLK_UP :
-        InteractPrev;
+        Self.InteractNext();
+      SDLK_UP:
+        Self.InteractPrev();
       SDLK_RIGHT:
-        begin
-          if (SelInteraction >= 0) and (SelInteraction < ExitButtonIID) then
-          begin
-            AudioPlayback.PlaySound(SoundLib.Option);
-            InteractInc;
-          end;
-          UpdateInputDevice;
-        end;
+        Self.ChangeOption(true);
       SDLK_LEFT:
-        begin
-          if (SelInteraction >= 0) and (SelInteraction < ExitButtonIID) then
-          begin
-            AudioPlayback.PlaySound(SoundLib.Option);
-            InteractDec;
-          end;
-          UpdateInputDevice;
-        end;
+        Self.ChangeOption(false);
     end;
+end;
+
+{ Change the value of the selected option and update everything that depends on it }
+procedure TScreenOptionsMicrophones.ChangeOption(Increase: boolean);
+var
+  OldOption: integer;
+begin
+  if (Self.SelInteraction < 0) or (Self.SelInteraction >= Self.ExitInteraction) then
+    Exit;
+
+  OldOption := Self.SelectsS[Self.SelInteraction].SelectedOption;
+  UMusic.AudioPlayback.PlaySound(UMusic.SoundLib.Option);
+  if Increase then
+    Self.InteractInc()
+  else
+    Self.InteractDec();
+
+  if Self.SelectsS[Self.SelInteraction].SelectedOption = OldOption then
+    Exit;
+
+  if Self.SelInteraction = Self.Profile then
+    Self.LoadProfile()
+  else if Self.SelInteraction = Self.Card then
+  begin
+    Self.InputIndex := 0;
+    Self.ChannelIndex := 0;
+    Self.UpdateInputDevice();
+    Self.SaveProfile();
+  end
+  else if (Self.SelInteraction = Self.Input) or (Self.SelInteraction = Self.Channel) then
+    Self.SaveProfile()
+  else // threshold and boost are common to all microphones and don't need to restart the preview
+    Exit;
+
+  Self.StartPreview();
+end;
+
+{ Save all profiles and return to options if there are no errors }
+procedure TScreenOptionsMicrophones.Close;
+begin
+  if Self.ValidateSettings() then
+  begin
+    UIni.Ini.ApplyMicrophones();
+    UIni.Ini.Save();
+    UMusic.AudioPlayback.PlaySound(UMusic.SoundLib.Back);
+    Self.FadeTo(@UGraphic.ScreenOptions);
   end;
 end;
 
 function TScreenOptionsMicrophones.ValidateSettings: boolean;
 var
-  BadPlayer: integer;
+  BadMicrophone: integer;
 begin
-  BadPlayer := AudioInputProcessor.ValidateSettings();
-  if (BadPlayer <> 0) then
-  begin
-    ScreenPopupError.ShowPopup(
-        Format(Language.Translate('ERROR_PLAYER_DEVICE_ASSIGNMENT'),
-        [BadPlayer]));
-    Result := false;
-  end
-  else
-  begin
-    Result := true;
-  end;
+  BadMicrophone := URecord.AudioInputProcessor.ValidateSettings();
+  Result := BadMicrophone = 0;
+  if not Result then
+    UGraphic.ScreenPopupError.ShowPopup(
+      Format(ULanguage.Language.Translate('ERROR_MICROPHONE_DUPLICATED'), [BadMicrophone])
+    );
 end;
 
 constructor TScreenOptionsMicrophones.Create;
 var
-  DeviceIndex, SourceIndex, ChannelIndex, PlayerIndex: integer;
-  InputDevice: TAudioInputDevice;
-  InputDeviceCfg: PInputDeviceConfig;
-  ChannelTheme: ^TThemeSelectSlide;
-  //ButtonTheme: TThemeButton;
-  WidgetYPos: integer;
+  I: integer;
+  Profiles: array of UTF8String;
 begin
   inherited Create;
 
-  LoadFromTheme(Theme.OptionsMicrophones);
+  Self.LoadFromTheme(UThemes.Theme.OptionsMicrophones);
+  Self.PreviewDeviceIndex := -1;
+  Self.PreviewBuffer := TCaptureBuffer.Create();
 
-  // set CurrentDeviceIndex to a valid device
-  if (Length(AudioInputProcessor.DeviceList) > 0) then
-    CurrentDeviceIndex := 0
-  else
-    CurrentDeviceIndex := -1;
+  SetLength(Profiles, UIni.MaxProfiles + 1);
+  for I := 0 to High(Profiles) do
+    Profiles[I] := IntToStr(I + 1);
 
-  PreviewDeviceIndex := -1;
-
-  WidgetYPos := 0;
-
-  // init sliders if at least one device was detected
-  if (Length(AudioInputProcessor.DeviceList) > 0) then
-  begin
-    InputDevice := AudioInputProcessor.DeviceList[CurrentDeviceIndex];
-    InputDeviceCfg := @Ini.InputDeviceConfig[InputDevice.CfgIndex];
-
-    // init device-selection slider
-    SetLength(InputDeviceNames, Length(AudioInputProcessor.DeviceList));
-    for DeviceIndex := 0 to High(AudioInputProcessor.DeviceList) do
-    begin
-      InputDeviceNames[DeviceIndex] := AudioInputProcessor.DeviceList[DeviceIndex].Name;
-    end;
-    // add device-selection slider (InteractionID: 0)
-    AddSelectSlide(Theme.OptionsMicrophones.SelectSlideCard, CurrentDeviceIndex, InputDeviceNames);
-
-    // init source-selection slider
-    SetLength(InputSourceNames, Length(InputDevice.Source));
-    for SourceIndex := 0 to High(InputDevice.Source) do
-    begin
-      InputSourceNames[SourceIndex] := InputDevice.Source[SourceIndex].Name;
-    end;
-
-    // add source-selection slider (InteractionID: 1)
-    SelectInputSourceID := AddSelectSlide(Theme.OptionsMicrophones.SelectSlideInput, InputDeviceCfg.Input, InputSourceNames);
-
-    // add space for source volume bar
-    WidgetYPos := Theme.OptionsMicrophones.SelectSlideChannel.Y;
-
-    // find max. channel count of all devices
-    MaxChannelCount := 0;
-    for DeviceIndex := 0 to High(AudioInputProcessor.DeviceList) do
-    begin
-      if (AudioInputProcessor.DeviceList[DeviceIndex].AudioFormat.Channels > MaxChannelCount) then
-        MaxChannelCount := AudioInputProcessor.DeviceList[DeviceIndex].AudioFormat.Channels;
-    end;
-
-    // init channel-to-player mapping sliders
-    SetLength(SelectSlideChannelID, MaxChannelCount);
-    SetLength(SelectSlideChannelTheme, MaxChannelCount);
-
-    ChannelPlayer[0] := ULanguage.Language.Translate('OPTION_VALUE_OFF');
-    for PlayerIndex := 1 to UIni.IMaxPlayerCount do
-	    ChannelPlayer[PlayerIndex] := ULanguage.Language.Translate('C_PLAYER') + ' ' + IntToStr(PlayerIndex);
-
-
-    for ChannelIndex := 0 to MaxChannelCount-1 do
-    begin
-      // copy reference slide
-      SelectSlideChannelTheme[ChannelIndex] :=
-        Theme.OptionsMicrophones.SelectSlideChannel;
-      // set current channel-theme
-      ChannelTheme := @SelectSlideChannelTheme[ChannelIndex];
-      // adjust vertical position
-      ChannelTheme.Y := WidgetYPos;
-      // calc size of next slide (add space for bars)
-      WidgetYPos := WidgetYPos + ChannelTheme.H + ChannelBarsTotalHeight;
-      // append channel index to name
-      ChannelTheme.Text := ULanguage.Language.Translate('SING_OPTIONS_MICROPHONES_CHANNEL') + ' ' + IntToStr(ChannelIndex+1);
-
-      // show/hide widgets depending on whether the channel exists
-      if (ChannelIndex < Length(InputDeviceCfg.ChannelToPlayerMap)) then
-      begin
-        // current device has this channel
-
-        // add slider
-        SelectSlideChannelID[ChannelIndex] := AddSelectSlide(ChannelTheme^,
-          InputDeviceCfg.ChannelToPlayerMap[ChannelIndex], ChannelPlayer);
-      end
-      else
-      begin
-        // current device does not have that many channels
-
-        // add slider but hide it and assign a dummy variable to it
-        SelectSlideChannelID[ChannelIndex] := AddSelectSlide(ChannelTheme^,
-          ChannelToPlayerMapDummy, ChannelPlayer);
-        SelectsS[SelectSlideChannelID[ChannelIndex]].Visible := false;
-      end;
-    end;
-
-    SelectThresholdID := AddSelectSlide(Theme.OptionsMicrophones.SelectThreshold, Ini.ThresholdIndex, IThreshold);
-    MicBoost[0] := ULanguage.Language.Translate('OPTION_VALUE_OFF');
-    AddSelectSlide(Theme.OptionsMicrophones.SelectMicBoost, Ini.MicBoost, MicBoost);
-
-  end;
-
-  // add Exit-button
-  AddButton(Theme.OptionsMicrophones.ButtonExit);
-  // store InteractionID
-  if (Length(AudioInputProcessor.DeviceList) > 0) then
-    ExitButtonIID := MaxChannelCount + 4
-  else
-    ExitButtonIID := 2;
-
+  // device, input and channel options are filled when the profile is loaded
+  Self.Profile := Self.AddSelectSlide(UThemes.Theme.OptionsMicrophones.SelectSlideProfile, Self.ProfileIndex, Profiles);
+  Self.Card := Self.AddSelectSlide(UThemes.Theme.OptionsMicrophones.SelectSlideCard, Self.DeviceIndex, []);
+  Self.Input := Self.AddSelectSlide(UThemes.Theme.OptionsMicrophones.SelectSlideInput, Self.InputIndex, []);
+  Self.Channel := Self.AddSelectSlide(UThemes.Theme.OptionsMicrophones.SelectSlideChannel, Self.ChannelIndex, []);
+  Self.AddSelectSlide(UThemes.Theme.OptionsMicrophones.SelectThreshold, UIni.Ini.ThresholdIndex, UIni.IThreshold);
+  MicBoost[0] := ULanguage.Language.Translate('OPTION_VALUE_OFF');
+  Self.AddSelectSlide(UThemes.Theme.OptionsMicrophones.SelectMicBoost, UIni.Ini.MicBoost, MicBoost);
+  Self.AddButton(UThemes.Theme.OptionsMicrophones.ButtonExit);
+  Self.ExitInteraction := High(Self.Interactions);
+  Self.AddText(UThemes.Theme.OptionsMicrophones.ProfileDesc);
   Self.AddText(UThemes.Theme.OptionsMicrophones.SoundCardDesc);
   Self.AddText(UThemes.Theme.OptionsMicrophones.InputDesc);
   Self.AddText(UThemes.Theme.OptionsMicrophones.ChannelDesc);
   Self.AddText(UThemes.Theme.OptionsMicrophones.ThresholdDesc);
   Self.AddText(UThemes.Theme.OptionsMicrophones.MicBoostDesc);
-  Interaction := 0;
 end;
 
+destructor TScreenOptionsMicrophones.Destroy;
+begin
+  FreeAndNil(Self.PreviewBuffer);
+  inherited;
+end;
+
+{ Device of the current profile or nil if it is disabled or unplugged }
+function TScreenOptionsMicrophones.GetSelectedDevice: TAudioInputDevice;
+begin
+  Result := nil;
+  if (Self.DeviceIndex > 0) and (Self.DeviceIndex <= Length(URecord.AudioInputProcessor.DeviceList)) then
+    Result := URecord.AudioInputProcessor.DeviceList[Self.DeviceIndex - 1];
+end;
+
+{ Show the options stored in the current profile }
+procedure TScreenOptionsMicrophones.LoadProfile;
+var
+  I, SelectedDevice: integer;
+  Devices: array of UTF8String;
+begin
+  SelectedDevice := 0;
+  SetLength(Devices, Length(URecord.AudioInputProcessor.DeviceList) + 1);
+  Devices[0] := ULanguage.Language.Translate('C_DISABLED');
+  for I := 1 to High(Devices) do
+  begin
+    Devices[I] := URecord.AudioInputProcessor.DeviceList[I - 1].Name;
+    if
+      (UIni.Ini.MicrophonesDevices[Self.ProfileIndex] <> '')
+      and (UIni.Ini.MicrophonesDevices[Self.ProfileIndex] = UIni.Ini.InputDeviceConfig[URecord.AudioInputProcessor.DeviceList[I - 1].CfgIndex].Name)
+    then
+      SelectedDevice := I;
+  end;
+
+  // keep the configuration of unplugged devices adding them as last option
+  Self.MissingDevice := '';
+  if (UIni.Ini.MicrophonesDevices[Self.ProfileIndex] <> '') and (SelectedDevice = 0) then
+  begin
+    Self.MissingDevice := UIni.Ini.MicrophonesDevices[Self.ProfileIndex];
+    SelectedDevice := Length(Devices);
+    SetLength(Devices, SelectedDevice + 1);
+    Devices[SelectedDevice] := ULanguage.Language.Translate('SING_OPTIONS_MICROPHONES_UNPLUGGED') + ': ' + UIni.Ini.MicrophonesDevices[Self.ProfileIndex];
+  end;
+
+  Self.DeviceIndex := SelectedDevice;
+  Self.InputIndex := UIni.Ini.MicrophonesInputs[Self.ProfileIndex];
+  Self.ChannelIndex := UIni.Ini.MicrophonesChannels[Self.ProfileIndex];
+  Self.UpdateSelectSlideOptions(UThemes.Theme.OptionsMicrophones.SelectSlideCard, Self.Card, Devices, Self.DeviceIndex);
+  Self.UpdateInputDevice();
+end;
+
+{ Store the selected options in the current profile }
+procedure TScreenOptionsMicrophones.SaveProfile;
+var
+  Device: TAudioInputDevice;
+begin
+  Device := Self.GetSelectedDevice();
+  if Assigned(Device) then
+    UIni.Ini.MicrophonesDevices[Self.ProfileIndex] := UIni.Ini.InputDeviceConfig[Device.CfgIndex].Name
+  else if Self.DeviceIndex = 0 then
+    UIni.Ini.MicrophonesDevices[Self.ProfileIndex] := ''
+  else
+    UIni.Ini.MicrophonesDevices[Self.ProfileIndex] := Self.MissingDevice;
+
+  UIni.Ini.MicrophonesInputs[Self.ProfileIndex] := Self.InputIndex;
+  UIni.Ini.MicrophonesChannels[Self.ProfileIndex] := Self.ChannelIndex;
+end;
+
+{ Update inputs and channels with the available ones in the selected device }
 procedure TScreenOptionsMicrophones.UpdateInputDevice;
 var
-  SourceIndex: integer;
-  InputDevice: TAudioInputDevice;
-  InputDeviceCfg: PInputDeviceConfig;
-  ChannelIndex: integer;
+  I: integer;
+  Device: TAudioInputDevice;
+  Inputs, Channels: array of UTF8String;
 begin
-  //Log.LogStatus('Update input-device', 'TScreenOptionsMicrophones.UpdateCard') ;
-
-  StopPreview();
-
-  // set CurrentDeviceIndex to a valid device
-  if (CurrentDeviceIndex > High(AudioInputProcessor.DeviceList)) then
-    CurrentDeviceIndex := 0;
-
-  // update sliders if at least one device was detected
-  if (Length(AudioInputProcessor.DeviceList) > 0) then
-  begin
-    InputDevice := AudioInputProcessor.DeviceList[CurrentDeviceIndex];
-    InputDeviceCfg := @Ini.InputDeviceConfig[InputDevice.CfgIndex];
-
-    // update source-selection slider
-    SetLength(InputSourceNames, Length(InputDevice.Source));
-    for SourceIndex := 0 to High(InputDevice.Source) do
-    begin
-      InputSourceNames[SourceIndex] := InputDevice.Source[SourceIndex].Name;
-    end;
-	InputSourceNames[0] := ULanguage.Language.Translate('C_DEFAULT');
-    UpdateSelectSlideOptions(Theme.OptionsMicrophones.SelectSlideInput, SelectInputSourceID,
-        InputSourceNames, InputDeviceCfg.Input);
-
-    // update channel-to-player mapping sliders
-    for ChannelIndex := 0 to MaxChannelCount-1 do
-    begin
-      // show/hide widgets depending on whether the channel exists
-      if (ChannelIndex < Length(InputDeviceCfg.ChannelToPlayerMap)) then
-      begin
-        // current device has this channel
-
-        // show slider
-        UpdateSelectSlideOptions(SelectSlideChannelTheme[ChannelIndex],
-          SelectSlideChannelID[ChannelIndex], ChannelPlayer,
-          InputDeviceCfg.ChannelToPlayerMap[ChannelIndex]);
-        SelectsS[SelectSlideChannelID[ChannelIndex]].Visible := true;
-      end
-      else
-      begin
-        // current device does not have that many channels
-
-        // hide slider and assign a dummy variable to it
-        UpdateSelectSlideOptions(SelectSlideChannelTheme[ChannelIndex],
-          SelectSlideChannelID[ChannelIndex], ChannelPlayer,
-          ChannelToPlayerMapDummy);
-        SelectsS[SelectSlideChannelID[ChannelIndex]].Visible := false;
-      end;
-    end;
-  end;
-
-  StartPreview();
-end;
-
-procedure TScreenOptionsMicrophones.ChangeVolume(VolumeChange: single);
-var
-  InputDevice: TAudioInputDevice;
-  Volume: single;
-begin
-  // validate CurrentDeviceIndex
-  if ((CurrentDeviceIndex < 0) or
-      (CurrentDeviceIndex > High(AudioInputProcessor.DeviceList))) then
-  begin
-    Exit;
-  end;
-
-  InputDevice := AudioInputProcessor.DeviceList[CurrentDeviceIndex];
-  if not assigned(InputDevice) then
+  Device := Self.GetSelectedDevice();
+  Self.SelectsS[Self.Input].Visible := Assigned(Device);
+  Self.SelectsS[Self.Channel].Visible := Assigned(Device);
+  if not Assigned(Device) then
     Exit;
 
-  // set new volume
-  Volume := InputDevice.GetVolume() + VolumeChange;
-  InputDevice.SetVolume(Volume);
-  //DebugWriteln('Volume: ' + floattostr(InputDevice.GetVolume));
+  SetLength(Inputs, Length(Device.Source));
+  for I := 0 to High(Inputs) do
+    Inputs[I] := Device.Source[I].Name;
 
-  // volume must be polled again
-  NextVolumePollTime := 0;
+  Inputs[0] := ULanguage.Language.Translate('C_DEFAULT'); // first source always is the default one
+
+  SetLength(Channels, Length(Device.CaptureChannel));
+  for I := 0 to High(Channels) do
+    Channels[I] := IntToStr(I + 1);
+
+  Self.InputIndex := EnsureRange(Self.InputIndex, 0, High(Inputs));
+  Self.ChannelIndex := EnsureRange(Self.ChannelIndex, 0, High(Channels));
+  Self.UpdateSelectSlideOptions(UThemes.Theme.OptionsMicrophones.SelectSlideInput, Self.Input, Inputs, Self.InputIndex);
+  Self.UpdateSelectSlideOptions(UThemes.Theme.OptionsMicrophones.SelectSlideChannel, Self.Channel, Channels, Self.ChannelIndex);
 end;
 
 procedure TScreenOptionsMicrophones.OnShow;
-var
-  ChannelIndex: integer;
 begin
   inherited;
 
   // BgMusic distracts too much, pause it
-  SoundLib.PauseBgMusic;
+  UMusic.SoundLib.PauseBgMusic();
 
-  Interaction := 0;
-
-  // create preview sound-buffers
-  SetLength(PreviewChannel, MaxChannelCount);
-  for ChannelIndex := 0 to High(PreviewChannel) do
-    PreviewChannel[ChannelIndex] := TCaptureBuffer.Create();
-
-  SetLength(ChannelPeak, MaxChannelCount);
-
-  UpdateInputDevice();
+  Self.Interaction := 0;
+  Self.LoadProfile();
+  Self.StartPreview();
 end;
 
 procedure TScreenOptionsMicrophones.OnHide;
-var
-  ChannelIndex: integer;
 begin
-  StopPreview();
-
-  // free preview buffers
-  for ChannelIndex := 0 to High(PreviewChannel) do
-    PreviewChannel[ChannelIndex].Free;
-  SetLength(PreviewChannel, 0);
-  SetLength(ChannelPeak, 0);
+  Self.StopPreview();
 end;
 
+{ Capture the channel of the current profile. Any previous preview is stopped }
 procedure TScreenOptionsMicrophones.StartPreview;
 var
-  ChannelIndex: integer;
   Device: TAudioInputDevice;
 begin
-  if ((CurrentDeviceIndex >= 0) and
-      (CurrentDeviceIndex <= High(AudioInputProcessor.DeviceList))) then
+  Self.StopPreview();
+  Device := Self.GetSelectedDevice();
+  if Assigned(Device) then
   begin
-    Device := AudioInputProcessor.DeviceList[CurrentDeviceIndex];
-    // set preview channel as active capture channel
-    for ChannelIndex := 0 to High(Device.CaptureChannel) do
-    begin
-      PreviewChannel[ChannelIndex].Clear();
-      Device.LinkCaptureBuffer(ChannelIndex, PreviewChannel[ChannelIndex]);
-      FillChar(ChannelPeak[ChannelIndex], SizeOf(TPeakInfo), 0);
-    end;
+    // the device reads its input source from here when it starts
+    UIni.Ini.InputDeviceConfig[Device.CfgIndex].Input := Self.InputIndex;
+    Self.PreviewBuffer.Clear();
+    FillChar(Self.ChannelPeak, SizeOf(TPeakInfo), 0);
+    Device.LinkCaptureBuffer(Self.ChannelIndex, Self.PreviewBuffer);
     Device.Start();
-    PreviewDeviceIndex := CurrentDeviceIndex;
+    Self.PreviewDeviceIndex := Self.DeviceIndex - 1;
 
     // volume must be polled again
-    NextVolumePollTime := 0;
+    Self.NextVolumePollTime := 0;
   end;
 end;
 
 procedure TScreenOptionsMicrophones.StopPreview;
 var
-  ChannelIndex: integer;
+  I: integer;
   Device: TAudioInputDevice;
 begin
-  if ((PreviewDeviceIndex >= 0) and
-      (PreviewDeviceIndex <= High(AudioInputProcessor.DeviceList))) then
+  if (Self.PreviewDeviceIndex >= 0) and (Self.PreviewDeviceIndex <= High(URecord.AudioInputProcessor.DeviceList)) then
   begin
-    Device := AudioInputProcessor.DeviceList[PreviewDeviceIndex];
-    Device.Stop;
-    for ChannelIndex := 0 to High(Device.CaptureChannel) do
-      Device.LinkCaptureBuffer(ChannelIndex, nil);
+    Device := URecord.AudioInputProcessor.DeviceList[Self.PreviewDeviceIndex];
+    Device.Stop();
+    for I := 0 to High(Device.CaptureChannel) do
+      Device.LinkCaptureBuffer(I, nil);
   end;
-  PreviewDeviceIndex := -1;
+  Self.PreviewDeviceIndex := -1;
 end;
 
 procedure TScreenOptionsMicrophones.DrawVolume(x, y, Width, Height: single);
@@ -592,7 +491,7 @@ begin
   x2 := x1 + VolBarInnerWidth;
 
   glBegin(GL_QUADS);
-    Volume := PreviewChannel[State.ChannelIndex].MaxSampleVolume();
+    Volume := Self.PreviewBuffer.MaxSampleVolume();
 
     // coordinates for volume bar
     x1 := x + VolBarInnerHSpacing;
@@ -606,15 +505,15 @@ begin
     glVertex2f(x2, y2);
     glVertex2f(x2, y1);
 
-    Delta := (SDL_GetTicks() - ChannelPeak[State.ChannelIndex].Time)/1000;
-    PeakVolume := ChannelPeak[State.ChannelIndex].Volume - Delta*Delta*PeakDecay;
+    Delta := (SDL_GetTicks() - Self.ChannelPeak.Time)/1000;
+    PeakVolume := Self.ChannelPeak.Volume - Delta*Delta*PeakDecay;
 
     // determine new peak-volume
     if (Volume > PeakVolume) then
     begin
       PeakVolume := Volume;
-      ChannelPeak[State.ChannelIndex].Volume := Volume;
-      ChannelPeak[State.ChannelIndex].Time := SDL_GetTicks();
+      Self.ChannelPeak.Volume := Volume;
+      Self.ChannelPeak.Time := SDL_GetTicks();
     end;
 
     x1 := x + VolBarInnerHSpacing + VolBarInnerWidth * PeakVolume;
@@ -655,7 +554,7 @@ const
   PitchBarInnerVSpacing = 1;
 begin
   // calc tone pitch
-  PreviewChannel[State.ChannelIndex].AnalyzeBuffer();
+  Self.PreviewBuffer.AnalyzeBuffer();
 
   // coordinates for black rect
   x1 := x;
@@ -688,8 +587,8 @@ begin
       x1 := x + i * ToneBoxWidth + PitchBarInnerHSpacing;
       x2 := x1 + ToneBoxWidth - 2*PitchBarInnerHSpacing;
 
-      if ((PreviewChannel[State.ChannelIndex].ToneValid) and
-          (PreviewChannel[State.ChannelIndex].ToneAbs = i)) then
+      if ((Self.PreviewBuffer.ToneValid) and
+          (Self.PreviewBuffer.ToneAbs = i)) then
       begin
         // highlight current tone-pitch
         glColor3f(1, i / (NumHalftones-1), 0)
@@ -713,7 +612,7 @@ begin
   // draw the name of the tone
   ///////
 
-  ToneString := PreviewChannel[State.ChannelIndex].ToneString;
+  ToneString := Self.PreviewBuffer.ToneString;
   ToneStringHeight := ChannelBarsTotalHeight;
 
   // initialize font
@@ -735,67 +634,38 @@ end;
 
 function TScreenOptionsMicrophones.Draw: boolean;
 var
-  Device: TAudioInputDevice;
-  DeviceCfg: PInputDeviceConfig;
   SelectSlide: TSelectSlide;
-  BarXOffset, BarYOffset, BarWidth: real;
-  ChannelIndex: integer;
+  BarYOffset: real;
   State: TDrawState;
 begin
   DrawBG;
   DrawFG;
 
-  if ((PreviewDeviceIndex >= 0) and
-      (PreviewDeviceIndex <= High(AudioInputProcessor.DeviceList))) then
+  if (Self.PreviewDeviceIndex >= 0) and (Self.PreviewDeviceIndex <= High(URecord.AudioInputProcessor.DeviceList)) then
   begin
-    Device := AudioInputProcessor.DeviceList[PreviewDeviceIndex];
-    DeviceCfg := @Ini.InputDeviceConfig[Device.CfgIndex];
-
     // update source volume
     if (SDL_GetTicks() >= NextVolumePollTime) then
     begin
       NextVolumePollTime := SDL_GetTicks() + 500; // next poll in 500ms
-      SourceVolume := Device.GetVolume();
+      SourceVolume := URecord.AudioInputProcessor.DeviceList[Self.PreviewDeviceIndex].GetVolume();
     end;
 
-    // get source select slide
-    SelectSlide := SelectsS[SelectInputSourceID];
-    BarXOffset := SelectSlide.TextureSBG.X;
+    SelectSlide := Self.SelectsS[Self.Input];
     BarYOffset := SelectSlide.TextureSBG.Y + SelectSlide.TextureSBG.H + BarUpperSpacing;
-    BarWidth   := SelectSlide.TextureSBG.W;
-    DrawVolume(SelectSlide.TextureSBG.X, BarYOffset, BarWidth, BarHeight);
+    DrawVolume(SelectSlide.TextureSBG.X, BarYOffset, SelectSlide.TextureSBG.W, BarHeight);
 
-    for ChannelIndex := 0 to High(Device.CaptureChannel) do
-    begin
-      // load player color mapped to current input channel
-      if (DeviceCfg.ChannelToPlayerMap[ChannelIndex] <> CHANNEL_OFF) then
-      begin
-        // set mapped channel to corresponding player-color
-        LoadColor(State.R, State.G, State.B, 'P'+ IntToStr(DeviceCfg.ChannelToPlayerMap[ChannelIndex]) + 'Dark');
-      end
-      else
-      begin
-        // set non-mapped channel to white
-        State.R := 1; State.G := 1; State.B := 1;
-      end;
+    // white because any player can use this microphone
+    State.R := 1;
+    State.G := 1;
+    State.B := 1;
+    State.RD := 0.2 * State.R;
+    State.GD := 0.2 * State.G;
+    State.BD := 0.2 * State.B;
 
-      // dark player colors
-      State.RD := 0.2 * State.R;
-      State.GD := 0.2 * State.G;
-      State.BD := 0.2 * State.B;
-
-      // channel select slide
-      SelectSlide := SelectsS[SelectSlideChannelID[ChannelIndex]];
-
-      BarXOffset := SelectSlide.TextureSBG.X;
-      BarYOffset := SelectSlide.TextureSBG.Y + SelectSlide.TextureSBG.H + BarUpperSpacing;
-      BarWidth   := SelectSlide.TextureSBG.W;
-
-      State.ChannelIndex := ChannelIndex;
-
-      DrawVUMeter(State, BarXOffset, BarYOffset, BarWidth, BarHeight);
-      DrawPitch(State, BarXOffset, BarYOffset+BarHeight, BarWidth, BarHeight);
-    end;
+    SelectSlide := Self.SelectsS[Self.Channel];
+    BarYOffset := SelectSlide.TextureSBG.Y + SelectSlide.TextureSBG.H + BarUpperSpacing;
+    DrawVUMeter(State, SelectSlide.TextureSBG.X, BarYOffset, SelectSlide.TextureSBG.W, BarHeight);
+    DrawPitch(State, SelectSlide.TextureSBG.X, BarYOffset + BarHeight, SelectSlide.TextureSBG.W, BarHeight);
   end;
 
   Result := true;

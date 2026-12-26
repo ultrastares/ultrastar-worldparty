@@ -66,7 +66,6 @@ type
       NumVisibleAvatars: integer;
       DistanceVisibleAvatars: integer;
       IsScrolling: boolean;   // true if avatar flow is about to move
-      APlayerColor: array of integer;
       Num: array[0..UIni.IMaxPlayerCount-1] of integer;
       PlayerAvatarButton: array of integer;
       PlayerAvatarButtonMD5: array of string;

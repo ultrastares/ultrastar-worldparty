@@ -261,6 +261,7 @@ UVideo                       in 'media\UVideo.pas',
   //Includes - Screens PartyMode
   UScreenPartyNewRound       in 'screens\UScreenPartyNewRound.pas',
   UScreenPartyScore          in 'screens\UScreenPartyScore.pas',
+  UScreenPartyPlayerBase     in 'screens\UScreenPartyPlayerBase.pas',
   UScreenPartyPlayer         in 'screens\UScreenPartyPlayer.pas',
   UScreenPartyOptions        in 'screens\UScreenPartyOptions.pas',
   UScreenPartyRounds         in 'screens\UScreenPartyRounds.pas',

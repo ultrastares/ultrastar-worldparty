@@ -131,6 +131,7 @@ type
     Modes: array of TParty_ModeInfo;  //< holds info of registred party modes
 
     SungPartySongs: array of integer;
+    Microphones: array of integer; //< microphone number of each team (or singer in tournament)
 
     property CurrentRound: Integer read CurRound;
 
@@ -256,6 +257,7 @@ uses
   ULog,
   ULuaCore,
   UDisplay,
+  UIni,
   USong,
   USongs,
   UNote,
@@ -885,6 +887,11 @@ begin
 
   if (ScreenSong.Mode = smPartyTournament) then
     PlayersPlay := 2;
+
+  if (bPartyGame) or (ScreenSong.Mode = smPartyTournament) then
+    UIni.Ini.ApplyMicrophones(Self.Microphones)
+  else
+    UIni.Ini.ApplyMicrophones();
 
   // execute default function:
   if ExecuteDefault then

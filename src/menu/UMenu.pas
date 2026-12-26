@@ -311,7 +311,7 @@ begin
       Interactions[I].Typ := Interactions[I + 1].Typ;
       Interactions[I].Num := Interactions[I + 1].Num;
     end
-  else 
+  else
     begin
       Interactions[Num].Typ := 0;
       Interactions[Num].Num := -1;
@@ -1936,7 +1936,7 @@ begin
           exit;
         end;
       iSelectS:
-        if InRegion(X, Y, SelectSs[Interactions[i].Num].GetMouseOverArea)  then
+        if InRegion(X, Y, SelectsS[Interactions[i].Num].GetMouseOverArea) and SelectsS[Interactions[i].Num].Visible then
       	begin
           Result:=i;
           exit;

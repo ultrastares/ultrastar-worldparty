@@ -96,6 +96,8 @@ type
       procedure TranslateOptionValues;
       procedure LoadInputDeviceCfg(IniFile: TMemIniFile);
       procedure SaveInputDeviceCfg(IniFile: TIniFile);
+      procedure LoadMicrophones(IniFile: TCustomIniFile);
+      procedure SaveMicrophones(IniFile: TCustomIniFile);
       procedure LoadThemes(IniFile: TCustomIniFile);
       procedure LoadPaths(IniFile: TCustomIniFile);
       procedure LoadScreenModes(IniFile: TCustomIniFile);
@@ -206,6 +208,10 @@ type
 
       // Record
       InputDeviceConfig: array of TInputDeviceConfig;
+      MicrophonesDevices: array [0..MaxProfiles] of string;
+      MicrophonesInputs: array [0..MaxProfiles] of integer;
+      MicrophonesChannels: array [0..MaxProfiles] of integer;
+      PlayersMicrophones: array [0..IMaxPlayerCount - 1] of integer; //microphone number of each player, 0 is without microphone
 
       // Advanced
 
@@ -236,6 +242,10 @@ type
 
       procedure Load();
       procedure Save();
+      { Assigns to each player its microphone of PlayersMicrophones }
+      procedure ApplyMicrophones(); overload;
+      { Assigns to each player the microphone with the number in its position, 0 is without microphone }
+      procedure ApplyMicrophones(const Microphones: array of integer); overload;
       procedure SaveNames();
       procedure SaveLevel();
       procedure SavePlayers(
@@ -655,6 +665,88 @@ begin
   IniFile.WriteString('Record', 'Threshold', IThreshold[ThresholdIndex]);
 end;
 
+procedure TIni.LoadMicrophones(IniFile: TCustomIniFile);
+var
+  I, J, Player: integer;
+begin
+  // by default each player uses the microphone with the same number
+  for I := 0 to High(Self.PlayersMicrophones) do
+    Self.PlayersMicrophones[I] := I + 1;
+
+  for I := 0 to MaxProfiles do
+  begin
+    Self.MicrophonesDevices[I] := IniFile.ReadString('Microphones', Format('Device%d', [I + 1]), '');
+    Self.MicrophonesInputs[I] := Max(IniFile.ReadInteger('Microphones', Format('Input%d', [I + 1]), 0), 0);
+    Self.MicrophonesChannels[I] := Max(IniFile.ReadInteger('Microphones', Format('Channel%d', [I + 1]), 1) - 1, 0);
+  end;
+
+  // convert the old channel to player assignments
+  if not IniFile.SectionExists('Microphones') then
+    for I := 0 to High(Self.InputDeviceConfig) do
+      for J := 0 to High(Self.InputDeviceConfig[I].ChannelToPlayerMap) do
+      begin
+        Player := Self.InputDeviceConfig[I].ChannelToPlayerMap[J];
+        if (Player > CHANNEL_OFF) and (Player <= IMaxPlayerCount) and (Self.MicrophonesDevices[Player - 1] = '') then
+        begin
+          Self.MicrophonesDevices[Player - 1] := Self.InputDeviceConfig[I].Name;
+          Self.MicrophonesInputs[Player - 1] := Max(Self.InputDeviceConfig[I].Input, 0);
+          Self.MicrophonesChannels[Player - 1] := J;
+        end;
+      end;
+end;
+
+procedure TIni.SaveMicrophones(IniFile: TCustomIniFile);
+var
+  I: integer;
+begin
+  IniFile.EraseSection('Microphones');
+  for I := 0 to MaxProfiles do
+    if Self.MicrophonesDevices[I] <> '' then
+    begin
+      IniFile.WriteString('Microphones', Format('Device%d', [I + 1]), Self.MicrophonesDevices[I]);
+      IniFile.WriteInteger('Microphones', Format('Input%d', [I + 1]), Self.MicrophonesInputs[I]);
+      IniFile.WriteInteger('Microphones', Format('Channel%d', [I + 1]), Self.MicrophonesChannels[I] + 1);
+    end;
+end;
+
+procedure TIni.ApplyMicrophones();
+begin
+  Self.ApplyMicrophones(Self.PlayersMicrophones);
+end;
+
+procedure TIni.ApplyMicrophones(const Microphones: array of integer);
+var
+  I, J, Microphone: integer;
+  DeviceCfg: PInputDeviceConfig;
+  InputAssigned: boolean;
+begin
+  for I := 0 to High(Self.InputDeviceConfig) do
+  begin
+    DeviceCfg := @Self.InputDeviceConfig[I];
+    for J := 0 to High(DeviceCfg.ChannelToPlayerMap) do
+      DeviceCfg.ChannelToPlayerMap[J] := CHANNEL_OFF;
+
+    InputAssigned := false;
+    for J := 0 to High(Microphones) do
+    begin
+      Microphone := Microphones[J] - 1;
+      if
+        (Microphone >= 0)
+        and (Self.MicrophonesDevices[Microphone] <> '')
+        and (Self.MicrophonesDevices[Microphone] = DeviceCfg.Name)
+        and (Self.MicrophonesChannels[Microphone] <= High(DeviceCfg.ChannelToPlayerMap))
+        and (DeviceCfg.ChannelToPlayerMap[Self.MicrophonesChannels[Microphone]] = CHANNEL_OFF)
+      then
+      begin
+        DeviceCfg.ChannelToPlayerMap[Self.MicrophonesChannels[Microphone]] := J + 1;
+        if not InputAssigned then // a device only can record from one input at the same time
+          DeviceCfg.Input := Self.MicrophonesInputs[Microphone];
+        InputAssigned := true;
+      end;
+    end;
+  end;
+end;
+
 procedure TIni.LoadPaths(IniFile: TCustomIniFile);
 var
   PathStrings: TStringList;
@@ -1017,6 +1109,7 @@ begin
   LoadThemes(IniFile);
 
   LoadInputDeviceCfg(IniFile);
+  Self.LoadMicrophones(IniFile);
   Self.Debug := ReadArrayIndex(Switch, IniFile, 'Advanced', 'Debug', 0);
   Self.Oscilloscope := ReadArrayIndex(Switch, IniFile, 'Advanced', 'Oscilloscope', 0);
   VisualizerOption := ReadArrayIndex(IVisualizer, IniFile, 'Graphics', 'Visualization', IGNORE_INDEX, 'Off');
@@ -1175,6 +1268,7 @@ begin
   IniFile.WriteString('Themes', 'Color', IColor[Color]);
 
   SaveInputDeviceCfg(IniFile);
+  Self.SaveMicrophones(IniFile);
   IniFile.WriteString('Advanced', 'Debug', Switch[Debug]);
   IniFile.WriteString('Advanced', 'Oscilloscope', Switch[Oscilloscope]);
   IniFile.WriteString('Advanced', 'AskBeforeExit', Switch[AskBeforeExit]);

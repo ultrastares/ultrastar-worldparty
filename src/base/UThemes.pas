@@ -262,15 +262,16 @@ type
     PlayerSelect:        array [0..UIni.IMaxPlayerCount-1] of TThemeStatic;
     PlayerSelectText:    array [0..UIni.IMaxPlayerCount-1] of TThemeText;
     PlayerSelectAvatar:  array [0..UIni.IMaxPlayerCount-1] of TThemeStatic;
+    PlayerSelectMicrophone: array [0..UIni.IMaxPlayerCount-1] of TThemeText;
+    MicrophoneText: TThemeText;
     PlayerSelectCurrent: TThemeButton;
 
     SelectPlayersCount:  TThemeSelectSlide;
     SelectProfile:       TThemeSelectSlide;
+    SelectMicrophone: TThemeSelectSlide;
     SelectPlayerColor:   TThemeSelectSlide;
     SelectPlayerLevel:   TThemeSelectSlide;
-    SaveProfileButton:   TThemeButton;
     SingButton: TThemeButton;
-    ExitButton: TThemeButton;
   end;
 
   TThemeSong = class(TThemeBasic)
@@ -905,6 +906,7 @@ type
   end;
 
   TThemeOptionsMicrophones = class(TThemeBasic)
+    SelectSlideProfile: TThemeSelectSlide;
     SelectSlideCard:       TThemeSelectSlide;
     SelectSlideInput:      TThemeSelectSlide;
     SelectSlideChannel:    TThemeSelectSlide;
@@ -912,6 +914,7 @@ type
     SelectMicBoost:        TThemeSelectSlide;
     ButtonExit:            TThemeButton;
 
+    ProfileDesc: TThemeText;
     SoundCardDesc:         TThemeText;
     InputDesc:             TThemeText;
     ChannelDesc:           TThemeText;
@@ -1194,6 +1197,8 @@ type
     SelectPlayers1:      TThemeSelectSlide;
     SelectPlayers2:      TThemeSelectSlide;
     SelectPlayers3:      TThemeSelectSlide;
+    SelectMicrophones:   array [0..2] of TThemeSelectSlide;
+    MicrophonesTexts:    array [0..2] of TThemeText;
 
     Team1Name:           TThemeButton;
     Player1Name:         TThemeButton;
@@ -1224,6 +1229,8 @@ type
 
   TThemePartyTournamentPlayer = class(TThemeBasic)
     SelectPlayers: TThemeSelectSlide;
+    SelectMicrophones: array [0..1] of TThemeSelectSlide;
+    MicrophonesTexts: array [0..1] of TThemeText;
 
     Player1Name: TThemeButton;
     Player2Name: TThemeButton;
@@ -1724,22 +1731,23 @@ begin
 
       ThemeLoadButton(PlayerSelector.PlayerAvatar, 'NamePlayerAvatar');
       Self.ThemeLoadButton(Self.PlayerSelector.SingButton, 'NamePlayerSingButton');
-      Self.ThemeLoadButton(Self.PlayerSelector.ExitButton, 'NamePlayerExitButton');
 
       ThemeLoadSelectSlide(PlayerSelector.SelectPlayersCount, 'NameSelectPlayerCount');
       ThemeLoadSelectSlide(PlayerSelector.SelectProfile, 'NameSelectProfile');
+      Self.ThemeLoadSelectSlide(Self.PlayerSelector.SelectMicrophone, 'NameSelectMicrophone');
       ThemeLoadSelectSlide(PlayerSelector.SelectPlayerColor, 'NameSelectPlayerColor');
       ThemeLoadSelectSlide(PlayerSelector.SelectPlayerLevel, 'NameSelectPlayerLevel');
-      ThemeLoadButton(PlayerSelector.SaveProfileButton, 'NameSaveProfileButton');
 
       for I := 0 to UIni.IMaxPlayerCount-1 do
       begin
         ThemeLoadStatic(PlayerSelector.PlayerSelect[I], 'NamePlayerSelectStatic' + IntToStr((I + 1)));
         ThemeLoadText(PlayerSelector.PlayerSelectText[I], 'NamePlayerSelectStatic' + IntToStr((I + 1)) + 'Text');
+        Self.ThemeLoadText(Self.PlayerSelector.PlayerSelectMicrophone[I], 'NamePlayerSelectStatic' + IntToStr(I + 1) + 'Microphone');
         ThemeLoadStatic(PlayerSelector.PlayerSelectAvatar[I], 'NamePlayerSelectStatic' + IntToStr((I + 1)) + 'Avatar');
       end;
 
       ThemeLoadButton(PlayerSelector.PlayerSelectCurrent, 'NamePlayerSelectCurrent');
+      Self.ThemeLoadText(Self.PlayerSelector.MicrophoneText, 'NameMicrophoneText');
 
       //Song
       ThemeSongLoad();
@@ -2241,6 +2249,7 @@ begin
       // Options Microphones
       ThemeLoadBasic(OptionsMicrophones, 'OptionsMicrophones');
 
+      Self.ThemeLoadSelectSlide(Self.OptionsMicrophones.SelectSlideProfile, 'OptionsMicrophonesSelectSlideProfile');
       ThemeLoadSelectSlide(OptionsMicrophones.SelectSlideCard,     'OptionsMicrophonesSelectSlideCard');
       ThemeLoadSelectSlide(OptionsMicrophones.SelectSlideInput,    'OptionsMicrophonesSelectSlideInput');
       ThemeLoadSelectSlide(OptionsMicrophones.SelectSlideChannel,  'OptionsMicrophonesSelectSlideChannel');
@@ -2248,6 +2257,7 @@ begin
       ThemeLoadSelectSlide(OptionsMicrophones.SelectMicBoost,      'OptionsMicrophonesSelectMicBoost');
       ThemeLoadButton(OptionsMicrophones.ButtonExit,               'OptionsMicrophonesButtonExit');
 
+      Self.ThemeLoadText(Self.OptionsMicrophones.ProfileDesc, 'OptionsMicrophonesProfileDesc');
       ThemeLoadText(OptionsMicrophones.SoundCardDesc,              'OptionsMicrophonesSoundCardDesc');
       ThemeLoadText(OptionsMicrophones.InputDesc,                  'OptionsMicrophonesInputDesc');
       ThemeLoadText(OptionsMicrophones.ChannelDesc,                'OptionsMicrophonesChannelDesc');
@@ -2428,6 +2438,11 @@ begin
       ThemeLoadSelectSlide(PartyPlayer.SelectPlayers1,         'PartyPlayerSelectPlayers1');
       ThemeLoadSelectSlide(PartyPlayer.SelectPlayers2,         'PartyPlayerSelectPlayers2');
       ThemeLoadSelectSlide(PartyPlayer.SelectPlayers3,         'PartyPlayerSelectPlayers3');
+      for I := 0 to High(PartyPlayer.SelectMicrophones) do
+      begin
+        ThemeLoadSelectSlide(PartyPlayer.SelectMicrophones[I], 'PartyPlayerSelectMicrophone' + IntToStr(I + 1));
+        ThemeLoadText(PartyPlayer.MicrophonesTexts[I], 'PartyPlayerMicrophoneText' + IntToStr(I + 1));
+      end;
 
       ThemeLoadButton(PartyPlayer.Team1Name,                   'PartyPlayerTeam1Name');
       ThemeLoadButton(PartyPlayer.Player1Name,                 'PartyPlayerPlayer1Name');
@@ -2463,6 +2478,11 @@ begin
       ThemeLoadBasic(PartyTournamentPlayer, 'PartyTournamentPlayer');
 
       ThemeLoadSelectSlide(PartyTournamentPlayer.SelectPlayers, 'PartyTournamentPlayerSelectPlayers');
+      for I := 0 to High(PartyTournamentPlayer.SelectMicrophones) do
+      begin
+        ThemeLoadSelectSlide(PartyTournamentPlayer.SelectMicrophones[I], 'PartyTournamentPlayerSelectMicrophone' + IntToStr(I + 1));
+        ThemeLoadText(PartyTournamentPlayer.MicrophonesTexts[I], 'PartyTournamentPlayerMicrophoneText' + IntToStr(I + 1));
+      end;
 
       ThemeLoadButton(PartyTournamentPlayer.Player1Name, 'PartyTournamentPlayerPlayer1Name');
       ThemeLoadButton(PartyTournamentPlayer.Player2Name, 'PartyTournamentPlayerPlayer2Name');

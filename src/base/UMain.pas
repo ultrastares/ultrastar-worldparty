@@ -74,6 +74,8 @@ uses
   UDisplay,
   UGraphic,
   UGraphicClasses,
+  UScreenOptions,
+  UScreenOptionsMicrophones,
   UIni,
   UJoystick,
   ULanguage,
@@ -221,9 +223,12 @@ begin
     if (BadPlayer <> 0) then
     begin
       ScreenPopupError.ShowPopup(
-          Format(Language.Translate('ERROR_PLAYER_DEVICE_ASSIGNMENT'),
+          Format(Language.Translate('ERROR_MICROPHONE_DUPLICATED'),
           [BadPlayer]));
-      Display.CurrentScreen^.FadeTo( @ScreenOptionsMicrophones );
+      // these screens are not created yet and the microphones one returns to the options
+      UGraphic.ScreenOptions := TScreenOptions.Create();
+      UGraphic.ScreenOptionsMicrophones := TScreenOptionsMicrophones.Create();
+      Display.CurrentScreen^.FadeTo(@UGraphic.ScreenOptionsMicrophones);
     end;
 
     Log.LogBenchmark('Main load', 1);

@@ -87,7 +87,7 @@ begin
   begin
     if (Self.Interaction = 1) and UUnicodeUtils.IsPrintableChar(CharCode) then
     begin
-      if Length(Self.Button[Self.PlayerName].Text[1].Text) < 12 then
+      if (CharCode <> Ord('|')) and (Length(Self.Button[Self.PlayerName].Text[1].Text) < 12) then //| is the separator used to save the profiles
       begin
         Self.Button[Self.PlayerName].Text[1].Text := Self.Button[Self.PlayerName].Text[1].Text + UCS4ToUTF8String(CharCode);
         Self.Names[Self.ProfileIndex] := Self.Button[Self.PlayerName].Text[1].Text;
@@ -163,8 +163,9 @@ begin
   Self.PlayerSelectLevel := Self.AddSelectSlide(UThemes.Theme.OptionsProfiles.SelectLevel, Self.LevelIndex, UIni.IDifficulty, 'OPTION_VALUE_');
   Self.AddText(UThemes.Theme.OptionsProfiles.TextAvatar);
   Self.PlayerAvatar := Self.AddButton(UThemes.Theme.OptionsProfiles.ButtonAvatar);
-  Self.AvatarTheme.X := UThemes.Theme.OptionsProfiles.ButtonAvatar.X + (UThemes.Theme.OptionsProfiles.ButtonAvatar.W - Self.AvatarTheme.W) div 2;
-  Self.AvatarTheme.Y := UThemes.Theme.OptionsProfiles.ButtonAvatar.Y + (UThemes.Theme.OptionsProfiles.ButtonAvatar.H - Self.AvatarTheme.H) div 2;
+  // same position inside of the frame as in the player selector
+  Self.AvatarTheme.X := UThemes.Theme.OptionsProfiles.ButtonAvatar.X + UThemes.Theme.PlayerSelector.PlayerAvatar.X - UThemes.Theme.PlayerSelector.PlayerButtonAvatar.X;
+  Self.AvatarTheme.Y := UThemes.Theme.OptionsProfiles.ButtonAvatar.Y + UThemes.Theme.PlayerSelector.PlayerAvatar.Y - UThemes.Theme.PlayerSelector.PlayerButtonAvatar.Y;
   Self.AddText(UThemes.Theme.OptionsProfiles.ProfileDesc);
   Self.AddText(UThemes.Theme.OptionsProfiles.NameDesc);
   Self.AddText(UThemes.Theme.OptionsProfiles.ColorDesc);

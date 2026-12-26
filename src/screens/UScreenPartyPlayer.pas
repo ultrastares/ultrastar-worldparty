@@ -43,12 +43,13 @@ uses
   SysUtils,
   UScreenSingController,
   UScreenPartyNewRound,
+  UScreenPartyPlayerBase,
   UScreenPartyWin,
   UScreenPartyScore,
   UThemes;
 
 type
-  TScreenPartyPlayer = class(TMenu)
+  TScreenPartyPlayer = class(TScreenPartyPlayerBase)
     private
       CountTeams: integer;
       CountPlayer: array [0..2] of integer;
@@ -152,6 +153,9 @@ begin
       PartySession.Teams.Teaminfo[I].Playerinfo[J].TimesPlayed := 0;
     end;
   end; }
+
+  if not Self.SaveMicrophones() then
+    Exit;
 
   // add teams to party
 
@@ -271,14 +275,13 @@ begin
     // functions like this one, called so many times
     SDLK_DOWN:
       begin
-        if (Interaction in [1, 7, 13]) and (SDL_ModState = KMOD_LCTRL) then
+        if
+          (Interactions[Interaction].Typ = iButton)
+          and (Interactions[Interaction].Num in [Team1Name, Team2Name, Team3Name])
+          and (SDL_ModState = KMOD_LCTRL)
+        then
         begin
-
-          case Interaction of
-            1: Team := 0;
-            7: Team := 1;
-            else Team := 2; //13
-          end;
+          Team := Interactions[Interaction].Num div 5; //each team has the button of its name and four players
 
           Num[Team] := UIni.Ini.GetFreePlayerColor(Num[Team] - 1, Team, -1, Slice(Num, CountTeams + 2));
           TeamColorButton(Num[Team], Team);
@@ -288,14 +291,13 @@ begin
       end;
     SDLK_UP:
       begin
-        if (Interaction in [1, 7, 13]) and (SDL_ModState = KMOD_LCTRL) then
+        if
+          (Interactions[Interaction].Typ = iButton)
+          and (Interactions[Interaction].Num in [Team1Name, Team2Name, Team3Name])
+          and (SDL_ModState = KMOD_LCTRL)
+        then
         begin
-
-          case Interaction of
-            1: Team := 0;
-            7: Team := 1;
-            else Team := 2; //13
-          end;
+          Team := Interactions[Interaction].Num div 5; //each team has the button of its name and four players
 
           //Button[Team * 5].Text[0].Text := 'BUTTON ' + IntTostr(Team);
 
@@ -307,10 +309,13 @@ begin
       end;
     SDLK_RIGHT:
       begin
-        if (Interaction in [0,2,8,14]) then
+        if (Interactions[Interaction].Typ = iSelectS) then
         begin
           AudioPlayback.PlaySound(SoundLib.Option);
           InteractInc;
+          Self.ChangeMicrophone();
+          if (Interaction = 0) then
+            Self.AssignMicrophones(CountTeams + 2);
           UpdateInterface;
 
           if (Interaction = 0) then
@@ -330,10 +335,13 @@ begin
       end;
     SDLK_LEFT:
       begin
-        if (Interaction in [0,2,8,14]) then
+        if (Interactions[Interaction].Typ = iSelectS) then
         begin
           AudioPlayback.PlaySound(SoundLib.Option);
           InteractDec;
+          Self.ChangeMicrophone();
+          if (Interaction = 0) then
+            Self.AssignMicrophones(CountTeams + 2);
           UpdateInterface;
         end;
 
@@ -367,6 +375,7 @@ begin
   Theme.PartyPlayer.SelectPlayers1.oneItemOnly := true;
   Theme.PartyPlayer.SelectPlayers1.showArrows := true;
   SelectPlayers[0]  := AddSelectSlide(Theme.PartyPlayer.SelectPlayers1, CountPlayer[0], IPlayers);
+  Self.AddMicrophone(0, Theme.PartyPlayer.SelectMicrophones[0], Theme.PartyPlayer.MicrophonesTexts[0]);
 
   ButtonID := AddButton(Theme.PartyPlayer.Player1Name);
   Button[ButtonID].Text[0].Text := ULanguage.Language.Translate('C_PLAYER') + ' ' + ('1');
@@ -392,6 +401,7 @@ begin
   Theme.PartyPlayer.SelectPlayers2.oneItemOnly := true;
   Theme.PartyPlayer.SelectPlayers2.showArrows := true;
   SelectPlayers[1]  := AddSelectSlide(Theme.PartyPlayer.SelectPlayers2, CountPlayer[1], IPlayers);
+  Self.AddMicrophone(1, Theme.PartyPlayer.SelectMicrophones[1], Theme.PartyPlayer.MicrophonesTexts[1]);
 
   ButtonID := AddButton(Theme.PartyPlayer.Player5Name);
   Button[ButtonID].Text[0].Text := ULanguage.Language.Translate('C_PLAYER') + ' ' +('5');
@@ -417,6 +427,7 @@ begin
   Theme.PartyPlayer.SelectPlayers3.oneItemOnly := true;
   Theme.PartyPlayer.SelectPlayers3.showArrows := true;
   SelectPlayers[2]  := AddSelectSlide(Theme.PartyPlayer.SelectPlayers3, CountPlayer[2], IPlayers);
+  Self.AddMicrophone(2, Theme.PartyPlayer.SelectMicrophones[2], Theme.PartyPlayer.MicrophonesTexts[2]);
 
   ButtonID := AddButton(Theme.PartyPlayer.Player9Name);
   Button[ButtonID].Text[0].Text := ULanguage.Language.Translate('C_PLAYER') + ' ' +('9');
@@ -458,6 +469,7 @@ begin
 
   Party.Clear;
 
+  Self.AssignMicrophones(CountTeams + 2);
   UpdateInterface;
 end;
 
@@ -466,6 +478,26 @@ var
   Col, DesCol, StaticCol: TRGB;
   I: integer;
   ColorName: string;
+
+  procedure ColorSelect(S: integer);
+  begin
+    SelectsS[S].ColR := Col.R;
+    SelectsS[S].ColG := Col.G;
+    SelectsS[S].ColB := Col.B;
+
+    SelectsS[S].DColR := DesCol.R;
+    SelectsS[S].DColG := DesCol.G;
+    SelectsS[S].DColB := DesCol.B;
+
+    SelectsS[S].SBGColR := Col.R;
+    SelectsS[S].SBGColG := Col.G;
+    SelectsS[S].SBGColB := Col.B;
+
+    SelectsS[S].SBGDColR := DesCol.R;
+    SelectsS[S].SBGDColG := DesCol.G;
+    SelectsS[S].SBGDColB := DesCol.B;
+  end;
+
 begin
 
   Col := GetPlayerLightColor(K);
@@ -498,21 +530,8 @@ begin
     Button[Interact * 5 + I].DeselectColB:= DesCol.B;
   end;
 
-  SelectsS[Interact + 1].ColR := Col.R;
-  SelectsS[Interact + 1].ColG := Col.G;
-  SelectsS[Interact + 1].ColB := Col.B;
-
-  SelectsS[Interact + 1].DColR := DesCol.R;
-  SelectsS[Interact + 1].DColG := DesCol.G;
-  SelectsS[Interact + 1].DColB := DesCol.B;
-
-  SelectsS[Interact + 1].SBGColR := Col.R;
-  SelectsS[Interact + 1].SBGColG := Col.G;
-  SelectsS[Interact + 1].SBGColB := Col.B;
-
-  SelectsS[Interact + 1].SBGDColR := DesCol.R;
-  SelectsS[Interact + 1].SBGDColG := DesCol.G;
-  SelectsS[Interact + 1].SBGDColB := DesCol.B;
+  ColorSelect(SelectPlayers[Interact]);
+  ColorSelect(Self.MicrophoneSelects[Interact]);
 
   //Interaction := Interact;
 
