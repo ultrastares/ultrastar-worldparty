@@ -1140,7 +1140,7 @@ begin
   begin
       ProfilesColors[I] := Self.GetDefaultPlayerColor(0) - 1;
       Profile := SplitString(IniFile.ReadString('Profiles', 'Profile' + IntToStr(I + 1), ''), '|');
-      if Length(Profile) = 4 then
+      if (Length(Profile) = 4) and (Trim(Profile[0]) <> '') then //profiles without name are free and keep the default values
       begin
         ProfilesNames[I] := Profile[0];
         ProfilesColors[I] := StrToInt(Profile[1]);
@@ -1425,6 +1425,13 @@ begin
     IniFile := TIniFile.Create(Filename.ToNative());
     for I := 0 to MaxProfiles do
     begin
+      if Trim(Names[I]) = '' then //a profile without name is deleted, so restore its default values
+      begin
+        Names[I] := '';
+        Colors[I] := Self.GetDefaultPlayerColor(0) - 1;
+        Levels[I] := 0;
+        Avatars[I] := 0;
+      end;
       Self.ProfilesNames[I] := Names[I];
       Self.ProfilesColors[I] := Colors[I];
       Self.ProfilesLevels[I] := Levels[I];
