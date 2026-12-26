@@ -654,6 +654,7 @@ end;
 
 destructor TScreenSong.Destroy();
 begin
+  Self.DefaultCover.Shared := false; //only the original is unloaded, not the copies of the buttons
   UTexture.Texture.UnLoadTexture(Self.DefaultCover);
   inherited;
 end;
@@ -666,6 +667,7 @@ begin
   inherited Create;
 
   Self.DefaultCover := UTexture.Texture.LoadTexture(USkins.Skin.GetTextureFileName('SongCover'));
+  Self.DefaultCover.Shared := true; //used by all songs without cover
 
   LoadFromTheme(Theme.Song);
 
@@ -1798,6 +1800,7 @@ begin
   with Self.Statics[Self.MainCover], UThemes.Theme.Song.MainCover do
   begin
     Texture := Self.Button[Self.Interaction].Texture;
+    Texture.Shared := true; //the owner is the button
     Texture.X := X;
     Texture.Y := Y;
     Texture.W := W;

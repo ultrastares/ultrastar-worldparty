@@ -1050,7 +1050,12 @@ begin
 end;
 
 procedure TMenu.ClearButtons();
+var
+  I: integer;
 begin
+  for I := 0 to High(Self.Button) do
+    Self.Button[I].Free();
+
   Setlength(Self.Button, 0);
   SetLength(Self.Interactions, 0);
   Self.SelInteraction := -1;

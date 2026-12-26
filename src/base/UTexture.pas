@@ -66,7 +66,7 @@ type
     TexX2:    real;
     TexY2:    real;
     Alpha:    real;
-    Shared:   boolean; // used by several screens (avatars), so it is never unloaded
+    Shared:   boolean; // owned by someone else (avatars, default song cover...), so UnLoadTexture never deletes it
     Name:     IPath; // experimental for handling cache images. maybe it's useful for dynamic skins
   end;
 
