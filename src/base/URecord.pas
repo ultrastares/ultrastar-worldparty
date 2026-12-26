@@ -66,6 +66,9 @@ type
       AnalysisBuffer:  array[0..4095] of smallint; // newest 4096 samples
       AnalysisBufferSize: integer; // number of samples of BufferArray to analyze
 
+      Boost: integer; // index of IMicBoostVals to increase or reduce the volume
+      ThresholdIndex: integer; // index of IThresholdVals, minimum volume to not be ignored as noise
+
       LogBuffer:   TMemoryStream;              // full buffer
 
       // pitch detection
@@ -261,6 +264,8 @@ end;
 constructor TCaptureBuffer.Create;
 begin
   inherited;
+  Boost := MIC_BOOST_OFF;
+  ThresholdIndex := THRESHOLD_DEFAULT;
   LogBuffer := TMemoryStream.Create;
   fAnalysisBufferLock := SDL_CreateMutex();
   AnalysisBufferSize := Length(AnalysisBuffer);
@@ -376,7 +381,7 @@ begin
          MaxVolume := Volume;
     end;
 
-    Threshold := IThresholdVals[Ini.ThresholdIndex];
+    Threshold := IThresholdVals[Self.ThresholdIndex];
 
     // check if signal has an acceptable volume (ignore background-noise)
     if MaxVolume >= Threshold then
@@ -496,16 +501,12 @@ var
   Value:        longint;
   SampleCount:  integer;
   SampleBuffer: PSmallIntArray; // buffer handled as array of samples
-  Boost:        byte;
+  Gain:         single;
 begin
-  // TODO: set boost per device
-  case Ini.MicBoost of
-    0:   Boost := 1;
-    1:   Boost := 2;
-    2:   Boost := 4;
-    3:   Boost := 8;
-    else Boost := 1;
-  end;
+  if Self.Boost = MIC_BOOST_OFF then
+    Exit;
+
+  Gain := IMicBoostVals[Self.Boost];
 
   // at the moment we will boost SInt16 data only
   if (AudioFormat.Format = asfS16) then
@@ -517,7 +518,7 @@ begin
     // boost buffer
     for i := 0 to SampleCount-1 do
     begin
-      Value := SampleBuffer^[i] * Boost;
+      Value := Round(SampleBuffer^[i] * Gain);
 
       if Value > High(Smallint) then
         Value := High(Smallint);
@@ -872,6 +873,8 @@ begin
       end
       else
       begin
+        AudioInputProcessor.Sound[Player].Boost := Ini.PlayersBoosts[Player];
+        AudioInputProcessor.Sound[Player].ThresholdIndex := Ini.PlayersThresholds[Player];
         Device.LinkCaptureBuffer(ChannelIndex, AudioInputProcessor.Sound[Player]);
         DeviceUsed := true;
       end;

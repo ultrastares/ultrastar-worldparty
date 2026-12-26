@@ -153,11 +153,9 @@ type
 
       // Sound
       MusicVolume:                integer;
-      MicBoost:                   integer;
       ClickAssist:                integer;
       BeatClick:                  integer;
       SavePlayback:               integer;
-      ThresholdIndex:             integer;
       AudioOutputBufferSizeIndex: integer;
       VoicePassthrough:           integer;
       MusicAutoGain:              integer;
@@ -211,7 +209,11 @@ type
       MicrophonesDevices: array [0..MaxProfiles] of string;
       MicrophonesInputs: array [0..MaxProfiles] of integer;
       MicrophonesChannels: array [0..MaxProfiles] of integer;
+      MicrophonesBoosts: array [0..MaxProfiles] of integer; //index of IMicBoost
+      MicrophonesThresholds: array [0..MaxProfiles] of integer; //index of IThreshold
       PlayersMicrophones: array [0..IMaxPlayerCount - 1] of integer; //microphone number of each player, 0 is without microphone
+      PlayersBoosts: array [0..IMaxPlayerCount - 1] of integer; //boost of the microphone in use by each player, set by ApplyMicrophones
+      PlayersThresholds: array [0..IMaxPlayerCount - 1] of integer; //same as PlayersBoosts with the threshold
 
       // Advanced
 
@@ -334,6 +336,7 @@ const
   IMovieSize:         array[0..2] of UTF8String  = ('Half', 'Full [Vid]', 'Full [BG+Vid]');
   IThreshold:         array[0..3] of UTF8String  = ('5%', '10%', '15%', '20%');
   IThresholdVals:     array[0..3] of single  = (0.05, 0.10,  0.15,  0.20);
+  THRESHOLD_DEFAULT = 1;
   IMusicAutoGain:     array[0..3] of UTF8String  = ('Off', 'Soft', 'Medium', 'Hard');
   IMusicAutoGainVals: array[0..3] of integer  = (-1, 0, 1, 2);
   ISyncTo: array[0..2] of UTF8String  = ('Music', 'Lyrics', 'Off');
@@ -405,7 +408,10 @@ const
   sSelectPlayer = 1;
   sOpenMenu = 2;
   ISingTimebarMode:    array[0..2] of UTF8String = ('Current', 'Remaining', 'Total');
-  IMicBoost:           array[0..3] of UTF8String = ('Off', '+6dB', '+12dB', '+18dB');
+  IMicBoost:           array[0..6] of UTF8String = ('-18dB', '-12dB', '-6dB', 'Off', '+6dB', '+12dB', '+18dB');
+  IMicBoostVals:       array[0..6] of single = (0.125, 0.25, 0.5, 1, 2, 4, 8);
+  MIC_BOOST_OFF = 3; // index in IMicBoost without any change of volume
+  MIC_BOOST_DEFAULT = 4;
   IWebcamResolution:   array[0..5] of UTF8String = ('640x360', '800x450', '960x540', '1280x720', '1600x900', '1920x1080');
 
 {*
@@ -628,11 +634,6 @@ begin
   end;
 
   RecordKeys.Free();
-
-  // MicBoost
-  MicBoost := ReadArrayIndex(IMicBoost, IniFile, 'Record', 'MicBoost', 1);
-  // Threshold
-  ThresholdIndex := ReadArrayIndex(IThreshold, IniFile, 'Record', 'Threshold', 1);
 end;
 
 procedure TIni.SaveInputDeviceCfg(IniFile: TIniFile);
@@ -659,16 +660,19 @@ begin
     end;
   end;
 
-  // MicBoost
-  IniFile.WriteString('Record', 'MicBoost', IMicBoost[MicBoost]);
-  // Threshold
-  IniFile.WriteString('Record', 'Threshold', IThreshold[ThresholdIndex]);
+  // old boost and threshold common to all microphones, now each one has its own
+  IniFile.DeleteKey('Record', 'MicBoost');
+  IniFile.DeleteKey('Record', 'Threshold');
 end;
 
 procedure TIni.LoadMicrophones(IniFile: TCustomIniFile);
 var
-  I, J, Player: integer;
+  I, J, Player, OldBoost, OldThreshold: integer;
 begin
+  // old values common to all microphones, used by the ones without their own
+  OldBoost := ReadArrayIndex(IMicBoost, IniFile, 'Record', 'MicBoost', MIC_BOOST_DEFAULT);
+  OldThreshold := ReadArrayIndex(IThreshold, IniFile, 'Record', 'Threshold', THRESHOLD_DEFAULT);
+
   // by default each player uses the microphone with the same number
   for I := 0 to High(Self.PlayersMicrophones) do
     Self.PlayersMicrophones[I] := I + 1;
@@ -678,6 +682,8 @@ begin
     Self.MicrophonesDevices[I] := IniFile.ReadString('Microphones', Format('Device%d', [I + 1]), '');
     Self.MicrophonesInputs[I] := Max(IniFile.ReadInteger('Microphones', Format('Input%d', [I + 1]), 0), 0);
     Self.MicrophonesChannels[I] := Max(IniFile.ReadInteger('Microphones', Format('Channel%d', [I + 1]), 1) - 1, 0);
+    Self.MicrophonesBoosts[I] := ReadArrayIndex(IMicBoost, IniFile, 'Microphones', Format('Boost%d', [I + 1]), OldBoost);
+    Self.MicrophonesThresholds[I] := ReadArrayIndex(IThreshold, IniFile, 'Microphones', Format('Threshold%d', [I + 1]), OldThreshold);
   end;
 
   // convert the old channel to player assignments
@@ -706,6 +712,8 @@ begin
       IniFile.WriteString('Microphones', Format('Device%d', [I + 1]), Self.MicrophonesDevices[I]);
       IniFile.WriteInteger('Microphones', Format('Input%d', [I + 1]), Self.MicrophonesInputs[I]);
       IniFile.WriteInteger('Microphones', Format('Channel%d', [I + 1]), Self.MicrophonesChannels[I] + 1);
+      IniFile.WriteString('Microphones', Format('Boost%d', [I + 1]), IMicBoost[Self.MicrophonesBoosts[I]]);
+      IniFile.WriteString('Microphones', Format('Threshold%d', [I + 1]), IThreshold[Self.MicrophonesThresholds[I]]);
     end;
 end;
 
@@ -720,6 +728,12 @@ var
   DeviceCfg: PInputDeviceConfig;
   InputAssigned: boolean;
 begin
+  for I := 0 to High(Self.PlayersBoosts) do
+  begin
+    Self.PlayersBoosts[I] := MIC_BOOST_OFF;
+    Self.PlayersThresholds[I] := THRESHOLD_DEFAULT;
+  end;
+
   for I := 0 to High(Self.InputDeviceConfig) do
   begin
     DeviceCfg := @Self.InputDeviceConfig[I];
@@ -739,6 +753,11 @@ begin
       then
       begin
         DeviceCfg.ChannelToPlayerMap[Self.MicrophonesChannels[Microphone]] := J + 1;
+        if J <= High(Self.PlayersBoosts) then
+        begin
+          Self.PlayersBoosts[J] := Self.MicrophonesBoosts[Microphone];
+          Self.PlayersThresholds[J] := Self.MicrophonesThresholds[Microphone];
+        end;
         if not InputAssigned then // a device only can record from one input at the same time
           DeviceCfg.Input := Self.MicrophonesInputs[Microphone];
         InputAssigned := true;

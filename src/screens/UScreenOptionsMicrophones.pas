@@ -55,6 +55,8 @@ type
       DeviceIndex: integer; // 0 is disabled, DeviceList starts at 1
       InputIndex: integer;
       ChannelIndex: integer;
+      BoostIndex: integer;
+      ThresholdIndex: integer;
       PreviewDeviceIndex: integer;
       MissingDevice: string; // device of current profile when it is unplugged
 
@@ -63,6 +65,8 @@ type
       Card: integer;
       Input: integer;
       Channel: integer;
+      Boost: integer;
+      Threshold: integer;
       ExitInteraction: integer;
 
       // preview of the selected channel
@@ -94,7 +98,7 @@ type
   end;
 
 var //slider translation
-  MicBoost: array[0..3] of UTF8String = ('Off', '+6dB', '+12dB', '+18dB');
+  MicBoost: array[0..6] of UTF8String = ('-18dB', '-12dB', '-6dB', 'Off', '+6dB', '+12dB', '+18dB');
 
 const
   PeakDecay = 0.2; // strength of peak-decay (reduction after one sec)
@@ -175,8 +179,13 @@ begin
   end
   else if (Self.SelInteraction = Self.Input) or (Self.SelInteraction = Self.Channel) then
     Self.SaveProfile()
-  else // threshold and boost are common to all microphones and don't need to restart the preview
+  else // boost and threshold don't need to restart the preview
+  begin
+    Self.SaveProfile();
+    Self.PreviewBuffer.Boost := Self.BoostIndex;
+    Self.PreviewBuffer.ThresholdIndex := Self.ThresholdIndex;
     Exit;
+  end;
 
   Self.StartPreview();
 end;
@@ -225,17 +234,17 @@ begin
   Self.Card := Self.AddSelectSlide(UThemes.Theme.OptionsMicrophones.SelectSlideCard, Self.DeviceIndex, []);
   Self.Input := Self.AddSelectSlide(UThemes.Theme.OptionsMicrophones.SelectSlideInput, Self.InputIndex, []);
   Self.Channel := Self.AddSelectSlide(UThemes.Theme.OptionsMicrophones.SelectSlideChannel, Self.ChannelIndex, []);
-  Self.AddSelectSlide(UThemes.Theme.OptionsMicrophones.SelectThreshold, UIni.Ini.ThresholdIndex, UIni.IThreshold);
-  MicBoost[0] := ULanguage.Language.Translate('OPTION_VALUE_OFF');
-  Self.AddSelectSlide(UThemes.Theme.OptionsMicrophones.SelectMicBoost, UIni.Ini.MicBoost, MicBoost);
+  MicBoost[UIni.MIC_BOOST_OFF] := ULanguage.Language.Translate('OPTION_VALUE_OFF');
+  Self.Boost := Self.AddSelectSlide(UThemes.Theme.OptionsMicrophones.SelectMicBoost, Self.BoostIndex, MicBoost);
+  Self.Threshold := Self.AddSelectSlide(UThemes.Theme.OptionsMicrophones.SelectThreshold, Self.ThresholdIndex, UIni.IThreshold);
   Self.AddButton(UThemes.Theme.OptionsMicrophones.ButtonExit);
   Self.ExitInteraction := High(Self.Interactions);
   Self.AddText(UThemes.Theme.OptionsMicrophones.ProfileDesc);
   Self.AddText(UThemes.Theme.OptionsMicrophones.SoundCardDesc);
   Self.AddText(UThemes.Theme.OptionsMicrophones.InputDesc);
   Self.AddText(UThemes.Theme.OptionsMicrophones.ChannelDesc);
-  Self.AddText(UThemes.Theme.OptionsMicrophones.ThresholdDesc);
   Self.AddText(UThemes.Theme.OptionsMicrophones.MicBoostDesc);
+  Self.AddText(UThemes.Theme.OptionsMicrophones.ThresholdDesc);
 end;
 
 destructor TScreenOptionsMicrophones.Destroy;
@@ -284,6 +293,10 @@ begin
   Self.DeviceIndex := SelectedDevice;
   Self.InputIndex := UIni.Ini.MicrophonesInputs[Self.ProfileIndex];
   Self.ChannelIndex := UIni.Ini.MicrophonesChannels[Self.ProfileIndex];
+  Self.BoostIndex := UIni.Ini.MicrophonesBoosts[Self.ProfileIndex];
+  Self.UpdateSelectSlideOptions(UThemes.Theme.OptionsMicrophones.SelectMicBoost, Self.Boost, MicBoost, Self.BoostIndex);
+  Self.ThresholdIndex := UIni.Ini.MicrophonesThresholds[Self.ProfileIndex];
+  Self.UpdateSelectSlideOptions(UThemes.Theme.OptionsMicrophones.SelectThreshold, Self.Threshold, UIni.IThreshold, Self.ThresholdIndex);
   Self.UpdateSelectSlideOptions(UThemes.Theme.OptionsMicrophones.SelectSlideCard, Self.Card, Devices, Self.DeviceIndex);
   Self.UpdateInputDevice();
 end;
@@ -303,6 +316,8 @@ begin
 
   UIni.Ini.MicrophonesInputs[Self.ProfileIndex] := Self.InputIndex;
   UIni.Ini.MicrophonesChannels[Self.ProfileIndex] := Self.ChannelIndex;
+  UIni.Ini.MicrophonesBoosts[Self.ProfileIndex] := Self.BoostIndex;
+  UIni.Ini.MicrophonesThresholds[Self.ProfileIndex] := Self.ThresholdIndex;
 end;
 
 { Update inputs and channels with the available ones in the selected device }
@@ -315,6 +330,8 @@ begin
   Device := Self.GetSelectedDevice();
   Self.SelectsS[Self.Input].Visible := Assigned(Device);
   Self.SelectsS[Self.Channel].Visible := Assigned(Device);
+  Self.SelectsS[Self.Boost].Visible := Assigned(Device);
+  Self.SelectsS[Self.Threshold].Visible := Assigned(Device);
   if not Assigned(Device) then
     Exit;
 
@@ -363,6 +380,8 @@ begin
     // the device reads its input source from here when it starts
     UIni.Ini.InputDeviceConfig[Device.CfgIndex].Input := Self.InputIndex;
     Self.PreviewBuffer.Clear();
+    Self.PreviewBuffer.Boost := Self.BoostIndex;
+    Self.PreviewBuffer.ThresholdIndex := Self.ThresholdIndex;
     FillChar(Self.ChannelPeak, SizeOf(TPeakInfo), 0);
     Device.LinkCaptureBuffer(Self.ChannelIndex, Self.PreviewBuffer);
     Device.Start();
@@ -528,7 +547,7 @@ begin
 
     // draw threshold
     x1 := x + VolBarInnerHSpacing;
-    x2 := x1 + VolBarInnerWidth * IThresholdVals[Ini.ThresholdIndex];
+    x2 := x1 + VolBarInnerWidth * IThresholdVals[Self.ThresholdIndex];
 
     glColor4f(0.3, 0.3, 0.3, 0.6);
     glVertex2f(x1, y1);
