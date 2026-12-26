@@ -86,6 +86,7 @@ type
       // interaction
       procedure AddInteraction(Typ, Num: integer);
       procedure SetInteraction(Num: integer); virtual;
+      procedure DelInteraction(Num: integer);
       property Interaction: integer read SelInteraction write SetInteraction;
 
       // procedure load bg, texts, statics and button collections from themebasic
@@ -121,6 +122,8 @@ type
       function AddButton(ThemeButton: TThemeButton): integer; overload;
       function AddButton(X, Y, W, H: real; const TexName: IPath): integer; overload;
       function AddButton(X, Y, W, H, ColR, ColG, ColB, Int, DColR, DColG, DColB, DInt: real; const TexName: IPath; Typ: TTextureType; Reflection: boolean; ReflectionSpacing, DeSelectReflectionSpacing: real): integer; overload;
+      procedure DelButton(Num: integer); overload;
+      procedure DelButton(Num: integer; ShiftButton: boolean); overload;
       procedure ClearButtons();
       procedure AddButtonText(AddX, AddY: real; const AddText: UTF8String); overload;
       procedure AddButtonText(AddX, AddY: real; ColR, ColG, ColB: real; const AddText: UTF8String); overload;
@@ -230,6 +233,8 @@ begin
     Text[I].Free;
   for I := 0 to High(Statics) do
     Statics[I].Free;
+  for I := 0 to High(StaticsList) do
+    StaticsList[I].Free;
 
   Background.Free;
 
@@ -293,6 +298,27 @@ begin
   SetLength(Interactions, IntNum+1);
   Interactions[IntNum].Typ := Typ;
   Interactions[IntNum].Num := Num;
+  Interaction := 0;
+end;
+
+procedure TMenu.DelInteraction(Num: integer);
+var
+  I, IntNum: integer;
+begin
+  IntNum := Length(Interactions);
+  //Shift next buttons
+  if (Num < IntNum) then
+    for I := Num to IntNum - 1 do
+    begin
+      Interactions[I].Typ := Interactions[I + 1].Typ;
+      Interactions[I].Num := Interactions[I + 1].Num;
+    end
+  else
+    begin
+      Interactions[Num].Typ := 0;
+      Interactions[Num].Num := -1;
+    end;
+  SetLength(Interactions, IntNum-1);
   Interaction := 0;
 end;
 
@@ -893,6 +919,13 @@ begin
       ThemeButton.Text[BT].ColR, ThemeButton.Text[BT].ColG, ThemeButton.Text[BT].ColB,
       ThemeButton.Text[BT].Font, ThemeButton.Text[BT].Size, ThemeButton.Text[BT].Align,
       ThemeButton.Text[BT].Text);
+    if ThemeButton.Text[BT].DColor <> '' then
+    begin
+      Button[Result].Text[BT].SetSelectionColors(
+        ThemeButton.Text[BT].ColR, ThemeButton.Text[BT].ColG, ThemeButton.Text[BT].ColB,
+        ThemeButton.Text[BT].DColR, ThemeButton.Text[BT].DColG, ThemeButton.Text[BT].DColB);
+      Button[Result].Text[BT].SetSelect(Button[Result].Selected);
+    end;
   end;
 
   // bautton collection mod
@@ -972,8 +1005,57 @@ begin
   Self.AddInteraction(iButton, Result);
 end;
 
-procedure TMenu.ClearButtons();
+procedure TMenu.DelButton(Num: integer);
 begin
+  Self.DelButton(Num, false);
+end;
+
+
+procedure TMenu.DelButton(Num: integer; ShiftButton: boolean);
+var
+  OldX, OldY: real;
+  I, IntNum: integer;
+begin
+  IntNum := Length(Self.Button) - 1;
+  //Shift next buttons
+  if (ShiftButton) then
+  begin
+    if (Num < IntNum) then
+      for I := Num to IntNum - 1 do
+      begin
+        Self.Button[I].SetH(Self.Button[I + 1].H);
+        Self.Button[I].SetW(Self.Button[I + 1].W);
+        Self.Button[I].Text[0].Style := Self.Button[I + 1].Text[0].Style;
+        Self.Button[I].Text[0].Size := Self.Button[I + 1].Text[0].Size;
+        Self.Button[I].Text[0].Align := Self.Button[I + 1].Text[0].Align;
+        Self.Button[I].Text[0].ColR := Self.Button[I + 1].Text[0].ColR;
+        Self.Button[I].Text[0].ColG := Self.Button[I + 1].Text[0].ColG;
+        Self.Button[I].Text[0].ColB := Self.Button[I + 1].Text[0].ColB;
+        Self.Button[I].Text[0].Text := Self.Button[I + 1].Text[0].Text;
+      end;
+    //Delete last button
+    Self.Button[IntNum] := Nil;
+    SetLength(Self.Button, IntNum);
+    Self.DelInteraction(IntNum);
+  end
+  else
+  begin
+    Self.Button[Num] := Nil;
+    //if last button
+    if (Num = IntNum) then
+      SetLength(Self.Button, Num);
+    Self.DelInteraction(Num);
+  end;
+  Interaction := 0;
+end;
+
+procedure TMenu.ClearButtons();
+var
+  I: integer;
+begin
+  for I := 0 to High(Self.Button) do
+    Self.Button[I].Free();
+
   Setlength(Self.Button, 0);
   SetLength(Self.Interactions, 0);
   Self.SelInteraction := -1;
@@ -1861,7 +1943,7 @@ begin
           exit;
         end;
       iSelectS:
-        if InRegion(X, Y, SelectSs[Interactions[i].Num].GetMouseOverArea)  then
+        if InRegion(X, Y, SelectsS[Interactions[i].Num].GetMouseOverArea) and SelectsS[Interactions[i].Num].Visible then
       	begin
           Result:=i;
           exit;

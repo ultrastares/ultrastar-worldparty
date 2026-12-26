@@ -48,7 +48,6 @@ type
       ResolutionEmpty:     integer; // not used, only to prevent changing original by-ref passed variable
 
       OldWindowMode:       integer;
-
       procedure UpdateWindowMode;
       procedure UpdateResolution;
 
@@ -126,12 +125,17 @@ begin
 
   SelectWindowMode := AddSelectSlide(Theme.OptionsGraphics.SelectFullscreen, UIni.Ini.Fullscreen, UIni.IFullScreen, 'OPTION_VALUE_');
   SelectResolution := AddSelectSlide(Theme.OptionsGraphics.SelectResolution, UIni.Ini.Resolution, UIni.IResolution);
-  AddSelectSlide(Theme.OptionsGraphics.SelectScreenFade, UIni.Ini.ScreenFade, UIni.IScreenFade, 'OPTION_VALUE_');
-  AddSelectSlide(Theme.OptionsGraphics.SelectEffectSing, UIni.Ini.EffectSing, UIni.IEffectSing, 'OPTION_VALUE_');
+  Self.AddSelectSlide(UThemes.Theme.OptionsGraphics.SelectScreenFade, UIni.Ini.ScreenFade, UIni.Switch, 'OPTION_VALUE_');
+  Self.AddSelectSlide(UThemes.Theme.OptionsGraphics.SelectEffectSing, UIni.Ini.EffectSing, UIni.Switch, 'OPTION_VALUE_');
   AddSelectSlide(Theme.OptionsGraphics.SelectVisualizer, UIni.Ini.VisualizerOption, UIni.IVisualizer, 'OPTION_VALUE_');
   AddSelectSlide(Theme.OptionsGraphics.SelectMovieSize, UIni.Ini.MovieSize, ['HALF', 'FULL_VID', 'FULL_VID_BG'], 'OPTION_VALUE_');
-
   AddButton(Theme.OptionsGraphics.ButtonExit);
+  Self.AddText(UThemes.Theme.OptionsGraphics.FullscreenDesc);
+  Self.AddText(UThemes.Theme.OptionsGraphics.ResolutionDesc);
+  Self.AddText(UThemes.Theme.OptionsGraphics.ScreenFadeDesc);
+  Self.AddText(UThemes.Theme.OptionsGraphics.EffectSingDesc);
+  Self.AddText(UThemes.Theme.OptionsGraphics.VisualizerDesc);
+  Self.AddText(UThemes.Theme.OptionsGraphics.MovieSizeDesc);
 end;
 
 procedure TScreenOptionsGraphics.OnShow;

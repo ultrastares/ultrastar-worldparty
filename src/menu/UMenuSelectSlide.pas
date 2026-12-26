@@ -136,6 +136,7 @@ type
       property SelectedOption: integer read SelectOptInt write SetSelectOpt;
       procedure Draw;
       constructor Create;
+      destructor Destroy; override;
 
       //Automatically Generate Lines (Texts)
       procedure genLines;
@@ -148,7 +149,7 @@ const
   ArrowAlphaOptionsLeft = 1;
   ArrowAlphaNoOptionsLeft = 0;
   MinItemSpacing = 5;
-  MinSideSpacing = 24;
+  MinSideSpacing = 15;
 
 implementation
 
@@ -188,6 +189,27 @@ begin
   SBGDInt := 1;
   Self.Tex_SelectS_ArrowL := UTexture.Texture.LoadTexture('Select_ArrowLeft', TEXTURE_TYPE_TRANSPARENT, 0);
   Self.Tex_SelectS_ArrowR := UTexture.Texture.LoadTexture('Select_ArrowRight', TEXTURE_TYPE_TRANSPARENT, 0);
+  Self.Tex_SelectS_ArrowL.W :=15;
+  Self.Tex_SelectS_ArrowL.H :=17;
+  Self.Tex_SelectS_ArrowR.W :=15;
+  Self.Tex_SelectS_ArrowR.H :=17;
+end;
+
+destructor TSelectSlide.Destroy;
+var
+  I: integer;
+begin
+  Self.Text.Free;
+  for I := 0 to High(Self.TextOpt) do
+    Self.TextOpt[I].Free;
+
+  UTexture.Texture.UnLoadTexture(Self.Texture);
+  UTexture.Texture.UnLoadTexture(Self.DeSelectTexture);
+  UTexture.Texture.UnLoadTexture(Self.TextureSBG);
+  UTexture.Texture.UnLoadTexture(Self.DeSelectTextureSBG);
+  UTexture.Texture.UnLoadTexture(Self.Tex_SelectS_ArrowL);
+  UTexture.Texture.UnLoadTexture(Self.Tex_SelectS_ArrowR);
+  inherited;
 end;
 
 procedure TSelectSlide.SetSelect(Value: boolean);

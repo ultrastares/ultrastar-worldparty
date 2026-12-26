@@ -137,15 +137,11 @@ type
       ListTextArtist: array of integer;
       ListTextTitle: array of integer;
       ListTextYear: array of integer;
-      ListTextCreator: array of integer;
-      ListTextFixer: array of integer;
       ListVideoIcon: array of integer;
       ListMedleyIcon: array of integer;
       ListCalcMedleyIcon: array of integer;
       ListDuetIcon: array of integer;
       ListRapIcon: array of integer;
-      ListCreatorIcon: array of integer;
-      ListFixerIcon: array of integer;
       ListUnvalidatedIcon: array of integer;
 
       PlayMidi: boolean;
@@ -186,6 +182,7 @@ type
       SongIndex:    integer; //Index of Song that is playing since UScreenScore...
 
       constructor Create; override;
+      destructor Destroy; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean; override;
       function ParseMouse(MouseButton: integer; BtnDown: boolean; X, Y: integer): boolean; override;
       function Draw: boolean; override;
@@ -200,6 +197,7 @@ type
       function FreeListMode: boolean;
       procedure SelectRandomSong(RandomCategory: boolean = false);
       procedure ColorizeJokers;
+      procedure RefreshPreview;
       //procedure PartyTimeLimit;
 
       //procedures for Menu
@@ -247,7 +245,7 @@ const
 // ***** Public methods ****** //
 function TScreenSong.FreeListMode: boolean;
 begin
-  Result := (Mode in [smNormal, smPartyTournament, smPartyFree]);
+  Result := (Mode in [smNormal, smPartyTournament, smPartyClassic]);
 end;
 
 // Method for input parsing. If false is returned, GetNextWindow
@@ -303,27 +301,27 @@ begin
 
     SDL_ModState := SDL_GetModState and (KMOD_LSHIFT + KMOD_RSHIFT + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT  + KMOD_RALT);
     //jump to artist or title letter
-    if Self.FreeListMode() and ((SDL_ModState = KMOD_LCTRL) or (SDL_ModState = KMOD_LALT)) then
+    if
+      Self.FreeListMode()
+      and ((SDL_ModState = KMOD_LCTRL) or (SDL_ModState = KMOD_LALT))
+      and (PressedKey in ([SDLK_a..SDLK_z, SDLK_0..SDLK_9])) then
     begin
-      if (PressedKey in ([SDLK_a..SDLK_z, SDLK_0..SDLK_9])) then
+      PressedKeyEncoded := UUnicodeUtils.UCS4ToUTF8String(PressedKey);
+      for I2 := 0 to 1 do
       begin
-        PressedKeyEncoded := UUnicodeUtils.UCS4ToUTF8String(PressedKey);
-        for I2 := 0 to 1 do
+        I := 0;
+        for Song in USongs.CatSongs.Song do
         begin
-          I := 0;
-          for Song in CatSongs.Song do
+          if
+            Song.Visible
+            and (((I2 = 0) and (I > Self.Interaction)) or ((I2 = 1) and (I < Self.Interaction)))
+            and UUnicodeUtils.UTF8StartsText(PressedKeyEncoded, IfThen(SDL_ModState = KMOD_LCTRL, Song.Title, Song.Artist))
+          then
           begin
-            if
-              Song.Visible
-              and (((I2 = 0) and (I > Interaction)) or ((I2 = 1) and (I < Interaction)))
-              and UUnicodeUtils.UTF8StartsText(PressedKeyEncoded, IfThen(SDL_ModState = KMOD_LCTRL, Song.Title, Song.Artist))
-            then
-            begin
-              Self.SkipTo(I);
-              Exit;
-            end;
-            Inc(I);
+            Self.SkipTo(IfThen(Song.Main, Song.OrderNum, Song.CatNumber) - 1);
+            Exit;
           end;
+          Inc(I);
         end;
       end;
     end;
@@ -347,9 +345,9 @@ begin
         begin
           Self.CloseMessage();
           case Mode of
-            smPartyClassic:
+            smPartyChallenge:
               Self.CheckFadeTo(@ScreenMain,'MSG_END_PARTY');
-            smPartyFree:
+            smPartyClassic:
               Self.FadeTo(@ScreenPartyNewRound);
             smPartyTournament:
               Self.FadeTo(@ScreenPartyTournamentRounds);
@@ -398,7 +396,7 @@ begin
                 end;
               end
               else
-                if (Mode = smPartyClassic) then //PartyMode -> Show Menu
+                if (Mode = smPartyChallenge) then //PartyMode -> Show Menu
                 begin
                   if (Ini.PartyPopup = 1) then
                     ScreenSongMenu.MenuShow(SM_Party_Main)
@@ -406,7 +404,7 @@ begin
                     Party.CallAfterSongSelect;
                 end;
 
-                if (Mode = smPartyFree) then
+                if (Mode = smPartyClassic) then
                 begin
                   Party.CallAfterSongSelect;
                 end;
@@ -468,7 +466,7 @@ begin
         end;
       SDLK_1..SDLK_3: //use teams jokers
         if
-          (Self.Mode = smPartyClassic)
+          (Self.Mode = smPartyChallenge)
           and (High(UParty.Party.Teams) >= PressedKey - SDLK_1)
           and (UParty.Party.Teams[PressedKey - SDLK_1].JokersLeft > 0) then
         begin
@@ -511,10 +509,10 @@ begin
         begin
           I := -1;
           case Self.Mode of
-            smPartyClassic:
+            smPartyChallenge:
               I := SM_Party_Main;
             smPartyTournament,
-            smPartyFree:
+            smPartyClassic:
               I := SM_Party_Free_Main;
             else
               if USongs.CatSongs.GetVisibleSongs() > 0 then
@@ -560,7 +558,7 @@ begin
             Self.EnableSearch(true)
           else
           begin
-            if Self.Mode = smPartyClassic then
+            if Self.Mode = smPartyChallenge then
               for I := 0 to UParty.PartyTeamsMax - 1 do
                 for J := 0 to UParty.PartyJokers - 1 do
                   if
@@ -573,7 +571,7 @@ begin
               Self.EnableSearch(false);
 
             case UIni.TSongMenuMode(UIni.Ini.SongMenu) of
-              smList: //current song in list mode
+              smList, smCompactList: //current song in list mode
                 if
                   (X > UThemes.Theme.Song.ListCover.X)
                   and (X < UThemes.Theme.Song.ListCover.X + UThemes.Theme.Song.ListCover.W)
@@ -626,7 +624,7 @@ begin
     );
     B := Round(Self.SongTarget);
     case UIni.TSongMenuMode(UIni.Ini.SongMenu) of
-      smList:
+      smList, smCompactList:
         if
           (X >= UThemes.Theme.Song.ListCover.X)
           and (X < UThemes.Theme.Song.ListCover.X + UThemes.Theme.Song.ListCover.W)
@@ -654,6 +652,13 @@ begin
   end;
 end;
 
+destructor TScreenSong.Destroy();
+begin
+  Self.DefaultCover.Shared := false; //only the original is unloaded, not the copies of the buttons
+  UTexture.Texture.UnLoadTexture(Self.DefaultCover);
+  inherited;
+end;
+
 constructor TScreenSong.Create();
 var
   I, J, Num, Padding: integer;
@@ -662,6 +667,7 @@ begin
   inherited Create;
 
   Self.DefaultCover := UTexture.Texture.LoadTexture(USkins.Skin.GetTextureFileName('SongCover'));
+  Self.DefaultCover.Shared := true; //used by all songs without cover
 
   LoadFromTheme(Theme.Song);
 
@@ -678,9 +684,9 @@ begin
   Self.MedleyIcon := Self.AddStatic(UThemes.Theme.Song.MedleyIcon);
   Self.RapIcon := Self.AddStatic(UThemes.Theme.Song.RapIcon);
   Self.VideoIcon := Self.AddStatic(UThemes.Theme.Song.VideoIcon);
+  Self.UnvalidatedIcon := Self.AddStatic(UThemes.Theme.Song.UnvalidatedIcon); //before creator and fixer icons that never hide
   Self.CreatorIcon := Self.AddStatic(UThemes.Theme.Song.CreatorIcon);
   Self.FixerIcon := Self.AddStatic(UThemes.Theme.Song.FixerIcon);
-  Self.UnvalidatedIcon := Self.AddStatic(UThemes.Theme.Song.UnvalidatedIcon);
   Self.SearchIcon := Self.AddStatic(UThemes.Theme.Song.SearchIcon);
   Self.SearchTextPlaceholder := Self.AddText(UThemes.Theme.Song.SearchTextPlaceholder);
   Self.SearchText := Self.AddText(UThemes.Theme.Song.SearchText);
@@ -759,7 +765,7 @@ begin
 
   Self.MainCover := Self.AddStatic(UThemes.Theme.Song.MainCover);
 
-  Num := IfThen(UIni.TSongMenuMode(UIni.Ini.SongMenu) = smList, UThemes.Theme.Song.Cover.Rows, 0);
+  Num := IfThen(UIni.TSongMenuMode(UIni.Ini.SongMenu) in [smList, smCompactList], UThemes.Theme.Song.Cover.Rows, 0);
 
   SetLength(StaticList, Num);
   for I := 0 to Num - 1 do
@@ -787,15 +793,11 @@ begin
   SetLength(ListTextArtist, Num);
   SetLength(ListTextTitle, Num);
   SetLength(ListTextYear, Num);
-  SetLength(ListTextCreator, Num);
-  SetLength(ListTextFixer, Num);
   SetLength(ListVideoIcon, Num);
   SetLength(ListMedleyIcon, Num);
   SetLength(ListCalcMedleyIcon, Num);
   SetLength(ListDuetIcon, Num);
   SetLength(ListRapIcon, Num);
-  SetLength(ListCreatorIcon, Num);
-  SetLength(ListFixerIcon, Num);
   SetLength(Self.ListUnvalidatedIcon, Num);
 
   for I := 0 to Num - 1 do
@@ -803,29 +805,21 @@ begin
     Self.ListTextArtist[I] := Self.AddText(UThemes.Theme.Song.TextArtist);
     Self.ListTextTitle[I] := Self.AddText(UThemes.Theme.Song.TextTitle);
     Self.ListTextYear[I] := Self.AddText(UThemes.Theme.Song.TextYear);
-    Self.ListTextCreator[I] := Self.AddText(UThemes.Theme.Song.TextCreator);
-    Self.ListTextFixer[I] := Self.AddText(UThemes.Theme.Song.TextFixer);
     Self.ListVideoIcon[I] := Self.AddStatic(UThemes.Theme.Song.VideoIcon);
     Self.ListMedleyIcon[I] := Self.AddStatic(UThemes.Theme.Song.MedleyIcon);
     Self.ListCalcMedleyIcon[I] := Self.AddStatic(UThemes.Theme.Song.CalculatedMedleyIcon);
     Self.ListDuetIcon[I] := Self.AddStatic(UThemes.Theme.Song.DuetIcon);
     Self.ListRapIcon[I] := Self.AddStatic(UThemes.Theme.Song.RapIcon);
-    Self.ListCreatorIcon[I] := Self.AddStatic(UThemes.Theme.Song.CreatorIcon);
-    Self.ListFixerIcon[I] := Self.AddStatic(UThemes.Theme.Song.FixerIcon);
     Self.ListUnvalidatedIcon[I] := Self.AddStatic(UThemes.Theme.Song.UnvalidatedIcon);
     Padding := I * (UThemes.Theme.Song.ListCover.H + UThemes.Theme.Song.ListCover.Padding);
     Self.Text[Self.ListTextArtist[I]].Y := Self.Text[Self.ListTextArtist[I]].Y + Padding;
     Self.Text[Self.ListTextTitle[I]].Y := Self.Text[Self.ListTextTitle[I]].Y + Padding;
     Self.Text[Self.ListTextYear[I]].Y := Self.Text[Self.ListTextYear[I]].Y + Padding;
-    Self.Text[Self.ListTextCreator[I]].Y := Self.Text[Self.ListTextCreator[I]].Y + Padding;
-    Self.Text[Self.ListTextFixer[I]].Y := Self.Text[Self.ListTextFixer[I]].Y + Padding;
     Self.Statics[Self.ListVideoIcon[I]].Texture.Y := Self.Statics[Self.ListVideoIcon[I]].Texture.Y + Padding;
     Self.Statics[Self.ListMedleyIcon[I]].Texture.Y := Self.Statics[Self.ListMedleyIcon[I]].Texture.Y + Padding;
     Self.Statics[Self.ListCalcMedleyIcon[I]].Texture.Y := Self.Statics[Self.ListCalcMedleyIcon[I]].Texture.Y + Padding;
     Self.Statics[Self.ListDuetIcon[I]].Texture.Y := Self.Statics[Self.ListDuetIcon[I]].Texture.Y + Padding;
     Self.Statics[Self.ListRapIcon[I]].Texture.Y := Self.Statics[Self.ListRapIcon[I]].Texture.Y + Padding;
-    Self.Statics[Self.ListCreatorIcon[I]].Texture.Y := Self.Statics[Self.ListCreatorIcon[I]].Texture.Y + Padding;
-    Self.Statics[Self.ListFixerIcon[I]].Texture.Y := Self.Statics[Self.ListFixerIcon[I]].Texture.Y + Padding;
     Self.Statics[Self.ListUnvalidatedIcon[I]].Texture.Y := Self.Statics[Self.ListUnvalidatedIcon[I]].Texture.Y + Padding;
   end;
 
@@ -925,7 +919,7 @@ begin
   Self.IsScrolling := false;
   Self.CoverTime := 0;
   Self.SongIndex := -1;
-  if Preview and (UIni.Ini.PreviewVolume <> 0) then
+  if Preview and (UIni.Ini.SongVolume <> 0) then
     Self.StartPreview();
 end;
 
@@ -1335,33 +1329,41 @@ begin
           Alpha := 0.7;
           Self.StaticsList[I].Texture.TexNum := Self.StaticsList[I].TextureDeSelect.TexNum;
         end;
-        Self.StaticsList[I].Visible := true;
-        Self.Statics[ListVideoIcon[I]].Texture.Alpha := Alpha;
-        Self.Statics[ListVideoIcon[I]].Visible := USongs.CatSongs.Song[B].Video.IsSet;
-        Self.Statics[ListMedleyIcon[I]].Texture.Alpha := Alpha;
-        Self.Statics[ListMedleyIcon[I]].Visible := (USongs.CatSongs.Song[B].Medley.Source = msTag) and not CatSongs.Song[Interaction].isDuet;
-        Self.Statics[ListCalcMedleyIcon[I]].Texture.Alpha := Alpha;
-        Self.Statics[ListCalcMedleyIcon[I]].Visible := (USongs.CatSongs.Song[B].Medley.Source = msCalculated) and not CatSongs.Song[Interaction].isDuet;
-        Self.Statics[ListDuetIcon[I]].Texture.Alpha := Alpha;
-        Self.Statics[ListDuetIcon[I]].Visible := USongs.CatSongs.Song[B].isDuet;
-        Self.Statics[ListRapIcon[I]].Texture.Alpha := Alpha;
-        Self.Statics[ListRapIcon[I]].Visible := USongs.CatSongs.Song[B].hasRap;
-        Self.Statics[ListCreatorIcon[I]].Texture.Alpha := Alpha;
-        Self.Statics[ListCreatorIcon[I]].Visible := USongs.CatSongs.Song[B].Creator <> '';
-        Self.Statics[ListFixerIcon[I]].Texture.Alpha := Alpha;
-        Self.Statics[ListFixerIcon[I]].Visible := USongs.CatSongs.Song[B].Fixer <> '';
-        Self.Statics[Self.ListUnvalidatedIcon[I]].Texture.Alpha := Alpha;
-        Self.Statics[Self.ListUnvalidatedIcon[I]].Visible := USongs.CatSongs.Song[B].Validated;
+        if UIni.TSongMenuMode(UIni.Ini.SongMenu) = smList then
+        begin
+          Self.StaticsList[I].Visible := true;
+          Self.Statics[ListVideoIcon[I]].Texture.Alpha := Alpha;
+          Self.Statics[ListVideoIcon[I]].Visible := USongs.CatSongs.Song[B].Video.IsSet;
+          if USongs.CatSongs.Song[B].isDuet then
+          begin
+            Self.Statics[Self.ListDuetIcon[I]].Texture.Alpha := Alpha;
+            Self.Statics[Self.ListDuetIcon[I]].Visible := true;
+          end
+          else if USongs.CatSongs.Song[B].Medley.Source = msTag then
+          begin
+            Self.Statics[Self.ListMedleyIcon[I]].Texture.Alpha := Alpha;
+            Self.Statics[Self.ListMedleyIcon[I]].Visible := true;
+          end
+          else if USongs.CatSongs.Song[B].Medley.Source = msCalculated then
+          begin
+            Self.Statics[Self.ListCalcMedleyIcon[I]].Texture.Alpha := Alpha;
+            Self.Statics[Self.ListCalcMedleyIcon[I]].Visible := true;
+          end;
+          Self.Statics[ListRapIcon[I]].Texture.Alpha := Alpha;
+          Self.Statics[ListRapIcon[I]].Visible := USongs.CatSongs.Song[B].hasRap;
+          Self.Statics[Self.ListUnvalidatedIcon[I]].Texture.Alpha := Alpha;
+          Self.Statics[Self.ListUnvalidatedIcon[I]].Visible := USongs.CatSongs.Song[B].Validated;
+          Self.Text[ListTextArtist[I]].Alpha := Alpha;
+          Self.Text[ListTextArtist[I]].Text := USongs.CatSongs.Song[B].Artist;
+          Self.Text[ListTextTitle[I]].Alpha := Alpha;
+          Self.Text[ListTextTitle[I]].Text := USongs.CatSongs.Song[B].Title;
+          Self.Text[ListTextYear[I]].Alpha := Alpha;
+          Self.Text[ListTextYear[I]].Text := IfThen(USongs.CatSongs.Song[B].Year <> 0, IntToStr(USongs.CatSongs.Song[B].Year), '');
+        end
+        else
+          Self.Text[ListTextArtist[I]].Text := USongs.CatSongs.Song[B].Artist + ' - ' + USongs.CatSongs.Song[B].Title;
+
         Self.Text[ListTextArtist[I]].Alpha := Alpha;
-        Self.Text[ListTextArtist[I]].Text := USongs.CatSongs.Song[B].Artist;
-        Self.Text[ListTextTitle[I]].Alpha := Alpha;
-        Self.Text[ListTextTitle[I]].Text := USongs.CatSongs.Song[B].Title;
-        Self.Text[ListTextYear[I]].Alpha := Alpha;
-        Self.Text[ListTextYear[I]].Text := IfThen(USongs.CatSongs.Song[B].Year <> 0, IntToStr(USongs.CatSongs.Song[B].Year), '');
-        Self.Text[ListTextCreator[I]].Alpha := Alpha;
-        Self.Text[ListTextCreator[I]].Text := USongs.CatSongs.Song[B].Creator;
-        Self.Text[ListTextFixer[I]].Alpha := Alpha;
-        Self.Text[ListTextFixer[I]].Text := USongs.CatSongs.Song[B].Fixer;
       end
       else
         Self.UnloadCover(B);
@@ -1374,46 +1376,13 @@ end;
 
 procedure TScreenSong.OnShow();
 var
-  Avatar: TAvatar;
-  Col: TRGB;
-  I, J: integer;
+  I: integer;
   Visible: boolean;
 begin
   inherited;
   if not Assigned(UGraphic.ScreenSongMenu) then //load the screens only the first time
   begin
-    //TODO move avatar load to UAvatar
-    UIni.Ini.SingColor := UIni.Ini.PlayerColor; //FIXME remove this variable in all files
-    UNote.PlayersPlay:= UIni.IPlayersVals[UIni.Ini.Players]; //FIXME set this variable is needed to see avatars in scores screen!
-    J := 1;
-    for I := 1 to High(AvatarsList) do
-      if GetArrayIndex(UIni.Ini.PlayerAvatar, UpperCase(MD5Print(MD5File(AvatarsList[I].ToNative())))) <> -1 then
-      begin
-        Avatar := Avatars.FindAvatar(AvatarsList[I]);
-        if (Avatar <> nil) then
-          UAvatars.AvatarPlayerTextures[J] := Avatar.GetTexture()
-        else
-        begin
-          UAvatars.AvatarPlayerTextures[J] := UTexture.Texture.LoadTexture(Skin.GetTextureFileName('NoAvatar_P'+IntToStr(J)), TEXTURE_TYPE_TRANSPARENT, $FFFFFF);
-          Col := UThemes.GetPlayerColor(UIni.Ini.PlayerColor[J]);
-          UAvatars.AvatarPlayerTextures[J].ColR := Col.R;
-          UAvatars.AvatarPlayerTextures[J].ColG := Col.G;
-          UAvatars.AvatarPlayerTextures[J].ColB := Col.B;
-        end;
-        FreeAndNil(Avatar);
-        Inc(J);
-      end;
-
-    for I := J to UIni.IPlayersVals[UIni.Ini.Players] do
-    begin
-        UAvatars.AvatarPlayerTextures[I] := UTexture.Texture.LoadTexture(Skin.GetTextureFileName('NoAvatar_P'+IntToStr(J)), TEXTURE_TYPE_TRANSPARENT, $FFFFFF);
-        Col := UThemes.GetPlayerColor(UIni.Ini.PlayerColor[I - 1]);
-        UAvatars.AvatarPlayerTextures[I].ColR := Col.R;
-        UAvatars.AvatarPlayerTextures[I].ColG := Col.G;
-        UAvatars.AvatarPlayerTextures[I].ColB := Col.B;
-    end;
-    UThemes.LoadPlayersColors();
-    UThemes.Theme.ThemeScoreLoad();
+    UNote.PlayersPlay:= StrToInt(UIni.IPlayers[UIni.Ini.Players]); //FIXME set this variable is needed to see avatars in scores screen!
     UGraphic.ScreenScore := UScreenScore.TScreenScore.Create();
     UGraphic.ScreenSing := UScreenSingController.TScreenSingController.Create();
     UGraphic.ScreenSongMenu := UScreenSongMenu.TScreenSongMenu.Create();
@@ -1448,15 +1417,15 @@ begin
   if Mode = smMedley then
     Mode := smNormal;
 
-  UNote.PlayersPlay := IfThen(UIni.Ini.Players = 4, 6, UIni.Ini.Players + 1);
+  UNote.PlayersPlay := StrToInt(UIni.IPlayers[UIni.Ini.Players]);
 
-  Visible := not (Self.Mode = smPartyClassic);
+  Visible := not (Self.Mode = smPartyChallenge);
   Self.Statics[Self.SearchIcon].Visible := Visible;
   Self.Text[Self.SearchTextPlaceholder].Visible := Visible;
   Self.Text[Self.SearchText].Visible := Visible;
   if Visible then
   begin
-    Self.Refresh(UIni.Ini.Sorting, UIni.Ini.Tabs = 1, UIni.Ini.ShowDuets = 1);
+    Self.Refresh(UIni.Ini.Sorting, UIni.Ini.Tabs = 1, (UIni.Ini.Players > 0) and (UIni.Ini.ShowDuets = 1));
     if (UIni.Ini.Tabs = 1) and (CatSongs.CatNumShow = -1) then //fix scroll on show and when enter after on first time with a category selected in the middle of the list
       Self.SetSubselection();
 
@@ -1474,7 +1443,7 @@ begin
   Self.SetJoker();
 
   //Set Visibility of Party Statics and Text
-  Visible := (Mode = smPartyClassic);
+  Visible := (Mode = smPartyChallenge);
   for I := 0 to High(StaticParty) do
     Statics[StaticParty[I]].Visible := Visible;
 
@@ -1516,7 +1485,7 @@ begin
 
   FadeMessage();
 
-  if Self.IsScrolling and not ((TSongMenuMode(Ini.SongMenu) in [smChessboard, smList, smMosaic])) then
+  if Self.IsScrolling and not ((TSongMenuMode(Ini.SongMenu) in [smChessboard, smList, smCompactList, smMosaic])) then
   begin
     dx := SongTarget - SongCurrent;
     dt := TimeSkip * 7;
@@ -1593,7 +1562,7 @@ begin
             X := X - Increment / 2;
           end;
         end;
-      smList, smMosaic: //wait a bit to start song preview like scroll modes
+      smList, smCompactList, smMosaic: //wait a bit to start song preview like scroll modes
         if (Self.PreviewOpened = -1) and (Self.CoverTime > 0.2) then
           Self.StartPreview();
     end;
@@ -1667,14 +1636,14 @@ begin
     if Ini.PreviewFading = 0 then
     begin
       // music fade disabled: start with full volume
-      AudioPlayback.SetVolume(IPreviewVolumeVals[Ini.PreviewVolume]);
+      UMusic.AudioPlayback.SetVolume(UIni.PercentageValues[UIni.Ini.SongVolume]);
       AudioPlayback.Play()
     end
     else
     begin
       // music fade enabled: start muted and fade-in
       AudioPlayback.SetVolume(0);
-      AudioPlayback.FadeIn(Ini.PreviewFading, IPreviewVolumeVals[Ini.PreviewVolume]);
+      UMusic.AudioPlayback.FadeIn(UIni.Ini.PreviewFading, UIni.PercentageValues[UIni.Ini.SongVolume]);
     end;
 
     if (UIni.Ini.VideoPreview = 1) and Song.Video.IsSet() then
@@ -1751,7 +1720,7 @@ procedure TScreenSong.StartSong;
 begin
   CatSongs.Selected := Interaction;
 
-  if (Mode = smPartyFree) then
+  if (Mode = smPartyClassic) then
     Party.SaveSungPartySong(Interaction);
 
   Self.StopPreview();
@@ -1766,7 +1735,6 @@ begin
   if not Assigned(UGraphic.ScreenPlayerSelector) then
     UGraphic.ScreenPlayerSelector := TScreenPlayerSelector.Create();
 
-  UGraphic.ScreenPlayerSelector.OpenedInOptions := false;
   Self.FadeTo(@UGraphic.ScreenPlayerSelector);
 end;
 
@@ -1832,6 +1800,7 @@ begin
   with Self.Statics[Self.MainCover], UThemes.Theme.Song.MainCover do
   begin
     Texture := Self.Button[Self.Interaction].Texture;
+    Texture.Shared := true; //the owner is the button
     Texture.X := X;
     Texture.Y := Y;
     Texture.W := W;
@@ -1856,6 +1825,13 @@ begin
   end;
 end;
 
+{ Refresh Preview of actual song }
+procedure TScreenSong.RefreshPreview();
+begin
+  Self.StopPreview();
+  Self.StartPreview();
+end;
+
 { Set joker visibility }
 procedure TScreenSong.SetJoker();
 var
@@ -1867,7 +1843,7 @@ begin
     if I <= High(UParty.Party.Teams) then
     begin
       JokersLeft := UParty.Party.Teams[I].JokersLeft;
-      Self.SetRangeVisibilityStatic(Self.Mode = smPartyClassic, [Self.StaticTeamJoker[I][0], Self.StaticTeamJoker[I][JokersLeft - 1]]);
+      Self.SetRangeVisibilityStatic(Self.Mode = smPartyChallenge, [Self.StaticTeamJoker[I][0], Self.StaticTeamJoker[I][JokersLeft - 1]]);
     end;
     if JokersLeft <= UParty.PartyJokers - 1 then
       Self.SetRangeVisibilityStatic(false, [Self.StaticTeamJoker[I][JokersLeft], Self.StaticTeamJoker[I][UParty.PartyJokers - 1]]);
@@ -1893,11 +1869,11 @@ begin
 
   Self.SetRangeVisibilityStatic(VisibilityNoList, [0, 2]); //0 arrow, 1 song info panel and 2 only for smChessboard down arrow
   Self.SetRangeVisibilityStatic(VisibilityNoList, [Self.CalcMedleyIcon, Self.UnvalidatedIcon]); //icons
-  Self.Statics[Self.MainCover].Visible := Visibility and (UIni.TSongMenuMode(UIni.Ini.SongMenu) in [smChessboard, smList, smMosaic]);
+  Self.Statics[Self.MainCover].Visible := Visibility and (UIni.TSongMenuMode(UIni.Ini.SongMenu) in [smChessboard, smList, smCompactList, smMosaic]);
   Self.Text[Self.TextArtist].Visible := VisibilityNoList;
   Self.Text[Self.TextNoSongs].Visible := not Visibility;
   Self.Text[Self.TextNumber].Visible := Visibility;
-  Self.SetRangeVisibilityText(VisibilityNoList, [Self.TextTitle, Self.TextFixer]);
+  Self.SetRangeVisibilityText(VisibilityNoList, [Self.TextTitle, Self.TextYear]);
   Self.SetRangeVisibility(Visibility and Self.FreeListMode(), [Self.StaticNonParty[0], High(Self.StaticNonParty)], [Self.TextNonParty[0], High(Self.TextNonParty)]); //set legend visibility
   Self.SetRangeVisibility(false, [Self.Static6PlayersDuetSingerP6, Self.Static2PlayersDuetSingerP1], [Self.Text2PlayersDuetSingerP1, Self.Text3PlayersDuetSingerP3]); //hide duets
   for I := 0 to High(Self.StaticsList) do //hide items in smList, too after change from other mode
@@ -1906,19 +1882,20 @@ begin
     Self.Text[Self.ListTextArtist[I]].Text := '';
     Self.Text[Self.ListTextTitle[I]].Text := '';
     Self.Text[Self.ListTextYear[I]].Text := '';
-    Self.Text[Self.ListTextCreator[I]].Text := '';
-    Self.Text[Self.ListTextFixer[I]].Text := '';
     Self.Statics[Self.ListCalcMedleyIcon[I]].Visible := false;
     Self.Statics[Self.ListDuetIcon[I]].Visible := false;
     Self.Statics[Self.ListMedleyIcon[I]].Visible := false;
     Self.Statics[Self.ListRapIcon[I]].Visible := false;
     Self.Statics[Self.ListVideoIcon[I]].Visible := false;
-    Self.Statics[Self.ListCreatorIcon[I]].Visible := false;
     Self.Statics[Self.ListUnvalidatedIcon[I]].Visible := false;
   end;
   if Visibility then
   begin
     Song := USongs.CatSongs.Song[Self.Interaction];
+    Self.Statics[Self.CreatorIcon].Visible := Song.Creator <> '';
+    Self.Statics[Self.FixerIcon].Visible := Song.Fixer <> '';
+    Self.Text[Self.TextCreator].Text := Song.Creator;
+    Self.Text[Self.TextFixer].Text := Song.Fixer;
     if UIni.TSongMenuMode(UIni.Ini.SongMenu) <> smList then
     begin
       Self.Statics[Self.CalcMedleyIcon].Visible := (Song.Medley.Source = msCalculated) and not Song.isDuet;
@@ -1926,13 +1903,9 @@ begin
       Self.Statics[Self.MedleyIcon].Visible := (Song.Medley.Source = msTag) and not Song.isDuet;
       Self.Statics[Self.RapIcon].Visible := Song.hasRap;
       Self.Statics[Self.VideoIcon].Visible := Song.Video.IsSet;
-      Self.Statics[Self.CreatorIcon].Visible := Song.Creator <> '';
-      Self.Statics[Self.FixerIcon].Visible := Song.Fixer <> '';
       Self.Statics[Self.UnvalidatedIcon].Visible := false; //not Song.Validated;
-      Self.Text[Self.TextArtist].Text := Song.Artist; //not visible on smList
+      Self.Text[Self.TextArtist].Text := IfThen(UIni.TSongMenuMode(UIni.Ini.SongMenu) = smCompactList, '', Song.Artist);
       Self.Text[Self.TextYear].Text := IfThen(Song.Year <> 0, IntToStr(Song.Year), '');
-      Self.Text[Self.TextCreator].Text := Song.Creator;
-      Self.Text[Self.TextFixer].Text := Song.Fixer;
     end;
     if (USongs.CatSongs.CatNumShow = -1) and (UIni.Ini.Tabs = 1) and Self.FreeListMode() then //list of categories
     begin
@@ -2035,7 +2008,7 @@ begin
     smCarousel: Self.SetCarouselScroll();
     smSlotMachine: Self.SetSlotMachineScroll();
     smSlide: Self.SetSlideScroll();
-    smList: Self.SetListScroll();
+    smList, smCompactList: Self.SetListScroll();
   end;
 end;
 

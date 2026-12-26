@@ -37,7 +37,8 @@ uses
   Windows,
   Classes,
   UPlatform,
-  UPath;
+  UPath,
+  ShellAPI;
 
 type
   TPlatformWindows = class(TPlatform)
@@ -46,6 +47,7 @@ type
 
       function GetSpecialPath(CSIDL: integer): IPath;
       procedure DetectLocalExecution();
+      procedure RestartApplication;
     public
       procedure Init; override;
       function TerminateIfAlreadyRunning(var WndTitle: String): Boolean; override;
@@ -169,7 +171,7 @@ begin
       // Note: Do not use IsReadOnly() as it does not check file privileges, so
       // a non-read-only file might not be writable for us.
       Handle := ConfigIni.Open(fmOpenReadWrite);
-      if Handle > -1 then
+      if Handle <> INVALID_HANDLE_VALUE then
       begin
         FileClose(Handle);
         UseLocalDirs := true;
@@ -180,12 +182,18 @@ begin
   begin
     // try to create config.ini
     Handle := ConfigIni.CreateFile();
-    if Handle > -1 then
+    if Handle <> INVALID_HANDLE_VALUE then
     begin
       FileClose(Handle);
       UseLocalDirs := true;
     end;
   end;
+end;
+
+procedure TPlatformWindows.RestartApplication;
+begin
+  ShellExecute(0, nil, PChar(ParamStr(0)), nil, nil, SW_SHOWNORMAL);
+  Halt;
 end;
 
 function TPlatformWindows.GetLogPath: IPath;

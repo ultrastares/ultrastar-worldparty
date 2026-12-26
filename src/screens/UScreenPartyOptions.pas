@@ -30,17 +30,20 @@ interface
 {$I switches.inc}
 
 uses
-  UScreenJukeboxPlaylist;
+  UMenu;
 
 type
-  TScreenPartyOptions = class(UScreenJukeboxPlaylist.TScreenJukeboxPlaylist)
+  TScreenPartyOptions = class(TMenu)
     private
-      SelectMode: cardinal;
-      Mode: integer;
-    protected
-      procedure SetPlaylistsItems();
+      Mode, ButtonChallenge, ButtonClassic, ButtonTournament: integer;
+      PlayList: integer;
+      PlayListItems: integer;
+      PlayListItemsStrings: array of UTF8String;
+      SelectPlayList: integer;
+      SelectPlayListItems: integer;
+      procedure SetPlaylistsItems(); //sets playlist and playlist items slider
     public
-      constructor CreateExtra(); override;
+      constructor Create(); override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean; override;
       procedure OnShow; override;
   end;
@@ -49,6 +52,7 @@ implementation
 
 uses
   sdl2,
+  SysUtils,
   UDisplay,
   UGraphic,
   UIni,
@@ -73,18 +77,39 @@ uses
 function TScreenPartyOptions.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean;
 begin
   Result := true;
+  
+  if (Interaction = ButtonChallenge)   then Self.Mode := 0;
+  if (Interaction = ButtonClassic)     then Self.Mode := 1;
+  if (Interaction = ButtonTournament)  then Self.Mode := 2;
+   
   if (PressedDown) then
   begin // Key Down
     // check special keys
     case PressedKey of
-      SDLK_BACKSPACE, SDLK_DOWN, SDLK_ESCAPE, SDLK_LEFT, SDLK_RIGHT, SDLK_UP:
-        inherited;
+      SDLK_ESCAPE, SDLK_BACKSPACE:
+        Self.FadeTo(@ScreenMain, UMusic.SoundLib.Back);
+      SDLK_DOWN:
+        Self.InteractNext();
+      SDLK_UP:
+        Self.InteractPrev();
+      SDLK_RIGHT:
+        begin
+          UMusic.AudioPlayback.PlaySound(UMusic.SoundLib.Option);
+          Self.InteractInc();
+          Self.SetPlaylistsItems();
+        end;
+      SDLK_LEFT:
+        begin
+          UMusic.AudioPlayback.PlaySound(UMusic.SoundLib.Option);
+          Self.InteractDec();
+          Self.SetPlaylistsItems();
+        end;
       SDLK_RETURN:
         begin
           // restart time
           //if (ScreenSong.Mode = smPartyTournament) then
           //  ScreenSong.CurrentPartyTime := 0;
-
+          UIni.Ini.SaveLevel();
           case Self.Playlist of
             0: ;
             1:
@@ -102,44 +127,44 @@ begin
           case Self.Mode of
             0:
               begin
-                UGraphic.ScreenSong.Mode := smPartyClassic;
+                UGraphic.ScreenSong.Mode := smPartyChallenge;
                 Self.FadeTo(@ScreenPartyPlayer, UMusic.SoundLib.Start);
               end;
             1:
               begin
-                UGraphic.ScreenSong.Mode := smPartyFree;
+                UGraphic.ScreenSong.Mode := smPartyClassic;
                 Self.FadeTo(@ScreenPartyPlayer, UMusic.SoundLib.Start);
               end;
             2:
               begin
                 if not Assigned(UGraphic.ScreenPartyTournamentRounds) then //load the screens only the first time
                 begin
-                  UGraphic.ScreenPartyTournamentRounds := UScreenPartyTournamentRounds.TScreenPartyTournamentRounds.Create();
-                  UGraphic.ScreenPartyTournamentPlayer := UScreenPartyTournamentPlayer.TScreenPartyTournamentPlayer.Create();
+                  UGraphic.ScreenPartyTournamentRounds  := UScreenPartyTournamentRounds.TScreenPartyTournamentRounds.Create();
+                  UGraphic.ScreenPartyTournamentPlayer  := UScreenPartyTournamentPlayer.TScreenPartyTournamentPlayer.Create();
                   UGraphic.ScreenPartyTournamentOptions := UScreenPartyTournamentOptions.TScreenPartyTournamentOptions.Create();
-                  UGraphic.ScreenPartyTournamentWin := UScreenPartyTournamentWin.TScreenPartyTournamentWin.Create();
+                  UGraphic.ScreenPartyTournamentWin     := UScreenPartyTournamentWin.TScreenPartyTournamentWin.Create();
                 end;
                 UGraphic.ScreenSong.Mode := smPartyTournament;
                 Self.FadeTo(@ScreenPartyTournamentPlayer, UMusic.SoundLib.Start);
               end;
-            // 3:
-            // begin
-            //   UGraphic.ScreenSong.Mode := smPartyChallenge;
-            //   UGraphic.ScreenPopupError.ShowPopup(Language.Translate('PARTY_MODE_NOT_AVAILABLE'));
-            // end;
           end;
         end;
     end;
-  end;
+  end;   
 end;
 
-constructor TScreenPartyOptions.CreateExtra();
+constructor TScreenPartyOptions.Create();
 begin
+  inherited;
   Self.PlayList := 0;
   Self.PlayListItems := 0;
   Self.Mode := 0;
   Self.LoadFromTheme(UThemes.Theme.PartyOptions);
-  Self.SelectMode := Self.AddSelectSlide(UThemes.Theme.PartyOptions.SelectMode, Self.Mode, UThemes.Theme.IMode);
+  
+  ButtonChallenge  := Self.AddButton(UThemes.Theme.PartyOptions.ButtonChallenge);
+  ButtonClassic    := Self.AddButton(UThemes.Theme.PartyOptions.ButtonClassic);
+  ButtonTournament := Self.AddButton(UThemes.Theme.PartyOptions.ButtonTournament);
+   
   Self.AddSelectSlide(UThemes.Theme.PartyOptions.SelectLevel, UIni.Ini.Difficulty, UThemes.Theme.ILevel);
   Self.SelectPlayList := Self.AddSelectSlide(UThemes.Theme.PartyOptions.SelectPlayList, Self.PlayList, [
     ULanguage.Language.Translate('PARTY_PLAYLIST_ALL'),
@@ -158,27 +183,57 @@ begin
 end;
 
 procedure TScreenPartyOptions.SetPlaylistsItems();
+var
+  I, J: integer;
 begin
-  if Self.Mode > 0 then
-  begin
-    Self.SelectsS[Self.SelectPlayList].Visible := false;
-    Self.SelectsS[Self.SelectPlayListItems].Visible := false;
-    Self.PlayListItems := 0;
-  end
-  else
-    inherited;
+  Self.SelectsS[Self.SelectPlayList].Visible := true;
+  Self.SelectsS[Self.SelectPlayListItems].Visible := true;
+  case Self.Playlist of
+    0: //all
+      begin
+        UGraphic.ScreenSong.Refresh(UIni.Ini.Sorting, false, false);
+        Self.SelectsS[Self.SelectPlayListItems].Visible := false;
+      end;
+    1: //playlist
+      begin
+        UGraphic.ScreenSong.Refresh(UIni.Ini.Sorting, false, false);
+        if Length(UPlaylist.PlaylistMan.Playlists) > 0 then
+        begin
+          SetLength(Self.PlayListItemsStrings, Length(UPlaylist.PlaylistMan.Playlists));
+          UPlaylist.PlaylistMan.GetNames(Self.PlayListItemsStrings);
+        end
+        else
+        begin
+          SetLength(Self.PlayListItemsStrings, 1);
+          Self.PlayListItemsStrings[0] := ULanguage.Language.Translate('SONG_MENU_PLAYLIST_NOEXISTING');
+        end;
+      end;
+    else //categories
+      UGraphic.ScreenSong.Refresh(Self.Playlist - 2, true, false);
+      SetLength(Self.PlayListItemsStrings, 0);
+      for I := 0 to High(USongs.CatSongs.Song) do
+        if USongs.CatSongs.Song[I].Main then
+        begin
+          J := Length(Self.PlayListItemsStrings);
+          SetLength(Self.PlayListItemsStrings, J + 1);
+          Self.PlayListItemsStrings[J] := USongs.CatSongs.Song[I].Artist+' ('+IntToStr(USongs.CatSongs.Song[I].CatNumber)+')';
+        end;
+  end;
+  Self.UpdateSelectSlideOptions(UThemes.Theme.PartyOptions.SelectPlayListItems, Self.SelectPlayListItems, Self.PlayListItemsStrings, Self.PlayListItems);
 end;
 
 procedure TScreenPartyOptions.OnShow();
 begin
   inherited;
+  Self.Interaction := 0;
+  Self.SetPlaylistsItems();
   if not Assigned(UGraphic.ScreenPartyNewRound) then //load the screens only the first time
   begin
     UGraphic.ScreenPartyNewRound := UScreenPartyNewRound.TScreenPartyNewRound.Create();
-    UGraphic.ScreenPartyScore := UScreenPartyScore.TScreenPartyScore.Create();
-    UGraphic.ScreenPartyWin := UScreenPartyWin.TScreenPartyWin.Create();
-    UGraphic.ScreenPartyPlayer := UScreenPartyPlayer.TScreenPartyPlayer.Create();
-    UGraphic.ScreenPartyRounds := UScreenPartyRounds.TScreenPartyRounds.Create();
+    UGraphic.ScreenPartyScore    := UScreenPartyScore.TScreenPartyScore.Create();
+    UGraphic.ScreenPartyWin      := UScreenPartyWin.TScreenPartyWin.Create();
+    UGraphic.ScreenPartyPlayer   := UScreenPartyPlayer.TScreenPartyPlayer.Create();
+    UGraphic.ScreenPartyRounds   := UScreenPartyRounds.TScreenPartyRounds.Create();
   end;
   Party.Clear;
 

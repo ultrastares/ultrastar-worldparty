@@ -62,7 +62,7 @@ uses
   UGraphic,
   UDatabase,
   ULanguage,
-  UScreenOptionsGame,
+  UScreenOptionsGeneral,
   UScreenOptionsGraphics,
   UScreenOptionsSound,
   UScreenOptionsLyrics,
@@ -71,7 +71,8 @@ uses
   UScreenOptionsAdvanced,
   UScreenOptionsNetwork,
   UScreenOptionsWebcam,
-  UScreenPlayerSelector,
+  UScreenOptionsProfiles,
+  UScreenOptionsSongdirs,
   UWebcam,
   UUnicodeUtils;
 
@@ -95,10 +96,10 @@ begin
               Self.FadeTo(@UGraphic.ScreenMain, UMusic.SoundLib.Back);
             1:
               begin
-                if not Assigned(UGraphic.ScreenOptionsGame) then
-                  UGraphic.ScreenOptionsGame := TScreenOptionsGame.Create();
+                if not Assigned(UGraphic.ScreenOptionsGeneral) then
+                  UGraphic.ScreenOptionsGeneral := TScreenOptionsGeneral.Create();
 
-                Screen := @UGraphic.ScreenOptionsGame;
+                Screen := @UGraphic.ScreenOptionsGeneral;
               end;
             2:
               begin
@@ -161,11 +162,17 @@ begin
               end;
             10:
               begin
-                if not Assigned(UGraphic.ScreenPlayerSelector) then
-                  UGraphic.ScreenPlayerSelector := TScreenPlayerSelector.Create();
+                if not Assigned(UGraphic.ScreenOptionsProfiles) then
+                  UGraphic.ScreenOptionsProfiles := TScreenOptionsProfiles.Create();
 
-                UGraphic.ScreenPlayerSelector.OpenedInOptions := true;
-                Screen := @UGraphic.ScreenPlayerSelector;
+                Screen := @UGraphic.ScreenOptionsProfiles;
+              end;
+            11:
+              begin
+                if not Assigned(UGraphic.ScreenOptionsSongdirs) then
+                  UGraphic.ScreenOptionsSongdirs := TScreenOptionsSongdirs.Create();
+
+                Screen := @UGraphic.ScreenOptionsSongdirs;
               end;
           end;
           if Assigned(Screen) then
@@ -189,7 +196,7 @@ begin
   LoadFromTheme(Theme.Options);
 
   Self.AddButton(UThemes.Theme.Options.ButtonExit);
-  Self.AddButton(UThemes.Theme.Options.ButtonGame);
+  Self.AddButton(UThemes.Theme.Options.ButtonGeneral);
   Self.AddButton(UThemes.Theme.Options.ButtonGraphics);
   Self.AddButton(UThemes.Theme.Options.ButtonSound);
   Self.AddButton(UThemes.Theme.Options.ButtonLyrics);
@@ -199,6 +206,7 @@ begin
   Self.AddButton(UThemes.Theme.Options.ButtonNetwork);
   Self.AddButton(UThemes.Theme.Options.ButtonWebcam);
   Self.AddButton(UThemes.Theme.Options.ButtonProfiles);
+  Self.AddButton(UThemes.Theme.Options.ButtonSongdirs);
   Self.Interaction := 0;
 end;
 

@@ -102,25 +102,17 @@ begin
     end;
   end;
 
-{**
- * Actually this one isn't pretty - but it does the trick of
- * turning the background music on/off in "real time"
- * bgm = background music
- * TODO: - Fetching the SelectInteraction via something more descriptive
- *       - Obtaining the current value of a select is imho ugly
- *}
   if (SelInteraction = 1) then
   begin
-    if TBackgroundMusicOption(SelectsS[1].SelectedOption) = bmoOn then
-      SoundLib.StartBgMusic
-    else
       SoundLib.PauseBgMusic;
+      SoundLib.StartBgMusic
   end;
 
 end;
 
 constructor TScreenOptionsSound.Create;
 var
+  PercentageTranslated: array[0..10] of UTF8String;
   IMusicAutoGainTranslated: array[0..3] of UTF8String;
   IPreviewFadingTranslated: array[0..5] of UTF8String;
   I: integer;
@@ -128,16 +120,18 @@ begin
   inherited Create;
 
   LoadFromTheme(Theme.OptionsSound);
-  AddSelectSlide(Theme.OptionsSound.SelectSlideVoicePassthrough, UIni.Ini.VoicePassthrough, UIni.IVoicePassthrough, 'OPTION_VALUE_');
-  AddSelectSlide(Theme.OptionsSound.SelectBackgroundMusic, UIni.Ini.BackgroundMusicOption, UIni.IBackgroundMusic, 'OPTION_VALUE_');
-  AddSelectSlide(Theme.OptionsSound.SelectClickAssist, UIni.Ini.ClickAssist, UIni.IClickAssist, 'OPTION_VALUE_');
-  AddSelectSlide(Theme.OptionsSound.SelectBeatClick, UIni.Ini.BeatClick, UIni.IBeatClick, 'OPTION_VALUE_');
+  Self.AddSelectSlide(UThemes.Theme.OptionsSound.SelectSlideVoicePassthrough, UIni.Ini.VoicePassthrough, UIni.Switch, 'OPTION_VALUE_');
+  PercentageTranslated := UIni.Percentage;
+  PercentageTranslated[0] := ULanguage.Language.Translate('OPTION_VALUE_OFF');
+  Self.AddSelectSlide(UThemes.Theme.OptionsSound.SelectBackgroundMusic, UIni.Ini.MusicVolume, PercentageTranslated);
+  Self.AddSelectSlide(UThemes.Theme.OptionsSound.SelectClickAssist, UIni.Ini.ClickAssist, UIni.Switch, 'OPTION_VALUE_');
+  Self.AddSelectSlide(UThemes.Theme.OptionsSound.SelectBeatClick, UIni.Ini.BeatClick, UIni.Switch, 'OPTION_VALUE_');
   IMusicAutoGainTranslated := UIni.IMusicAutoGain;
   for I := 1 to High(UIni.IMusicAutoGain) do
     IMusicAutoGainTranslated[I] := 'GAIN_'+IMusicAutoGainTranslated[I];
 
   AddSelectSlide(Theme.OptionsSound.SelectSlideMusicAutoGain, UIni.Ini.MusicAutoGain, IMusicAutoGainTranslated, 'OPTION_VALUE_');
-  AddSelectSlide(Theme.OptionsSound.SelectSlidePreviewVolume, UIni.Ini.PreviewVolume, UIni.IPreviewVolume);
+  Self.AddSelectSlide(UThemes.Theme.OptionsSound.SelectSlideSongVolume, UIni.Ini.SongVolume, PercentageTranslated);
   IPreviewFadingTranslated[0] := ULanguage.Language.Translate('OPTION_VALUE_OFF');
   IPreviewFadingTranslated[1] := '1 '+LowerCase(ULanguage.Language.Translate('OPTION_VALUE_SEC'));
   IPreviewFadingTranslated[2] := '2 '+LowerCase(ULanguage.Language.Translate('OPTION_VALUE_SECS'));
@@ -145,9 +139,14 @@ begin
   IPreviewFadingTranslated[4] := '4 '+LowerCase(ULanguage.Language.Translate('OPTION_VALUE_SECS'));
   IPreviewFadingTranslated[5] := '5 '+LowerCase(ULanguage.Language.Translate('OPTION_VALUE_SECS'));
   AddSelectSlide(Theme.OptionsSound.SelectSlidePreviewFading, UIni.Ini.PreviewFading, IPreviewFadingTranslated);
-
   AddButton(Theme.OptionsSound.ButtonExit);
-
+  Self.AddText(UThemes.Theme.OptionsSound.VoicePassthroughDesc);
+  Self.AddText(UThemes.Theme.OptionsSound.BackgroundMusicDesc);
+  Self.AddText(UThemes.Theme.OptionsSound.ClickAssistDesc);
+  Self.AddText(UThemes.Theme.OptionsSound.BeatClickDesc);
+  Self.AddText(UThemes.Theme.OptionsSound.MusicAutoGainDesc);
+  Self.AddText(UThemes.Theme.OptionsSound.SongVolumeDesc);
+  Self.AddText(UThemes.Theme.OptionsSound.PreviewFadingDesc);
   Interaction := 0;
 end;
 

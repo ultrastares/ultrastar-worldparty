@@ -1,5 +1,6 @@
 #!/bin/bash
 cd "$1/src"
+export USWP_VERSION=$(head -n 1 ../VERSION | tr -d '\r')
 if [ $2 == "compile-so" ]
 then
     echo "Not implemented"

@@ -93,7 +93,7 @@ type
 
       function GetAudioFormatInfo(): TAudioFormatInfo; override;
 
-      function ReadData(Buffer: PByteArray; BufferSize: integer): integer;
+      function ReadData(Buffer: PByte; BufferSize: integer): integer;
 
       property EOF: boolean READ IsEOF;
   end;
@@ -110,7 +110,7 @@ type
       procedure Close(); override;
 
       procedure WriteData(Buffer: PByteArray; BufferSize: integer); override;
-      function ReadData(Buffer: PByteArray; BufferSize: integer): integer; override;
+      function ReadData(Buffer: PByte; BufferSize: integer): integer; override;
       function IsEOF(): boolean; override;
       function IsError(): boolean; override;
   end;
@@ -184,7 +184,7 @@ begin
     Result := BytesRead;
 end;
 
-function TBassPlaybackStream.ReadData(Buffer: PByteArray; BufferSize: integer): integer;
+function TBassPlaybackStream.ReadData(Buffer: PByte; BufferSize: integer): integer;
 var
   AdjustedSize: integer;
   RequestedSourceSize, SourceSize: integer;
@@ -697,7 +697,7 @@ begin
 end;
 
 // Note: we do not need the read-function for the BASS implementation
-function TBassVoiceStream.ReadData(Buffer: PByteArray; BufferSize: integer): integer;
+function TBassVoiceStream.ReadData(Buffer: PByte; BufferSize: integer): integer;
 begin
   Result := -1;
 end;
@@ -876,7 +876,8 @@ begin
       end;
   end;
 
-  BASS_FXSetParameters(DWORD(EngineData), @FxGain);
+  if not BASS_FXSetParameters(PHFX(EngineData)^, @FxGain) then
+    Log.LogError('BASS_FXSetParameters: ' + BassCore.ErrorGetString(), 'TReplayGain_Bass.Init');
 end;
 
 function TReplayGain_Bass.GetName: String;

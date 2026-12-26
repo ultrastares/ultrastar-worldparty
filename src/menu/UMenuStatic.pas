@@ -51,6 +51,7 @@ type
 
       procedure Draw;
       constructor Create(Textura: TTexture); overload;
+      destructor Destroy; override;
       function GetMouseOverArea: TMouseOverRect;
   end;
 
@@ -116,6 +117,14 @@ constructor TStatic.Create(Textura: TTexture);
 begin
   inherited Create;
   Texture := Textura;
+end;
+
+destructor TStatic.Destroy;
+begin
+  UTexture.Texture.UnLoadTexture(Self.Texture);
+  UTexture.Texture.UnLoadTexture(Self.TextureSelect);
+  UTexture.Texture.UnLoadTexture(Self.TextureDeselect);
+  inherited;
 end;
 
 function TStatic.GetMouseOverArea: TMouseOverRect;

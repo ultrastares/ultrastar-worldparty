@@ -294,7 +294,7 @@ type
       function IsEOF(): boolean;            virtual; abstract;
       function IsError(): boolean;          virtual; abstract;
     public
-      function ReadData(Buffer: PByteArray; BufferSize: integer): integer; virtual; abstract;
+      function ReadData(Buffer: PByte; BufferSize: integer): integer; virtual; abstract;
 
       property EOF: boolean read IsEOF;
       property Error: boolean read IsError;
@@ -1011,9 +1011,9 @@ end;
 
 procedure TSoundLibrary.StartBgMusic();
 begin
-  if (TBackgroundMusicOption(Ini.BackgroundMusicOption) = bmoOn) and
-    (Soundlib.BGMusic <> nil) and not (Soundlib.BGMusic.Status = ssPlaying) then
+  if (TBackgroundMusicOption(Ini.MusicVolume) <> bmoOff) and not (Soundlib.BGMusic.Status = ssPlaying) then
   begin
+    SoundLib.BGMusic.SetVolume(UIni.PercentageValues[UIni.Ini.MusicVolume]);
     AudioPlayback.PlaySound(Soundlib.BGMusic);
   end;
 end;

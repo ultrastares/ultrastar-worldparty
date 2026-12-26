@@ -38,18 +38,10 @@ type
   TScreenOptionsLyrics = class(TMenu)
     protected
       Lyrics: TLyricEngine;
-      SelectModeProperty: integer;
-      SelectFont: integer;
-      SelectEffect: integer;
-      SelectTransparency: integer;
-      SelectLines: integer;
-      SelectProperty: integer;
-      SelectColor: integer;
-      SelectMode: integer;
-      TexColor: integer;
-      Red: integer;
-      Green: integer;
-      Blue: integer;
+	  Title: integer;
+      SelectModeProperty, SelectFont, SelectEffect, SelectTransparency, SelectLines, SelectProperty, SelectColor, SelectMode: integer;
+      PropertyDesc, StavesDesc, PositionDesc: integer;
+      TexColor, Red, Green, Blue: integer;
       PointerStart: integer;
       SingColor: string;
       SingOutlineColor: string;
@@ -57,7 +49,7 @@ type
       CurrentOutlineColor: string;
       NextColor: string;
       NextOutlineColor: string;
-      function GetColorPosition(Colors: array of UTF8String; HexColor: string): integer; //Get color position from ini array or set the last for personalized color
+      function GetColorPosition(Colors: array of UTF8String; HexColor: string; OtherIndex: integer): integer;
       procedure SetColor(); //Change range colors and selected color for each line type and property
       procedure SetModeValues(); //Set ini values into selects for each mode
       procedure SetValues(); //Set lyric sample and slides properties
@@ -86,6 +78,8 @@ var
 begin
   inherited Create();
 
+  Title := Self.AddText(UThemes.Theme.OptionsLyrics.Title);
+
   Self.LoadFromTheme(UThemes.Theme.OptionsLyrics);
   Self.AddSelectSlide(UThemes.Theme.OptionsLyrics.SelectModeProperty, Self.SelectModeProperty, UIni.Switch, 'PARTY_MODE_');
   Self.AddSelectSlide(UThemes.Theme.OptionsLyrics.SelectFont, Self.SelectFont, UIni.ILyricsFont, 'OPTION_VALUE_');
@@ -104,6 +98,17 @@ begin
   Self.TexColor := Self.AddStatic(UThemes.Theme.OptionsLyrics.TexColor);
   Self.AddButton(UThemes.Theme.OptionsLyrics.ButtonExit);
   Self.SetModeValues();
+  Self.AddText(UThemes.Theme.OptionsLyrics.ModeDesc);
+  StavesDesc := Self.AddText(UThemes.Theme.OptionsLyrics.StavesDesc);
+  PositionDesc := Self.AddText(UThemes.Theme.OptionsLyrics.PositionDesc);
+  Self.AddText(UThemes.Theme.OptionsLyrics.FontDesc);
+  Self.AddText(UThemes.Theme.OptionsLyrics.EffectDesc);
+  Self.AddText(UThemes.Theme.OptionsLyrics.TransparencyDesc);
+  Self.AddText(UThemes.Theme.OptionsLyrics.LineDesc);
+  PropertyDesc := Self.AddText(UThemes.Theme.OptionsLyrics.PropertyDesc);
+  Self.AddText(UThemes.Theme.OptionsLyrics.ColorDesc);
+  Self.AddText(UThemes.Theme.OptionsLyrics.ModePropertyDesc);
+
 
   //add lyric lines
   Self.Lyrics := TLyricEngine.Create(UThemes.Theme.OptionsLyrics.LyricBar, -1);
@@ -185,8 +190,8 @@ begin
               if Self.SelectProperty = 0 then //fill
                 case Self.SelectLines of
                   0:
-                    if Self.SelectColor < High(UIni.IHexSingColor) then
-                      Self.SingColor := UIni.IHexSingColor[Self.SelectColor];
+                    if Self.SelectColor < Length(UIni.PlayerColorHex) then
+                      Self.SingColor := UIni.PlayerColorHex[Self.SelectColor];
                   1:
                     if Self.SelectColor < High(UIni.IHexGrayColor) then
                       Self.CurrentColor := UIni.IHexGrayColor[Self.SelectColor];
@@ -213,17 +218,17 @@ begin
                     0:
                       begin
                         Self.SingColor := HexColor;
-                        Self.SelectsS[6].SelectedOption := Self.GetColorPosition(UIni.IHexSingColor, HexColor);
+                        Self.SelectsS[6].SelectedOption := Self.GetColorPosition(UIni.PlayerColorHex, HexColor, High(UIni.LineColor));
                       end;
                     1:
                       begin
                         Self.CurrentColor := HexColor;
-                        Self.SelectsS[6].SelectedOption := Self.GetColorPosition(UIni.IHexGrayColor, HexColor)
+                        Self.SelectsS[6].SelectedOption := Self.GetColorPosition(UIni.IHexGrayColor, HexColor, High(UIni.IHexGrayColor))
                       end;
                     2:
                       begin
                         Self.NextColor := HexColor;
-                        Self.SelectsS[6].SelectedOption := Self.GetColorPosition(UIni.IHexGrayColor, HexColor)
+                        Self.SelectsS[6].SelectedOption := Self.GetColorPosition(UIni.IHexGrayColor, HexColor, High(UIni.IHexGrayColor))
                       end;
                   end
                 else //outline
@@ -233,7 +238,7 @@ begin
                     1: Self.CurrentOutlineColor := HexColor;
                     2: Self.NextOutlineColor := HexColor;
                   end;
-                  Self.SelectsS[6].SelectedOption := Self.GetColorPosition(UIni.IHexOColor, HexColor);
+                  Self.SelectsS[6].SelectedOption := Self.GetColorPosition(UIni.IHexOColor, HexColor, High(UIni.IHexOColor));
                 end;
               end;
           end;
@@ -270,11 +275,11 @@ begin
 end;
 
 { Get color position from ini array or set the last for personalized color }
-function TScreenOptionsLyrics.GetColorPosition(Colors: array of UTF8String; HexColor: string): integer;
+function TScreenOptionsLyrics.GetColorPosition(Colors: array of UTF8String; HexColor: string; OtherIndex: integer): integer;
 begin
   Result := UCommon.GetArrayIndex(Colors, HexColor);
   if Result = -1 then
-    Result := High(Colors);
+    Result := OtherIndex;
 end;
 
 { Change range colors and selected color for each line type and property }
@@ -284,26 +289,26 @@ begin
     case Self.SelectLines of
       0: //sing
         begin
-          Self.SelectColor := Self.GetColorPosition(UIni.IHexSingColor, Self.SingColor);
+          Self.SelectColor := Self.GetColorPosition(UIni.PlayerColorHex, Self.SingColor, High(UIni.LineColor));
           Self.UpdateSelectSlideOptions(UThemes.Theme.OptionsLyrics.SelectColor, 6, UIni.LineColor, Self.SelectColor, 'C_COLOR_');
         end;
       1: //upper
         begin
-          Self.SelectColor := Self.GetColorPosition(UIni.IHexGrayColor, Self.CurrentColor);
+          Self.SelectColor := Self.GetColorPosition(UIni.IHexGrayColor, Self.CurrentColor, High(UIni.IHexGrayColor));
           Self.UpdateSelectSlideOptions(UThemes.Theme.OptionsLyrics.SelectColor, 6, UIni.GreyScaleColor, Self.SelectColor);
         end;
       2: //lower
         begin
-          Self.SelectColor := Self.GetColorPosition(UIni.IHexGrayColor, Self.NextColor);
+          Self.SelectColor := Self.GetColorPosition(UIni.IHexGrayColor, Self.NextColor, High(UIni.IHexGrayColor));
           Self.UpdateSelectSlideOptions(UThemes.Theme.OptionsLyrics.SelectColor, 6, UIni.GreyScaleColor, Self.SelectColor);
         end;
     end
   else //outline
   begin
     case Self.SelectLines of
-      0: Self.SelectColor := Self.GetColorPosition(UIni.IHexOColor, Self.SingOutlineColor);
-      1: Self.SelectColor := Self.GetColorPosition(UIni.IHexOColor, Self.CurrentOutlineColor);
-      2: Self.SelectColor := Self.GetColorPosition(UIni.IHexOColor, Self.NextOutlineColor);
+      0: Self.SelectColor := Self.GetColorPosition(UIni.IHexOColor, Self.SingOutlineColor, High(UIni.IHexOColor));
+      1: Self.SelectColor := Self.GetColorPosition(UIni.IHexOColor, Self.CurrentOutlineColor, High(UIni.IHexOColor));
+      2: Self.SelectColor := Self.GetColorPosition(UIni.IHexOColor, Self.NextOutlineColor, High(UIni.IHexOColor));
     end;
     Self.UpdateSelectSlideOptions(UThemes.Theme.OptionsLyrics.SelectColor, 6, UIni.OutlineColor, Self.SelectColor, 'C_COLOR_');
   end;
@@ -314,33 +319,41 @@ procedure TScreenOptionsLyrics.SetModeValues();
 begin
   if Self.SelectMode = 0 then
   begin
-    Self.SelectModeProperty := UIni.Ini.NoteLines;
+    Self.SelectModeProperty           := UIni.Ini.NoteLines;
     Self.UpdateSelectSlideOptions(UThemes.Theme.OptionsLyrics.SelectModeProperty, 0, UIni.Switch, Self.SelectModeProperty, 'OPTION_VALUE_');
-    Self.SelectsS[0].Text.Text := ULanguage.Language.Translate('SING_OPTIONS_LYRICS_NOTELINES');
-    Self.SelectsS[1].SelectedOption := UIni.Ini.LyricsFont;
-    Self.SelectsS[2].SelectedOption := UIni.Ini.LyricsEffect;
-    Self.SelectsS[3].SelectedOption := UIni.Ini.LyricsTransparency;
-    Self.SingColor := UIni.Ini.LyricsSingColor;
-    Self.SingOutlineColor := UIni.Ini.LyricsSingOutlineColor;
-    Self.CurrentColor := UIni.Ini.LyricsCurrentColor;
-    Self.CurrentOutlineColor := UIni.Ini.LyricsCurrentOutlineColor;
-    Self.NextColor := UIni.Ini.LyricsNextColor;
-    Self.NextOutlineColor := UIni.Ini.LyricsNextOutlineColor;
+    Self.SelectsS[0].Text.Text        := ULanguage.Language.Translate('SING_OPTIONS_LYRICS_NOTELINES');
+    Self.SelectsS[1].SelectedOption   := UIni.Ini.LyricsFont;
+    Self.SelectsS[2].SelectedOption   := UIni.Ini.LyricsEffect;
+    Self.SelectsS[3].SelectedOption   := UIni.Ini.LyricsTransparency;
+    Self.SingColor                    := UIni.Ini.LyricsSingColor;
+    Self.SingOutlineColor             := UIni.Ini.LyricsSingOutlineColor;
+    Self.CurrentColor                 := UIni.Ini.LyricsCurrentColor;
+    Self.CurrentOutlineColor          := UIni.Ini.LyricsCurrentOutlineColor;
+    Self.NextColor                    := UIni.Ini.LyricsNextColor;
+    Self.NextOutlineColor             := UIni.Ini.LyricsNextOutlineColor;
+    Self.Text[Title].Visible          := true;
+    Self.Text[StavesDesc].Visible     := true;
+    Self.Text[PositionDesc].Visible   := false;
+    Self.Text[PropertyDesc].Visible   := false;
+
   end
   else
   begin
-    Self.SelectModeProperty := UIni.Ini.JukeboxOffset;
+    Self.SelectModeProperty           := UIni.Ini.JukeboxOffset;
     Self.UpdateSelectSlideOptions(UThemes.Theme.OptionsLyrics.SelectModeProperty, 0, UIni.JukeboxOffsetLyric, Self.SelectModeProperty);
-    Self.SelectsS[0].Text.Text := ULanguage.Language.Translate('JUKEBOX_SONGOPTIONS_LYRIC_POSITION');
-    Self.SelectsS[1].SelectedOption := UIni.Ini.JukeboxFont;
-    Self.SelectsS[2].SelectedOption := UIni.Ini.JukeboxEffect;
-    Self.SelectsS[3].SelectedOption := UIni.Ini.JukeboxTransparency;
-    Self.SingColor := UIni.Ini.JukeboxSingColor;
-    Self.SingOutlineColor := UIni.Ini.JukeboxSingOutlineColor;
-    Self.CurrentColor := UIni.Ini.JukeboxCurrentColor;
-    Self.CurrentOutlineColor := UIni.Ini.JukeboxCurrentOutlineColor;
-    Self.NextColor := UIni.Ini.JukeboxNextColor;
-    Self.NextOutlineColor := UIni.Ini.JukeboxNextOutlineColor;
+    Self.SelectsS[0].Text.Text        := ULanguage.Language.Translate('SING_OPTIONS_LYRICS_POSITION');
+    Self.SelectsS[1].SelectedOption   := UIni.Ini.JukeboxFont;
+    Self.SelectsS[2].SelectedOption   := UIni.Ini.JukeboxEffect;
+    Self.SelectsS[3].SelectedOption   := UIni.Ini.JukeboxTransparency;
+    Self.SingColor                    := UIni.Ini.JukeboxSingColor;
+    Self.SingOutlineColor             := UIni.Ini.JukeboxSingOutlineColor;
+    Self.CurrentColor                 := UIni.Ini.JukeboxCurrentColor;
+    Self.CurrentOutlineColor          := UIni.Ini.JukeboxCurrentOutlineColor;
+    Self.NextColor                    := UIni.Ini.JukeboxNextColor;
+    Self.NextOutlineColor             := UIni.Ini.JukeboxNextOutlineColor;
+    Self.Text[StavesDesc].Visible     := false;
+    Self.Text[PositionDesc].Visible   := true;
+    Self.Text[PropertyDesc].Visible   := true;
   end;
   Self.SetColor();
 end;

@@ -116,6 +116,7 @@ type
       ShowCategories: boolean;
       Sorting: integer;
       VisibleSongs: integer;
+      procedure ClearSongs();
       procedure SortSongs();
     public
       Song: array of TSong; //songs categorized
@@ -123,6 +124,7 @@ type
       CatNumShow: integer; //selected category (-1 = all songs/all categories, -3 = playlist)
       CatCount: integer; //number of categories
       constructor Create();
+      destructor Destroy(); override;
       function FindGlobalIndex(VisibleIndex:integer): integer; //find global index of all songs from a index of visible songs subgroup
       function FindVisibleIndex(Index: integer): integer; //find the index of a song in the subset of all visible songs
       function GetVisibleSongs(): integer; //returns number of visible songs
@@ -140,6 +142,7 @@ var
 implementation
 
 uses
+  DateUtils,
   FileUtil,
   Math,
   StrUtils,
@@ -156,7 +159,7 @@ constructor TSongsParse.Create();
 begin
   inherited Create(false);
   Self.Event := RTLEventCreate();
-  Self.FreeOnTerminate := true;
+  Self.FreeOnTerminate := false;
   Self.TxtParsed := 0;
   Self.Txts := TList.Create();
   Self.TxtsParsed := TList.Create();
@@ -164,6 +167,9 @@ end;
 
 destructor TSongsParse.Destroy();
 begin
+  Self.Terminate();
+  RtlEventSetEvent(Self.Event); //wake up the thread, it is always waiting for new txts
+  Self.WaitFor();
   RTLeventDestroy(Self.Event);
   Self.Txts.Free();
   Self.TxtsParsed.Free();
@@ -182,7 +188,9 @@ begin
     begin
       Song := TSong(Self.TxtsParsed.Items[I]);
       if Song.Analyse() then
-        Self.Txts.Add(Song);
+        Self.Txts.Add(Song)
+      else
+        Song.Free();
 
       Inc(Self.TxtParsed);
     end;
@@ -221,7 +229,16 @@ begin
 end;
 
 destructor TSongs.Destroy();
+var
+  I: integer;
 begin
+  Self.Terminate();
+  Self.PreloadCovers(true); //wake up the thread if the covers preload is paused
+  Self.WaitFor();
+  for I := 0 to Self.SongList.Count - 1 do
+    TSong(Self.SongList.Items[I]).Free();
+
+  Self.SongList.Free();
   RTLeventDestroy(Self.Event);
   inherited;
 end;
@@ -281,7 +298,7 @@ begin
       for I := 0 to Self.CoresAvailable do
       begin
         Self.SongList.AddList(Self.Threads[I].GetTxts()); //add all songs parsed to main list
-        Self.Threads[I].Terminate();
+        FreeAndNil(Self.Threads[I]);
       end;
 
       Log.LogStatus('Search complete: '+IntToStr(Processed)+' songs found ('+IntToStr(Processed - Self.SongList.Count)+' with errors)', 'SongList');
@@ -294,10 +311,13 @@ begin
       Self.PreloadCover := true;
       for I := 0 to Self.SongList.Count - 1 do
       begin
-        Song := TSong(Self.SongList.Items[I]);
-        if not Self.PreloadCover then
+        if (not Self.PreloadCover) and (not Self.Terminated) then
           RtlEventWaitFor(Self.Event);
 
+        if Self.Terminated then
+          Break;
+
+        Song := TSong(Self.SongList.Items[I]);
         SDL_FreeSurface(UImage.LoadImage(Song.Path.Append(Song.Cover)));
       end;
       Self.ProgressSong.CoversPreload := false;
@@ -362,11 +382,23 @@ begin
     Result := 0;
 end;
 
+function CompareByRecents(Song1, Song2: Pointer): integer;
+begin
+  if (TSong(Song1).Year < TSong(Song2).Year) then
+    Result := 1
+  else
+    Result := 0;
+end;
+
+function CompareByLastAdded(Song1, Song2: Pointer): integer;
+begin
+  Result := CompareDateTime(TSong(Song2).FileDate, TSong(Song1).FileDate);
+end;
+
 procedure TSongs.Sort(OrderType: TSortingType);
 var
   CompareFunc: TListSortCompare;
 begin
-  // FIXME: what is the difference between artist and artist2, etc.?
   case OrderType of
     sEdition: // by edition
       CompareFunc := @CompareByEdition;
@@ -378,14 +410,16 @@ begin
       CompareFunc := @CompareByArtist;
     sFolder: // by folder
       CompareFunc := @CompareByFolder;
-    sArtist2: // by artist2
-      CompareFunc := @CompareByArtist;
     sLanguage: // by Language
       CompareFunc := @CompareByLanguage;
     sYear: // by Year
       CompareFunc := @CompareByYear;
     sDecade: // by Decade
       CompareFunc := @CompareByYear;
+    sRecents: // by Recents
+      CompareFunc := @CompareByRecents;
+    sLastAdded: // by Recents
+      CompareFunc := @CompareByLastAdded;
     else
       Log.LogCritical('Unsupported comparison', 'TSongs.Sort');
       Exit; // suppress warning
@@ -404,6 +438,24 @@ begin
   Self.ShowCategories := false;
   Self.Sorting := -1;
   Self.VisibleSongs := 0;
+end;
+
+destructor TCatSongs.Destroy();
+begin
+  Self.ClearSongs();
+  inherited;
+end;
+
+{* Empty songs array freeing only the categories, because the songs belong to TSongs *}
+procedure TCatSongs.ClearSongs();
+var
+  I: integer;
+begin
+  for I := 0 to High(Self.Song) do
+    if Self.Song[I].Main then
+      Self.Song[I].Free();
+
+  SetLength(Self.Song, 0);
 end;
 
 procedure TCatSongs.SortSongs();
@@ -440,11 +492,6 @@ begin
         Songs.Sort(sTitle);
         Songs.Sort(sArtist);
       end;
-    sArtist2:
-      begin
-        Songs.Sort(sTitle);
-        Songs.Sort(sArtist2);
-      end;
     sYear:
       begin
         Songs.Sort(sTitle);
@@ -456,6 +503,18 @@ begin
         Songs.Sort(sTitle);
         Songs.Sort(sArtist);
         Songs.Sort(sYear);
+      end;
+    sRecents:
+      begin
+        Songs.Sort(sTitle);
+        Songs.Sort(sArtist);
+        Songs.Sort(sRecents);
+      end;
+    sLastAdded:
+      begin
+        Songs.Sort(sTitle);
+        Songs.Sort(sArtist);
+        Songs.Sort(sLastAdded);
       end;
   end; // case
 end;
@@ -527,7 +586,7 @@ begin
     Self.VisibleSongs := 0;
     Self.SortSongs();
     CurCategory := '';
-    SetLength(Self.Song, 0);
+    Self.ClearSongs();
     NewCategory := nil;
     for I := 0 to Songs.SongList.Count - 1 do
     begin
@@ -557,11 +616,6 @@ begin
             sFolder:
               if (UTF8CompareText(CurCategory, NewSong.Folder) <> 0) then
                 CategoryName := NewSong.Folder;
-            sArtist2:
-              { this new sorting puts all songs by the same artist into
-                a single category }
-              if (UTF8CompareText(CurCategory, NewSong.Artist) <> 0) then
-                CategoryName := NewSong.Artist;
             sYear:
             begin
                tmpCategory := IfThen(NewSong.Year <> 0, IntToStr(NewSong.Year), '-');

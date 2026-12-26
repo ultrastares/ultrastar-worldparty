@@ -196,8 +196,6 @@ type
 
     procedure MedleyTitleFadeOut();
 
-    function GetLyricColor(Color: integer): TRGB;
-
     procedure DrawInfoLyricBar();
   end;
 var
@@ -488,6 +486,7 @@ var
   Col: array [1..UIni.IMaxPlayerCount] of TRGB;
   I: integer;
   Color: cardinal;
+  AvatarPlayerTextures: UAvatars.TAvatarPlayerTextures;
 begin
   lastVolume:= -1;
   //too dangerous, a mouse button is quickly pressed by accident
@@ -514,7 +513,7 @@ begin
   TextTimeText := ScreenSing.AddText(Theme.Sing.TextTimeText);
 
   for I := 1 to 6 do
-    Col[I] := GetPlayerColor(Ini.SingColor[I - 1]);
+    Col[I] := GetPlayerColor(UIni.Ini.SingColor[I - 1]);
 
   // SCREEN 1
   // 1 player       | P1
@@ -863,6 +862,7 @@ begin
   ScreenSing.InfoMessageText := ScreenSing.AddText(Theme.Sing.InfoMessageText);
 
   // avatars
+  AvatarPlayerTextures := UAvatars.GetAvatarsList().GetPlayers();
   StaticP1Avatar[0] := ScreenSing.AddStatic(Theme.Sing.StaticP1Avatar);
   ScreenSing.Statics[StaticP1Avatar[0]].Texture := AvatarPlayerTextures[1];
   ScreenSing.Statics[StaticP1Avatar[0]].Texture.X  := Theme.Sing.StaticP1Avatar.X;
@@ -1205,6 +1205,11 @@ begin
   ScreenSing.Statics[StaticP6DuetSixPAvatar].Texture.Z := Theme.Sing.StaticP6DuetSixPAvatar.Z;
   ScreenSing.Statics[StaticP6DuetSixPAvatar].Texture.Alpha := Theme.Sing.StaticP6DuetSixPAvatar.Alpha;
 
+  UDraw.NR.Left := 20;
+  UDraw.NR.Right := 780;
+  UDraw.NR.Width := 760; //NR.Right - NR.Left;
+  UDraw.NR.WMid := 380; //NR.Width / 2;
+  UDraw.NR.Mid := 400; //NR.Left + NR.WMid;
 end;
 
 function TScreenSingView.Draw: boolean;
@@ -1230,8 +1235,8 @@ begin
   end
   else if not(lastVolume=1) and not(lastVolume=0) then
   begin //changing volume is slow, so do not reset volume every frame
-    AudioPlayback.SetVolume(1);
-    lastVolume:=1;
+    UMusic.AudioPlayback.SetVolume(UIni.PercentageValues[UIni.Ini.SongVolume]);
+    lastVolume := UIni.PercentageValues[UIni.Ini.SongVolume];
   end;
 
   // swap static textures to current screen ones
@@ -1245,7 +1250,7 @@ begin
     SingDrawBackground;
 
   if (ScreenSing.fShowWebCam) then
-    SingDrawWebCamFrame;
+    UDraw.SingDrawWebCamFrame(UThemes.Theme.Sing.Webcam);
 
   // set player names (for 2 screens and only singstar skin)
   if ScreenAct = 1 then
@@ -1610,116 +1615,9 @@ begin
   end;
 end;
 
-function TScreenSingView.GetLyricColor(Color: integer): TRGB;
-begin
-  case (Color) of
-    1://blue
-    begin
-      Result.R := 5/255;
-      Result.G := 153/255;
-      Result.B := 204/255;
-    end;
-    2: //red
-    begin
-      Result.R := 230/255;
-      Result.G := 0;
-      Result.B := 0;
-    end;
-    3: //green
-    begin
-      Result.R := 0;
-      Result.G := 170/255;
-      Result.B := 0;
-    end;
-    4: //yellow
-    begin
-      Result.R := 255/255;
-      Result.G := 225/255;
-      Result.B := 0;
-    end;
-    5: //orange
-    begin
-      Result.R := 227/255;
-      Result.G := 127/255;
-      Result.B := 0;
-    end;
-    6: //pink
-    begin
-      Result.R := 255/255;
-      Result.G := 0/255;
-      Result.B := 130/255;
-    end;
-    7: //purple
-    begin
-      Result.R := 180/255;
-      Result.G := 0;
-      Result.B := 220/255;
-    end;
-    8: //gold
-    begin
-      Result.R := 255/255;
-      Result.G := 190/255;
-      Result.B := 35/255;
-    end;
-    9: //gray
-    begin
-      Result.R := 80/255;
-      Result.G := 80/255;
-      Result.B := 80/255;
-    end;
-    10: //dark blue
-    begin
-      Result.R := 90/255;
-      Result.G := 90/255;
-      Result.B := 240/255;
-    end;
-    11: //sky
-    begin
-      Result.R := 0;
-      Result.G := 110/255;
-      Result.B := 210/255;
-    end;
-    12: //cyan
-    begin
-      Result.R := 0/255;
-      Result.G := 215/255;
-      Result.B := 215/255;
-    end;
-    13: //flame
-    begin
-      Result.R := 210/255;
-      Result.G := 70/255;
-      Result.B := 0/255;
-    end;
-    14: //orchid
-    begin
-      Result.R := 210/255;
-      Result.G := 0;
-      Result.B := 210/255;
-    end;
-    15: //harlequin
-    begin
-      Result.R := 110/255;
-      Result.G := 210/255;
-      Result.B := 0;
-    end;
-    16: //lime
-    begin
-      Result.R := 160/255;
-      Result.G := 210/255;
-      Result.B := 0;
-    end;
-    else//blue
-    begin
-      Result.R := 5/255;
-      Result.G := 153/255;
-      Result.B := 204/255;
-    end;
-  end;
-end;
-
 procedure TScreenSingView.DrawInfoLyricBar();
 var
+  Col: TRGB;
   SongStart, SongEnd: real;
   ww:                 real;
 
@@ -1766,10 +1664,11 @@ begin
     if (numLines < 2) then //catch cases which could cause endless loop
       Exit;
     //set color to player.color
+    Col := UThemes.GetPlayerColor(UIni.Ini.SingColor[CurrentLine]);
     if (CurrentLine = 0) then
-      glColor4f(GetLyricColor(Ini.SingColor[0]).R, GetLyricColor(Ini.SingColor[0]).G, GetLyricColor(Ini.SingColor[0]).B, 0.8)
+      glColor4f(Col.R, Col.G, Col.B, 0.8)
     else
-      glColor4f(GetLyricColor(Ini.SingColor[CurrentLine]).R, GetLyricColor(Ini.SingColor[CurrentLine]).G, GetLyricColor(Ini.SingColor[CurrentLine]).B, 0.4);
+      glColor4f(Col.R, Col.G, Col.B, 0.4);
 
     glbegin(gl_quads);
     for line := 0 to numLines - 1 do

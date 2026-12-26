@@ -339,12 +339,11 @@ begin
           Webcam.Release;
           fShowWebCam:=false;
         end;
-
         Exit;
       end;
 
       // pause
-      Ord('P'):
+     Ord('P'), Ord(' '):
       begin
         Pause;
         Exit;
@@ -389,11 +388,6 @@ begin
         Finish;
         FadeOut := true;
         AudioPlayback.PlaySound(SoundLib.Back);
-      end;
-
-      SDLK_SPACE:
-      begin
-        Pause;
       end;
 
       SDLK_TAB: // change visualization preset
@@ -696,10 +690,10 @@ begin
   begin
     if (PlayersPlay = 4) then
     begin
-      screenSingViewRef.ColPlayer[0] := GetPlayerColor(Ini.PlayerColor[0]);
-      screenSingViewRef.ColPlayer[1] := GetPlayerColor(Ini.PlayerColor[1]);
-      screenSingViewRef.ColPlayer[2] := GetPlayerColor(Ini.PlayerColor[2]);
-      screenSingViewRef.ColPlayer[3] := GetPlayerColor(Ini.PlayerColor[3]);
+      screenSingViewRef.ColPlayer[0] := GetPlayerColor(UIni.Ini.SingColor[0]);
+      screenSingViewRef.ColPlayer[1] := GetPlayerColor(UIni.Ini.SingColor[1]);
+      screenSingViewRef.ColPlayer[2] := GetPlayerColor(UIni.Ini.SingColor[2]);
+      screenSingViewRef.ColPlayer[3] := GetPlayerColor(UIni.Ini.SingColor[3]);
     end;
   end;
 
@@ -1463,7 +1457,7 @@ begin
         // apply line-bonus
         CurrentPlayer.ScoreLine :=
           CurrentPlayer.ScoreLine + LineBonus * LinePerfection;
-        CurrentPlayer.ScoreLineInt := Floor(CurrentPlayer.ScoreLine / 10) * 10;
+        CurrentPlayer.ScoreLineInt := Floor(Round(CurrentPlayer.ScoreLine) / 10) * 10;
         // update total score
         CurrentPlayer.ScoreTotalInt :=
           CurrentPlayer.ScoreInt +
@@ -1584,23 +1578,16 @@ begin
       begin
         Send := false;
         TotalScore := player[PlayerIndex - 1].ScoreInt + player[PlayerIndex - 1].ScoreLineInt + player[PlayerIndex - 1].ScoreGoldenInt;
-
-        case (Act_Level) of
-          0: if (TotalScore >= DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoScoreEasy)
-              and (DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoMode = 1)
-              and (DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoPlayer = PlayerIndex - 1) then
-                Send := true;
-
-          1: if (TotalScore >= DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoScoreMedium)
-              and (DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoMode = 1)
-              and (DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoPlayer = PlayerIndex - 1) then
-                Send := true;
-
-          2: if (TotalScore >= DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoScoreHard)
-              and (DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoMode = 1)
-              and (DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoPlayer = PlayerIndex - 1) then
-                Send := true;
-        end;
+        if
+          (UIni.Ini.PlayerLevel[PlayerIndex] <> 3)
+          and (UDatabase.DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoMode = 1)
+          and (UDatabase.DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoPlayer = PlayerIndex - 1)
+        then
+          case (Act_Level) of
+            0: Send := (TotalScore >= DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoScoreEasy);
+            1: Send := (TotalScore >= DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoScoreMedium);
+            2: Send := (TotalScore >= DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoScoreHard);
+          end;
 
         if (Send) then
         begin
@@ -1651,23 +1638,16 @@ begin
       begin
         Save := false;
         TotalScore := player[PlayerIndex - 1].ScoreInt + player[PlayerIndex - 1].ScoreLineInt + player[PlayerIndex - 1].ScoreGoldenInt;
-
-        case (Act_Level) of
-          0: if (TotalScore >= DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoScoreEasy)
-              and (DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoMode = 2)
-              and (DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoPlayer = PlayerIndex - 1) then
-                Save := true;
-
-          1: if (TotalScore >= DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoScoreMedium)
-              and (DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoMode = 2)
-              and (DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoPlayer = PlayerIndex - 1) then
-                Save := true;
-
-          2: if (TotalScore >= DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoScoreHard)
-              and (DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoMode = 2)
-              and (DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoPlayer = PlayerIndex - 1) then
-                Save := true;
-        end;
+        if
+          (UIni.Ini.PlayerLevel[PlayerIndex] <> 3)
+          and (UDataBase.DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoMode = 2)
+          and (UDataBase.DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoPlayer = PlayerIndex - 1)
+        then
+          case (Act_Level) of
+            0: Save := (TotalScore >= DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoScoreEasy);
+            1: Save := (TotalScore >= DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoScoreMedium);
+            2: Save := (TotalScore >= DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoScoreHard);
+          end;
 
         if (Save) then
         begin

@@ -31,26 +31,27 @@ interface
 {$I switches.inc}
 
 uses
-  Classes,
-  UTexture,
   opencv_highgui,
-  opencv_core,
-  opencv_imgproc,
-  opencv_types;
+  opencv_types,
+  sdl2,
+  UTexture;
 
 type
 
   TWebcam = class
     private
-      LastTickFrame: integer;
-      LastFrame:     PIplImage;
-      RGBFrame:      PIplImage;
-
+      Enabled: boolean;
+      CurrentFrame: PIplImage;
+      LastFrame: PIplImage;
+      Mutex: PSDL_Mutex;
+      Thread: PSDL_Thread;
+      function CaptureLoop: integer;
+      class function CaptureThread(Data: Pointer): integer; cdecl; static;
     public
       Capture: PCvCapture;
       TextureCam: TTexture;
-
       constructor Create;
+      destructor Destroy(); override;
       procedure Release;
       procedure Restart;
       procedure GetWebcamFrame();
@@ -60,102 +61,130 @@ type
 
 var
   Webcam:    TWebcam;
-  IsEnabled: Boolean;
-
 
 implementation
 
 uses
-  dglOpenGL,
   SysUtils,
-  sdl2,
-  ULog,
-  UIni;
+  opencv_core,
+  opencv_imgproc,
+  UCommon,
+  UIni,
+  ULog;
 
-//----------
-//Create - Construct Class - Dummy for now
-//----------
 constructor TWebcam.Create;
-var
-  H, W, I: integer;
-  s: string;
 begin
   inherited;
+  Self.Enabled := false;
+  Self.Mutex := SDL_CreateMutex();
+end;
 
-  if (Ini.WebCamID <> 0) then
-  begin
-    try
-      Capture := cvCreateCameraCapture(Ini.WebCamID - 1);
-      IsEnabled := true;
-    except
-      IsEnabled:=false;
-    end;
-
-    if (IsEnabled = true) and (Capture <> nil) then
-    begin
-      S := IWebcamResolution[Ini.WebcamResolution];
-
-      I := Pos('x', S);
-      W := StrToInt(Copy(S, 1, I-1));
-      H := StrToInt(Copy(S, I+1, 1000));
-
-      cvSetCaptureProperty(Capture, CV_CAP_PROP_FRAME_WIDTH, W);
-      cvSetCaptureProperty(Capture, CV_CAP_PROP_FRAME_HEIGHT, H);
-    end;
-  end;
-
+destructor TWebcam.Destroy();
+begin
+  Self.Release();
+  SDL_DestroyMutex(Self.Mutex);
+  inherited;
 end;
 
 procedure TWebcam.Release;
 begin
-  try
-  if (IsEnabled = true) and (Capture <> nil) then
-    cvReleaseCapture(@Capture);
-  except
-    ;
+  if Self.Enabled then
+  begin
+    Self.Enabled := false;
+    SDL_WaitThread(Self.Thread, nil);
+    cvReleaseCapture(@Self.Capture);
   end;
-  IsEnabled:=false;
 end;
 
 procedure TWebcam.Restart;
+var
+  X, Y: integer;
 begin
-  Release;
-  try
-    Webcam := TWebcam.Create;
-  except
-    ;
+  Self.Release();
+  if UIni.Ini.WebCamID <> 0 then
+  begin
+    if not Assigned(cvCreateCameraCapture) or not Assigned(cvReleaseCapture) or
+       not Assigned(cvQueryFrame) or not Assigned(cvSetCaptureProperty) or
+       not Assigned(cvCreateImage) or not Assigned(cvReleaseImage) or
+       not Assigned(cvCloneImage) or not Assigned(cvAbsDiff) or
+       not Assigned(cvAddS) or not Assigned(cvNot) or not Assigned(cvFlip) or
+       not Assigned(cvCvtColor) or not Assigned(cvThreshold) or
+       not Assigned(cvEqualizeHist) or not Assigned(cvDilate) or
+       not Assigned(cvCanny) or not Assigned(cvSmooth) or not Assigned(cvErode) then
+    begin
+      Log.LogError('Required OpenCV functions could not be loaded', 'TWebcam.Restart');
+      Exit;
+    end;
+    try
+      Self.Capture := cvCreateCameraCapture(UIni.Ini.WebCamID - 1);
+      if Self.Capture <> nil then
+      begin
+        UCommon.ParseResolutionString(UIni.IWebcamResolution[UIni.Ini.WebcamResolution], X, Y);
+        cvSetCaptureProperty(Self.Capture, CV_CAP_PROP_FRAME_WIDTH, X);
+        cvSetCaptureProperty(Self.Capture, CV_CAP_PROP_FRAME_HEIGHT, Y);
+        Self.Thread := SDL_CreateThread(@TWebcam.CaptureThread, nil, Self);
+        Self.Enabled := true;
+      end;
+    except
+      on E: Exception do
+      begin
+        Self.Enabled := false;
+        Log.LogError(E.Message, 'TWebcam.Restart');
+      end;
+    end;
   end;
+end;
+
+class function TWebcam.CaptureThread(Data: Pointer): integer; cdecl; static;
+begin
+  Result := TWebcam(Data).CaptureLoop;
+end;
+
+function TWebcam.CaptureLoop: integer;
+var
+  WebcamFrame: PIplImage;
+begin
+  SDL_LockMutex(Self.Mutex);
+  while Self.Enabled do
+  begin
+    SDL_UnlockMutex(Self.Mutex);
+    WebcamFrame := cvQueryFrame(Self.Capture);
+    if WebcamFrame <> nil then
+      WebcamFrame := cvCloneImage(WebcamFrame);
+    SDL_LockMutex(Self.Mutex);
+    if WebcamFrame <> nil then
+    begin
+      cvReleaseImage(@Self.CurrentFrame);
+      Self.CurrentFrame := WebcamFrame;
+    end;
+  end;
+  SDL_UnlockMutex(Self.Mutex);
+  Result := 0;
 end;
 
 procedure TWebcam.GetWebcamFrame();
 var
   WebcamFrame: PIplImage;
 begin
-  if (IsEnabled = true) and((SDL_GetTicks() - LastTickFrame) >= 1000/StrToInt(IWebcamFPS[Ini.WebCamFPS])) then
+  if Self.Enabled then
   begin
-    if TextureCam.TexNum > 0 then
-      UTexture.Texture.UnLoadTexture(TextureCam);
+    SDL_LockMutex(Self.Mutex);
+    WebcamFrame := Self.CurrentFrame;
+    Self.CurrentFrame := nil;
+    SDL_UnlockMutex(Self.Mutex);
+    if WebcamFrame <> nil then
+    begin
+      if Self.TextureCam.TexNum > 0 then
+        UTexture.Texture.UnLoadTexture(Self.TextureCam);
 
-    WebcamFrame := cvQueryFrame(Capture);
+      if UIni.Ini.WebCamFlip = 0 then
+        cvFlip(WebcamFrame, nil, 1);
 
-    if (Ini.WebCamFlip = 0) then
-      cvFlip(WebcamFrame, nil, 1);
-
-    WebcamFrame := FrameAdjust(WebcamFrame);
-    WebcamFrame := FrameEffect(Ini.WebCamEffect, WebcamFrame);
-
-    TextureCam := Texture.CreateTexture(WebcamFrame.imageData, nil, WebcamFrame.Width, WebcamFrame.Height, WebcamFrame.depth);
-
-    WebcamFrame := nil;
-    cvReleaseImage(@WebcamFrame);
-    cvReleaseImage(@RGBFrame);
-
-    LastTickFrame := SDL_GetTicks();
-
-    // wait for a key
-    cvWaitKey(0);
+      WebcamFrame := Self.FrameEffect(UIni.Ini.WebCamEffect, Self.FrameAdjust(WebcamFrame));
+      Self.TextureCam := UTexture.Texture.CreateTexture(WebcamFrame.imageData, nil, WebcamFrame.Width, WebcamFrame.Height, WebcamFrame.depth);
+      cvReleaseImage(@WebcamFrame);
+    end;
   end;
-
 end;
 
 // 0  -> NORMAL
@@ -172,146 +201,88 @@ end;
 function TWebcam.FrameEffect(Nr_Effect: integer; Frame: PIplImage): PIplImage;
 var
   Size: CvSize;
-  CamEffectParam: integer;
-  ImageFrame, EffectFrame, DiffFrame: PIplImage;
+  DiffFrame, EffectFrame, ImageFrame, RGBFrame: PIplImage;
 begin
-
-  // params values
-  case Nr_Effect of
-    4: CamEffectParam := 20; // binary image
-    5: CamEffectParam := 2;  // dilate
-    6: CamEffectParam := 60; // threshold
-    7: CamEffectParam := 70; // edges
-    8: CamEffectParam := 11; // gaussian blur
-   10: CamEffectParam := 2; // erode
-   else
-      CamEffectParam := 0;
-  end;
-
   Size  := cvSizeV(Frame.width, Frame.height);
-
   ImageFrame := cvCreateImage(Size, Frame.depth, 1);
   EffectFrame := cvCreateImage(Size, Frame.depth, 1);
   DiffFrame := cvCreateImage (Size, Frame.depth, 1);
   RGBFrame := cvCreateImage(Size, Frame.depth, 3);
-
   case Nr_Effect of
-    1: begin // Grayscale
-         cvCvtColor(Frame, EffectFrame, CV_BGR2GRAY);
-         cvCvtColor(EffectFrame, RGBFrame, CV_GRAY2RGB);
-         Result := RGBFrame;
-       end;
-
-    2: begin // Black & White
-         cvCvtColor(Frame, ImageFrame, CV_BGR2GRAY );
-         cvThreshold(ImageFrame, EffectFrame, 128, 255, CV_THRESH_OTSU);
-         cvCvtColor(EffectFrame, RGBFrame, CV_GRAY2RGB);
-         Result := RGBFrame;
-       end;
-
-    3: begin // Negative
-         cvCvtColor(Frame, RGBFrame, CV_BGR2RGB);
-         cvNot(RGBFrame, RGBFrame);
-         Result := RGBFrame;
-       end;
-
-    4: begin // Binary Image
-
-         //Convert frame to gray and store in image
-         cvCvtColor(Frame, ImageFrame, CV_BGR2GRAY);
-         cvEqualizeHist(ImageFrame, ImageFrame);
-
-         //Copy Image
-         if(LastFrame = nil) then
-           LastFrame := cvCloneImage(ImageFrame);
-
-         //Differences with actual and last image
-         cvAbsDiff(ImageFrame, LastFrame, DiffFrame);
-
-         //threshold image
-         cvThreshold(DiffFrame, EffectFrame, CamEffectParam, 255, 0);
-
-         cvReleaseImage(@LastFrame);
-
-         //Change datas;
-         LastFrame := cvCloneImage(ImageFrame);
-
-         cvCvtColor(EffectFrame, RGBFrame, CV_GRAY2RGB);
-         Result := RGBFrame;
-       end;
-
-    5: begin // Dilate
-         cvDilate(Frame, Frame, nil, CamEffectParam);
-         cvCvtColor(Frame, RGBFrame, CV_BGR2RGB);
-         Result := RGBFrame;
-       end;
-
-    6: begin //threshold
-         cvCvtColor(Frame, ImageFrame, CV_BGR2GRAY);
-         cvThreshold(ImageFrame, EffectFrame, CamEffectParam, 100, 3);
-         cvCvtColor(EffectFrame, RGBFrame, CV_GRAY2RGB);
-         Result := RGBFrame;
-       end;
-
-    7: begin // Edges
-         cvCvtColor(Frame, ImageFrame, CV_BGR2GRAY);
-         cvCanny(ImageFrame, EffectFrame, CamEffectParam, CamEffectParam, 3);
-         cvCvtColor(EffectFrame, RGBFrame, CV_GRAY2RGB);
-         Result := RGBFrame;
-       end;
-
-    8: begin // Gaussian Blur
-         cvSmooth(Frame, Frame, CV_BLUR, CamEffectParam, CamEffectParam);
-         cvCvtColor(Frame, RGBFrame, CV_BGR2RGB);
-         Result := RGBFrame;
-       end;
-
-    9: begin // Equalized
-         cvCvtColor(Frame, ImageFrame, CV_BGR2GRAY);
-         cvEqualizeHist(ImageFrame, EffectFrame);
-         cvCvtColor(EffectFrame, RGBFrame, CV_GRAY2RGB);
-         Result := RGBFrame;
-       end;
-
-    10: begin // Erode
-         cvErode(Frame, Frame, nil, CamEffectParam);
-         cvCvtColor(Frame, RGBFrame, CV_BGR2RGB);
-         Result := RGBFrame;
-       end;
-    {
-    11:begin // Color
-         RGBFrame := cvCreateImage(Size, Frame.depth, 3);
-
-         cvAddS(Frame, CV_RGB(255, 0, 0), Frame);
-         cvCvtColor(Frame, RGBFrame, CV_BGR2RGB);
-         Result := RGBFrame;
-       end;
-
-    12:begin // Value
-         ImageFrame := cvCreateImage(Size, Frame.depth, 1);
-         RGBFrame := cvCreateImage(Size, Frame.depth, 3);
-
-         // Convert from Red-Green-Blue to Hue-Saturation-Value
-         cvCvtColor(Frame, RGBFrame, CV_BGR2HSV );
-
-         // Split hue, saturation and value of hsv on them
-         cvSplit(RGBFrame, nil, nil, ImageFrame, 0);
-         cvCvtColor(ImageFrame, RGBFrame, CV_GRAY2RGB);
-         Result := RGBFrame;
-       end;
-       }
+    1: //grayscale
+      begin
+        cvCvtColor(Frame, EffectFrame, CV_BGR2GRAY);
+        cvCvtColor(EffectFrame, RGBFrame, CV_GRAY2RGB);
+      end;
+    2: //black & white
+      begin
+        cvCvtColor(Frame, ImageFrame, CV_BGR2GRAY );
+        cvThreshold(ImageFrame, EffectFrame, 128, 255, CV_THRESH_OTSU);
+        cvCvtColor(EffectFrame, RGBFrame, CV_GRAY2RGB);
+      end;
+    3: //negative
+      begin
+        cvCvtColor(Frame, RGBFrame, CV_BGR2RGB);
+        cvNot(RGBFrame, RGBFrame);
+      end;
+    4: //binary image
+      begin
+        //Convert frame to gray and store in image
+        cvCvtColor(Frame, ImageFrame, CV_BGR2GRAY);
+        cvEqualizeHist(ImageFrame, ImageFrame);
+        //Copy Image
+        if(LastFrame = nil) then
+          LastFrame := cvCloneImage(ImageFrame);
+        //Differences with actual and last image
+        cvAbsDiff(ImageFrame, LastFrame, DiffFrame);
+        //threshold image
+        cvThreshold(DiffFrame, EffectFrame, 20, 255, 0);
+        cvReleaseImage(@LastFrame);
+        //Change datas;
+        LastFrame := cvCloneImage(ImageFrame);
+        cvCvtColor(EffectFrame, RGBFrame, CV_GRAY2RGB);
+      end;
+    5: //dilate
+      begin
+        cvDilate(Frame, Frame, nil, 2);
+        cvCvtColor(Frame, RGBFrame, CV_BGR2RGB);
+      end;
+    6: //threshold
+      begin
+        cvCvtColor(Frame, ImageFrame, CV_BGR2GRAY);
+        cvThreshold(ImageFrame, EffectFrame, 60, 100, 3);
+        cvCvtColor(EffectFrame, RGBFrame, CV_GRAY2RGB);
+      end;
+    7: //edges
+      begin
+        cvCvtColor(Frame, ImageFrame, CV_BGR2GRAY);
+        cvCanny(ImageFrame, EffectFrame, 70, 70, 3);
+        cvCvtColor(EffectFrame, RGBFrame, CV_GRAY2RGB);
+      end;
+    8: //gaussian blur
+      begin
+        cvSmooth(Frame, Frame, CV_BLUR, 11, 11);
+        cvCvtColor(Frame, RGBFrame, CV_BGR2RGB);
+      end;
+    9: //equalized
+      begin
+        cvCvtColor(Frame, ImageFrame, CV_BGR2GRAY);
+        cvEqualizeHist(ImageFrame, EffectFrame);
+        cvCvtColor(EffectFrame, RGBFrame, CV_GRAY2RGB);
+      end;
+    10: //erode
+      begin
+        cvErode(Frame, Frame, nil, 2);
+        cvCvtColor(Frame, RGBFrame, CV_BGR2RGB);
+      end;
     else
-    begin
-      //normal
       cvCvtColor(Frame, RGBFrame, CV_BGR2RGB);
-      Result := RGBFrame;
-    end;
   end;
-
-  cvReleaseImage(@ImageFrame);
   cvReleaseImage(@DiffFrame);
   cvReleaseImage(@EffectFrame);
-
+  cvReleaseImage(@Frame);
+  cvReleaseImage(@ImageFrame);
+  Result := RGBFrame;
 end;
 
 function TWebcam.FrameAdjust(Frame: PIplImage): PIplImage;
@@ -319,20 +290,16 @@ var
   Size: CvSize;
   BrightValue, SaturationValue, HueValue: integer;
   BrightValueConvt: real;
-  ImageFrame, TmpFrame, HueFrame, SaturationFrame, ValueFrame: PIplImage;
+  ImageFrame, TmpFrame, ValueFrame: PIplImage;
 begin
   Size  := cvSizeV(Frame.width, Frame.height);
 
   ImageFrame := cvCreateImage(Size, Frame.depth, 1);
   TmpFrame := cvCreateImage(Size, Frame.depth, 3);
-
-  HueFrame := cvCreateImage(Size, Frame.depth, 1);
-  SaturationFrame := cvCreateImage(Size, Frame.depth, 1);
   ValueFrame := cvCreateImage(Size, Frame.depth, 1);
 
   BrightValue := Ini.WebcamBrightness;
 
-  // Brightness
   if (BrightValue <> 100) then
   begin
     if (BrightValue > 100) then
@@ -342,62 +309,10 @@ begin
 
     cvAddS(Frame, CV_RGB(BrightValueConvt, BrightValueConvt, BrightValueConvt), Frame);
   end;
-
-  SaturationValue := Ini.WebCamSaturation;
-
-  // Saturation
-  if (SaturationValue <> 100) then
-  begin
-    // Convert from Red-Green-Blue to Hue-Saturation-Value
-//    cvCvtColor(Frame, TmpFrame, CV_BGR2HSV );
-
-    // Split hue, saturation and value of hsv on them
-  //  cvSplit(TmpFrame, nil, ImageFrame, nil, nil);
-    //cvCvtColor(ImageFrame, Frame, CV_GRAY2RGB);
-
-    cvConvertScale(Frame, Frame, 10);
-    //     cvCvtColor(Frame, RGBFrame, CV_BGR2RGB);
-
-  end;
-
-  HueValue := Ini.WebCamHue;
-
-  // Hue
-  if (HueValue <> 180) then
-  begin
-    // Convert from Red-Green-Blue to Hue-Saturation-Value
-    cvCvtColor(Frame, TmpFrame, CV_BGR2RGB );
-
-    // Split hue, saturation and value of hsv on them
-    cvSplit(TmpFrame, HueFrame, SaturationFrame, ValueFrame, nil);
-    //cvCvtColor(ImageFrame, Frame, CV_GRAY2RGB);
-
-    cvMerge(SaturationFrame, HueFrame, ValueFrame, nil, Frame);
-
-    // convert back for displaying
-    //cvCvtColor(TmpFrame, Frame, CV_BGR2RGB);
-  end;
-
   cvReleaseImage(@ImageFrame);
   cvReleaseImage(@TmpFrame);
-
-  cvReleaseImage(@HueFrame);
-  cvReleaseImage(@SaturationFrame);
   cvReleaseImage(@ValueFrame);
-
   Result := Frame;
-
-  {    11:begin // Contrast
-         RGBFrame := cvCreateImage(Size, Frame.depth, 3);
-
-         cvConvertScale(Frame, Frame, CamEffectParam/10);
-         cvCvtColor(Frame, RGBFrame, CV_BGR2RGB);
-         Result := RGBFrame;
-       end;
-       }
-
 end;
-
-//----------
 
 end.

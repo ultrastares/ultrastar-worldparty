@@ -471,7 +471,12 @@ begin
                 Range := 2 - Ini.Difficulty;
 
               // check if the player hit the correct tone within the tolerated range
-              if (Abs(CurrentLineFragment.Tone - CurrentSound.Tone) <= Range) or (CurrentLineFragment.NoteType = ntRap) or (CurrentLineFragment.NoteType = ntRapGolden) then
+              if
+                (Abs(CurrentLineFragment.Tone - CurrentSound.Tone) <= Range)
+                or (CurrentLineFragment.NoteType = ntRap)
+                or (CurrentLineFragment.NoteType = ntRapGolden)
+                or (UIni.Ini.PlayerLevel[PlayerIndex] = 3)
+              then
               begin
                 // adjust the players tone to the correct one
                 // TODO: do we need to do this?
@@ -496,10 +501,8 @@ begin
                 CurNotePoints := (MaxSongPoints / CurrentSong.Lines[CP].ScoreValue) * ScoreFactor[CurrentLineFragment.NoteType];
 
                 case CurrentLineFragment.NoteType of
-                  ntNormal:    CurrentPlayer.Score       := CurrentPlayer.Score       + CurNotePoints;
-                  ntGolden:    CurrentPlayer.ScoreGolden := CurrentPlayer.ScoreGolden + CurNotePoints;
-                  ntRap:       CurrentPlayer.Score       := CurrentPlayer.Score       + CurNotePoints;
-                  ntRapGolden: CurrentPlayer.ScoreGolden := CurrentPlayer.ScoreGolden + CurNotePoints;
+                  ntNormal, ntRap: CurrentPlayer.Score := CurrentPlayer.Score + CurNotePoints;
+                  ntGolden, ntRapGolden: CurrentPlayer.ScoreGolden := CurrentPlayer.ScoreGolden + CurNotePoints;
                 end;
 
                 // a problem if we use floor instead of round is that a score of

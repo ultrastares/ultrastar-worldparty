@@ -1,5 +1,5 @@
 ﻿UltraStar WorldParty
-Copyright (C) 2010-2021 by the following:
+Copyright (C) 2009-2024 by the following:
 
 "Zup3r_vock"
 "Daniel20"
@@ -9,9 +9,12 @@ Copyright (C) 2010-2021 by the following:
 
 Translations:
 ------------
-Hungarian: Warez^XTS
-Italian:   skream
-French:    ctariel
+French:     ctariel
+Galician:   aveican
+German:     ReneSchimmelpfennig
+Hungarian:  Warez^XTS
+Italian:    skream
+Portuguese: airBN
 
 If you have contributed to this project then you deserve to be on this
 list.  Contact us and we'll add you.

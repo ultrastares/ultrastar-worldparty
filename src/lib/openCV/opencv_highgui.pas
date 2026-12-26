@@ -319,7 +319,7 @@ implementation
 
 const
   {$IF Defined(MSWINDOWS)}
-    DLL_HIGHGUI='highgui210.dll';//'opencv_highgui231.dll';
+    DLL_HIGHGUI='opencv_highgui2413.dll';
   {$ELSEIF Defined(DARWIN)}
     DLL_HIGHGUI='libopencv_highgui.dylib';
   {$ELSEIF Defined(UNIX)}

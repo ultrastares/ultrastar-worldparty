@@ -322,7 +322,7 @@ implementation
 
 const
   {$IF Defined(MSWINDOWS)}
-    DLL_CV='cv210.dll';
+    DLL_CV='opencv_imgproc2413.dll';
   {$ELSEIF Defined(DARWIN)}
     DLL_CV='libopencv_imgproc.dylib';
   {$ELSEIF Defined(UNIX)}

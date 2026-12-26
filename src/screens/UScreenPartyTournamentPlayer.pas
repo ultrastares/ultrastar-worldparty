@@ -38,12 +38,13 @@ uses
   UMusic,
   UFiles,
   UPartyTournament,
+  UScreenPartyPlayerBase,
   SysUtils,
   ULog,
   UThemes;
 
 type
-  TScreenPartyTournamentPlayer = class(TMenu)
+  TScreenPartyTournamentPlayer = class(TScreenPartyPlayerBase)
     private
       SelectPlayers: cardinal;
 
@@ -209,6 +210,7 @@ begin
       end;
 
     SDLK_RETURN:
+      if Self.SaveMicrophones() then
       begin
         UpdatePartyTournament;
         FadeTo(@ScreenPartyTournamentOptions, SoundLib.Start);
@@ -222,6 +224,7 @@ begin
       begin
         AudioPlayback.PlaySound(SoundLib.Option);
         InteractInc;
+        Self.ChangeMicrophone();
 
         UpdateInterface;
       end;
@@ -229,6 +232,7 @@ begin
       begin
         AudioPlayback.PlaySound(SoundLib.Option);
         InteractDec;
+        Self.ChangeMicrophone();
 
         UpdateInterface;
       end;
@@ -236,6 +240,8 @@ begin
 end;
 
 constructor TScreenPartyTournamentPlayer.Create;
+var
+  I: integer;
 begin
   inherited Create;
 
@@ -244,6 +250,11 @@ begin
   Theme.PartyTournamentPlayer.SelectPlayers.oneItemOnly := true;
   Theme.PartyTournamentPlayer.SelectPlayers.showArrows := true;
   SelectPlayers := AddSelectSlide(Theme.PartyTournamentPlayer.SelectPlayers, CountPlayer, ITournamentPlayers);
+  for I := 0 to High(Theme.PartyTournamentPlayer.SelectMicrophones) do //only two players sing at the same time
+  begin
+    Theme.PartyTournamentPlayer.SelectMicrophones[I].Text := ULanguage.Language.Translate('C_MICROPHONE') + ' ' + IntToStr(I + 1);
+    Self.AddMicrophone(I, Theme.PartyTournamentPlayer.SelectMicrophones[I], Theme.PartyTournamentPlayer.MicrophonesTexts[I]);
+  end;
 
   AddButton(Theme.PartyTournamentPlayer.Player1Name);
   AddButton(Theme.PartyTournamentPlayer.Player2Name);
@@ -281,6 +292,7 @@ begin
   for I := 0 to 5 do
     Button[I].Text[0].Text := Ini.Name[I];
 
+  Self.AssignMicrophones(Length(Theme.PartyTournamentPlayer.SelectMicrophones));
   UpdateInterface;
 
 end;

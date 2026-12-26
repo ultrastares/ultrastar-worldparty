@@ -62,16 +62,16 @@ implementation
 
 uses
   dglOpenGL,
+  UAvatars,
   UGraphic,
   UNote,
   UIni,
   USongs,
   ULanguage,
   UParty,
-  UScreenPlayerSelector,
   UScreenSong,
   UScreenPartyOptions,
-  UScreenJukeboxPlaylist,
+  UScreenJukebox,
   UScreenOptions,
   UScreenStatMain,
   UScreenAbout,
@@ -83,6 +83,7 @@ const
 function TScreenMain.ParseInput(PressedKey: Cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean;
 var
   Screen: PMenu;
+  I: integer;
 begin
   Result := true;
   if (PressedDown) then
@@ -104,7 +105,13 @@ begin
             begin
               if Self.CheckSongs() then
               begin
-                UGraphic.ScreenSong.Mode := smNormal;
+                if UGraphic.ScreenSong.Mode <> smNormal then
+                begin
+                  UGraphic.ScreenSong.Mode := smNormal;
+                  for I := 0 to UIni.IMaxPlayerCount - 1 do
+                    UIni.Ini.SingColor[I] := UIni.Ini.PlayerColor[I];
+                  UAvatars.GetAvatarsList().LoadConfig();
+                end;
                 Screen := @UGraphic.ScreenSong;
               end;
             end;
@@ -121,13 +128,25 @@ begin
             end;
             2: //jukebox
             begin
-              if not Assigned(UGraphic.ScreenJukeboxPlaylist) then //load the screens only the first time
-                UGraphic.ScreenJukeboxPlaylist := TScreenJukeboxPlaylist.Create();
-
               if Self.CheckSongs() then
-                Screen := @UGraphic.ScreenJukeboxPlaylist;
+              begin
+                if not Assigned(UGraphic.ScreenJukebox) then //load the screens only the first time
+                  UGraphic.ScreenJukebox := TScreenJukebox.Create();
+
+                if UGraphic.ScreenJukebox.LoadSongs() then
+                  Screen := @UGraphic.ScreenJukebox
+                else
+                  UGraphic.ScreenPopupError.ShowPopup(ULanguage.Language.Translate('PARTY_MODE_JUKEBOX_NO_SONGS'));
+              end;
             end;
-            3: //stats
+            3: //about
+            begin
+              if not Assigned(UGraphic.ScreenAbout) then //load the screens only the first time
+                UGraphic.ScreenAbout := TScreenAbout.Create();
+
+              Screen := @UGraphic.ScreenAbout;
+            end;
+            4: //stats
             begin
               if not Assigned(UGraphic.ScreenStatMain) then //load the screens only the first time
                 UGraphic.ScreenStatMain := TScreenStatMain.Create();
@@ -135,22 +154,15 @@ begin
               if Self.CheckSongs() then
                 Screen := @UGraphic.ScreenStatMain;
             end;
-            4: //options
+            5: //options
             begin
               if not Assigned(UGraphic.ScreenOptions) then //load the screens only the first time
                 UGraphic.ScreenOptions := TScreenOptions.Create();
 
               Screen := @UGraphic.ScreenOptions;
             end;
-            5: //exit
+            6: //exit
               Result := false;
-            6: //about
-            begin
-              if not Assigned(UGraphic.ScreenAbout) then //load the screens only the first time
-                UGraphic.ScreenAbout := TScreenAbout.Create();
-
-              Screen := @UGraphic.ScreenAbout;
-            end;
           end;
           if Result and Assigned(Screen) then
             Self.FadeTo(Screen, UMusic.SoundLib.Start);
@@ -190,11 +202,11 @@ begin
   AddButton(Theme.Main.ButtonMulti);
   AddButton(Theme.Main.ButtonJukebox);
 
+  AddButton(Theme.Main.ButtonAbout);
   AddButton(Theme.Main.ButtonStat);
   AddButton(Theme.Main.ButtonOptions);
   AddButton(Theme.Main.ButtonExit);
 
-  AddButton(Theme.Main.ButtonAbout);
   Interaction := 0;
   Self.ReturnToSongScreenAfterLoadSongs := false;
 end;
@@ -270,7 +282,8 @@ begin
   if USongs.Songs.GetLoadProgress().Finished then
   begin
     UIni.Ini.Load();
-    FreeAndNil(USongs.CatSongs);
+    UNote.CurrentSong := nil;
+    FreeAndNil(USongs.CatSongs); //before songs because it checks them to free the categories
     FreeAndNil(USongs.Songs);
     USongs.CatSongs := TCatSongs.Create();
     USongs.Songs := TSongs.Create();
