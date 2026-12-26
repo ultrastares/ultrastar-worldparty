@@ -109,12 +109,16 @@ begin
       Path := UPathUtils.AvatarsPath.Append(FileInfo.Name);
       Avatar.MD5 := MD5Print(MD5File(Path.ToNative()));
       Avatar.Texture := UTexture.Texture.LoadTexture(Path);
+      Avatar.Texture.Shared := true;
       Self.Avatars.Add(Avatar);
       Inc(I);
     end;
   end;
   for I := 1 to UIni.IMaxPlayerCount do
+  begin
     Self.AvatarPlayerNoTextures[I] := UTexture.Texture.LoadTexture(USkins.Skin.GetTextureFileName('NoAvatar_P' + IntToStr(I)), TEXTURE_TYPE_TRANSPARENT, $FFFFFF);
+    Self.AvatarPlayerNoTextures[I].Shared := true;
+  end;
 
   Self.LoadConfig();
 end;

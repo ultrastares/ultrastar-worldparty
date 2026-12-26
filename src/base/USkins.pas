@@ -162,6 +162,7 @@ begin
   end;
   Textures.Free();
   SkinIni.Free();
+  SkinBase.Free();
 end;
 
 function TSkin.GetTextureFileName(TextureName: string): IPath;

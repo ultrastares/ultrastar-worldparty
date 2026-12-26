@@ -1331,6 +1331,7 @@ type
     ThemeIni: TMemIniFile;
     LastThemeBasic:   TThemeBasic;
     procedure CreateThemeObjects();
+    procedure FreeThemeObjects();
     function SectionExists(const Section: string): boolean;
     procedure SetInheritance(const Section: string);
     procedure ReadProperty(const Section: string; const Identifier: string; const Default: integer; var Field: integer);
@@ -1669,6 +1670,7 @@ begin
   if Themes[ThemeNum].FileName.IsFile() then
   begin
     Result := true;
+    FreeAndNil(Self.ThemeIni);
     Self.ThemeIni := TMemIniFile.Create(Self.Themes[ThemeNum].FileName.ToNative());
     begin //deleted previous if asking for theme name because don't have sense now
       Skin.Color := sColor;
@@ -3407,8 +3409,55 @@ begin
   ThemeLoadStatic (Song.InfoMessageBG, 'Song' + prefix + 'InfoMessageBG');
 end;
 
+{ Free the objects of the previous theme, if any }
+procedure TTheme.FreeThemeObjects();
+begin
+  Self.LastThemeBasic := nil;
+  FreeAndNil(Self.Loading);
+  FreeAndNil(Self.Main);
+  FreeAndNil(Self.PlayerSelector);
+  FreeAndNil(Self.Song);
+  FreeAndNil(Self.Sing);
+  FreeAndNil(Self.Jukebox);
+  FreeAndNil(Self.AboutMain);
+  FreeAndNil(Self.Developers);
+  FreeAndNil(Self.Score);
+  FreeAndNil(Self.Top10);
+  FreeAndNil(Self.Options);
+  FreeAndNil(Self.OptionsGeneral);
+  FreeAndNil(Self.OptionsGraphics);
+  FreeAndNil(Self.OptionsSound);
+  FreeAndNil(Self.OptionsLyrics);
+  FreeAndNil(Self.OptionsThemes);
+  FreeAndNil(Self.OptionsMicrophones);
+  FreeAndNil(Self.OptionsAdvanced);
+  FreeAndNil(Self.OptionsNetwork);
+  FreeAndNil(Self.OptionsWebcam);
+  FreeAndNil(Self.OptionsProfiles);
+  FreeAndNil(Self.OptionsSongdirs);
+  FreeAndNil(Self.ErrorPopup);
+  FreeAndNil(Self.CheckPopup);
+  FreeAndNil(Self.InsertUserPopup);
+  FreeAndNil(Self.SendScorePopup);
+  FreeAndNil(Self.ScoreDownloadPopup);
+  FreeAndNil(Self.SongMenu);
+  FreeAndNil(Self.PartyNewRound);
+  FreeAndNil(Self.PartyWin);
+  FreeAndNil(Self.PartyScore);
+  FreeAndNil(Self.PartyOptions);
+  FreeAndNil(Self.PartyPlayer);
+  FreeAndNil(Self.PartyRounds);
+  FreeAndNil(Self.PartyTournamentPlayer);
+  FreeAndNil(Self.PartyTournamentOptions);
+  FreeAndNil(Self.PartyTournamentRounds);
+  FreeAndNil(Self.PartyTournamentWin);
+  FreeAndNil(Self.StatMain);
+  FreeAndNil(Self.StatDetail);
+end;
+
 procedure TTheme.CreateThemeObjects();
 begin
+  Self.FreeThemeObjects();
   Self.Loading := TThemeLoading.Create();
   Self.Main := TThemeMain.Create();
   Self.PlayerSelector := TThemePlayerSelector.Create();

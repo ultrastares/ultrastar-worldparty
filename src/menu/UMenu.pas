@@ -233,6 +233,8 @@ begin
     Text[I].Free;
   for I := 0 to High(Statics) do
     Statics[I].Free;
+  for I := 0 to High(StaticsList) do
+    StaticsList[I].Free;
 
   Background.Free;
 

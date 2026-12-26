@@ -722,6 +722,7 @@ begin
   FreeAndNil(ScreenMain);
   FreeAndNil(ScreenPlayerSelector);
   FreeAndNil(ScreenSong);
+  FreeAndNil(ScreenSing);
   FreeAndNil(ScreenScore);
   FreeAndNil(ScreenOptions);
   FreeAndNil(ScreenOptionsGeneral);

@@ -628,30 +628,16 @@ end;
 
 
 destructor TButton.Destroy;
+var
+  I: integer;
 begin
-  {if (FadeTex.TexNum > 0) then
-  begin
-    glDeleteTextures(1, PGLuint(@FadeTex.TexNum));
-    FadeTex.TexNum := 0;
-  end;
+  for I := 0 to High(Self.Text) do
+    Self.Text[I].Free;
 
-  if (Texture.TexNum > 0) then
-  begin
-    glDeleteTextures(1, PGLuint(@Texture.TexNum));
-    Texture.TexNum := 0;
-  end;
-
-  if (Texture2.TexNum > 0) then
-  begin
-    glDeleteTextures(1, PGLuint(@Texture2.TexNum));
-    Texture2.TexNum := 0;
-  end;
-
-  if (DeSelectTexture.TexNum > 0) then
-  begin
-    glDeleteTextures(1, PGLuint(@DeSelectTexture.TexNum));
-    DeSelectTexture.TexNum := 0;
-  end;}
+  UTexture.Texture.UnLoadTexture(Self.FadeTex);
+  UTexture.Texture.UnLoadTexture(Self.Texture);
+  UTexture.Texture.UnLoadTexture(Self.Texture2);
+  UTexture.Texture.UnLoadTexture(Self.DeSelectTexture);
   inherited;
 end;
 

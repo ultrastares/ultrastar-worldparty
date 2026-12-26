@@ -182,6 +182,7 @@ type
       SongIndex:    integer; //Index of Song that is playing since UScreenScore...
 
       constructor Create; override;
+      destructor Destroy; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean; override;
       function ParseMouse(MouseButton: integer; BtnDown: boolean; X, Y: integer): boolean; override;
       function Draw: boolean; override;
@@ -649,6 +650,12 @@ begin
       Self.SkipTo(B);
     end;
   end;
+end;
+
+destructor TScreenSong.Destroy();
+begin
+  UTexture.Texture.UnLoadTexture(Self.DefaultCover);
+  inherited;
 end;
 
 constructor TScreenSong.Create();
