@@ -191,12 +191,12 @@ begin
   case Self.Playlist of
     0: //all
       begin
-        UGraphic.ScreenSong.Refresh(UIni.Ini.Sorting, false, false);
+        UGraphic.ScreenSong.Refresh(UIni.Ini.Sorting, false);
         Self.SelectsS[Self.SelectPlayListItems].Visible := false;
       end;
     1: //playlist
       begin
-        UGraphic.ScreenSong.Refresh(UIni.Ini.Sorting, false, false);
+        UGraphic.ScreenSong.Refresh(UIni.Ini.Sorting, false);
         if Length(UPlaylist.PlaylistMan.Playlists) > 0 then
         begin
           SetLength(Self.PlayListItemsStrings, Length(UPlaylist.PlaylistMan.Playlists));
@@ -209,7 +209,7 @@ begin
         end;
       end;
     else //categories
-      UGraphic.ScreenSong.Refresh(Self.Playlist - 2, true, false);
+      UGraphic.ScreenSong.Refresh(Self.Playlist - 2, true);
       SetLength(Self.PlayListItemsStrings, 0);
       for I := 0 to High(USongs.CatSongs.Song) do
         if USongs.CatSongs.Song[I].Main then

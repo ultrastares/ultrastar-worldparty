@@ -112,7 +112,7 @@ type
 
   TCatSongs = class
     private
-      ShowDuets: boolean;
+      ShowDuets: integer;
       ShowCategories: boolean;
       Sorting: integer;
       VisibleSongs: integer;
@@ -129,7 +129,7 @@ type
       function FindVisibleIndex(Index: integer): integer; //find the index of a song in the subset of all visible songs
       function GetVisibleSongs(): integer; //returns number of visible songs
       function IsFilterApplied(): boolean; //returns if some filter has been applied to song list
-      function Refresh(Sort: integer; Categories: boolean; Duets: boolean): boolean; //sets sorting, show or not songs in categories and/or duets refreshing songs array
+      function Refresh(Sort: integer; Categories: boolean; Duets: integer): boolean; //sets sorting, show or not songs in categories and/or duets refreshing songs array
       function SetFilter(FilterStr: UTF8String; Filter: TSongFilter = sfAll): cardinal;
       function ShowCategory(Index: integer): integer; //show songs of a category
       procedure ShowPlaylist(Index: integer); //show songs of a playlist
@@ -434,7 +434,7 @@ end;
 
 constructor TCatSongs.Create();
 begin
-  Self.ShowDuets := true;
+  Self.ShowDuets := 2;
   Self.ShowCategories := false;
   Self.Sorting := -1;
   Self.VisibleSongs := 0;
@@ -567,9 +567,10 @@ begin
 end;
 
 {* Sets sorting, show or not songs in categories and/or duets refreshing songs array *}
-function TCatSongs.Refresh(Sort: integer; Categories: boolean; Duets: boolean): boolean;
+function TCatSongs.Refresh(Sort: integer; Categories: boolean; Duets: integer): boolean;
 var
   I: integer;
+  DuetAudios: TStringList;
   NewSong, NewCategory: TSong;
   CurCategory, CategoryName, tmpCategory: UTF8String;
 begin
@@ -588,10 +589,21 @@ begin
     CurCategory := '';
     Self.ClearSongs();
     NewCategory := nil;
+    DuetAudios := TStringList.Create();
+    DuetAudios.Duplicates := dupIgnore;
+    DuetAudios.Sorted := true;
+    if Self.ShowDuets = 1 then //find the songs with duet version to hide the normal one
+      for I := 0 to Songs.SongList.Count - 1 do
+        if TSong(Songs.SongList[I]).isDuet then
+          DuetAudios.Add(TSong(Songs.SongList[I]).Path.Append(TSong(Songs.SongList[I]).Mp3).ToUTF8());
+
     for I := 0 to Songs.SongList.Count - 1 do
     begin
       NewSong := TSong(Songs.SongList[I]);
-      if Self.ShowDuets or (not NewSong.isDuet) then //add a new song
+      if //add a new song
+        (NewSong.isDuet and (Self.ShowDuets > 0))
+        or ((not NewSong.isDuet) and ((DuetAudios.Count = 0) or (DuetAudios.IndexOf(NewSong.Path.Append(NewSong.Mp3).ToUTF8()) = -1)))
+      then
       begin
         Inc(Self.VisibleSongs);
         if Self.ShowCategories then
@@ -660,6 +672,7 @@ begin
         Self.Song[Self.VisibleSongs - 1] := NewSong;
       end;
     end;
+    DuetAudios.Free();
     UPlaylist.PlayListMan.LoadPlayLists();
   end;
 end;
@@ -726,7 +739,7 @@ begin
     for I := 0 to High(Self.Song) do
     begin
       Self.Song[I].Visible := (Self.ShowCategories and Self.Song[I].Main)
-        or ((not Self.ShowCategories) and (not Self.Song[I].Main) and (Self.ShowDuets or (not Self.Song[I].IsDuet)));
+        or ((not Self.ShowCategories) and (not Self.Song[I].Main) and ((Self.ShowDuets > 0) or (not Self.Song[I].IsDuet)));
 
       if Self.Song[I].Visible then
         Inc(Result);

@@ -327,6 +327,7 @@ type
   TSortingType = (sEdition, sGenre, sLanguage, sFolder, sTitle, sArtist, sYear, sDecade, sRecents, sLastAdded);
 
 const
+  IShowDuets:         array[0..2] of UTF8String  = ('Off', 'On', 'Both versions');
   IShowScores:        array[0..2] of UTF8String  = ('Off', 'When exists', 'On');
   IScreens:           array[0..1] of UTF8String  = ('1', '2');
   IFullScreen:        array[0..2] of UTF8String  = ('Off', 'On', 'Borderless');
@@ -1023,7 +1024,7 @@ begin
   SongMenu := ReadArrayIndex(ISongMenuMode, IniFile, 'General', 'SongMenu', Ord(smChessboard));
 
   // Tabs
-  ShowDuets := Self.ReadArrayIndex(Switch, IniFile, 'General', 'ShowDuets', 1);
+  ShowDuets := Self.ReadArrayIndex(IShowDuets, IniFile, 'General', 'ShowDuets', 1);
   Self.Tabs := Self.ReadArrayIndex(Switch, IniFile, 'General', 'Tabs', 0);
   Self.FindUnsetMedley := ReadArrayIndex(Switch, IniFile, 'General', 'FindUnsetMedley', 0);
 
@@ -1198,7 +1199,7 @@ begin
   // Language
   IniFile.WriteString('General', 'Language', ILanguage[Language]);
 
-  IniFile.WriteString('General', 'ShowDuets', Switch[Self.ShowDuets]);
+  IniFile.WriteString('General', 'ShowDuets', IShowDuets[Self.ShowDuets]);
   // Tabs
   IniFile.WriteString('General', 'Tabs', Switch[Tabs]);
 

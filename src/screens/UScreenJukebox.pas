@@ -2479,7 +2479,7 @@ var
   I, Count: integer;
   AudioFile, PreviousAudioFile: UTF8String;
 begin
-  UGraphic.ScreenSong.Refresh(UIni.Ini.Sorting, false, false);
+  UGraphic.ScreenSong.Refresh(UIni.Ini.Sorting, false);
   SetLength(Self.AllSongs, Length(CatSongs.Song));
   Count := 0;
   PreviousAudioFile := '';

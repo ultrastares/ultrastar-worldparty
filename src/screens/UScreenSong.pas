@@ -193,7 +193,7 @@ type
       procedure SetSubselection(Id: integer; Filter: TSongFilter); overload;
       procedure SetSubselection(Id: UTF8String = ''; Filter: TSongFilter = sfAll); overload;
       procedure SkipTo(Target: cardinal; Force: boolean = false);
-      procedure Refresh(Sort: integer; Categories: boolean; Duets: boolean);
+      procedure Refresh(Sort: integer; Categories: boolean; Duets: integer = 0);
       function FreeListMode: boolean;
       procedure SelectRandomSong(RandomCategory: boolean = false);
       procedure ColorizeJokers;
@@ -1425,7 +1425,7 @@ begin
   Self.Text[Self.SearchText].Visible := Visible;
   if Visible then
   begin
-    Self.Refresh(UIni.Ini.Sorting, UIni.Ini.Tabs = 1, (UIni.Ini.Players > 0) and (UIni.Ini.ShowDuets = 1));
+    Self.Refresh(UIni.Ini.Sorting, UIni.Ini.Tabs = 1, IfThen(UNote.PlayersPlay > 1, UIni.Ini.ShowDuets, 0));
     if (UIni.Ini.Tabs = 1) and (CatSongs.CatNumShow = -1) then //fix scroll on show and when enter after on first time with a category selected in the middle of the list
       Self.SetSubselection();
 
@@ -1808,7 +1808,7 @@ begin
   end;
 end;
 
-procedure TScreenSong.Refresh(Sort: integer; Categories: boolean; Duets: boolean);
+procedure TScreenSong.Refresh(Sort: integer; Categories: boolean; Duets: integer = 0);
 var
   I, B: integer;
 begin
