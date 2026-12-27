@@ -106,7 +106,6 @@ type
     removeVoice: boolean;
     fShowWebcam: boolean;
 
-    Act_Level: integer;
     Act_MD5Song: string;
 
     MedleyStart, MedleyEnd: real;
@@ -778,7 +777,6 @@ begin
 
   // Send Score
   Act_MD5Song := CurrentSong.MD5;
-  Act_Level := Ini.PlayerLevel[0];
 
   // start timer
   CountSkipTimeSet;
@@ -1579,11 +1577,10 @@ begin
         Send := false;
         TotalScore := player[PlayerIndex - 1].ScoreInt + player[PlayerIndex - 1].ScoreLineInt + player[PlayerIndex - 1].ScoreGoldenInt;
         if
-          (UIni.Ini.PlayerLevel[PlayerIndex] <> 3)
-          and (UDatabase.DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoMode = 1)
+          (UDatabase.DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoMode = 1)
           and (UDatabase.DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoPlayer = PlayerIndex - 1)
         then
-          case (Act_Level) of
+          case UIni.Ini.PlayerLevel[PlayerIndex - 1] of //training level is never sent
             0: Send := (TotalScore >= DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoScoreEasy);
             1: Send := (TotalScore >= DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoScoreMedium);
             2: Send := (TotalScore >= DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoScoreHard);
@@ -1600,7 +1597,7 @@ begin
           SendInfo.ScoreLineInt := player[PlayerIndex - 1].ScoreLineInt;
           SendInfo.ScoreGoldenInt := player[PlayerIndex - 1].ScoreGoldenInt;
           SendInfo.MD5Song := Act_MD5Song;
-          SendInfo.Level := Act_Level;
+          SendInfo.Level := UIni.Ini.PlayerLevel[PlayerIndex - 1];
           SendInfo.Name := player[PlayerIndex - 1].Name;
 
           SendStatus := DllMan.WebsiteSendScore(SendInfo);
@@ -1639,11 +1636,10 @@ begin
         Save := false;
         TotalScore := player[PlayerIndex - 1].ScoreInt + player[PlayerIndex - 1].ScoreLineInt + player[PlayerIndex - 1].ScoreGoldenInt;
         if
-          (UIni.Ini.PlayerLevel[PlayerIndex] <> 3)
-          and (UDataBase.DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoMode = 2)
+          (UDataBase.DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoMode = 2)
           and (UDataBase.DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoPlayer = PlayerIndex - 1)
         then
-          case (Act_Level) of
+          case UIni.Ini.PlayerLevel[PlayerIndex - 1] of //training level is never sent
             0: Save := (TotalScore >= DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoScoreEasy);
             1: Save := (TotalScore >= DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoScoreMedium);
             2: Save := (TotalScore >= DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoScoreHard);
@@ -1660,7 +1656,7 @@ begin
           SendInfo.ScoreLineInt := player[PlayerIndex - 1].ScoreLineInt;
           SendInfo.ScoreGoldenInt := player[PlayerIndex - 1].ScoreGoldenInt;
           SendInfo.MD5Song := Act_MD5Song;
-          SendInfo.Level := Act_Level;
+          SendInfo.Level := UIni.Ini.PlayerLevel[PlayerIndex - 1];
           SendInfo.Name := player[PlayerIndex - 1].Name;
 
           WebName := DataBase.NetworkUser[IndexWeb].Website;
