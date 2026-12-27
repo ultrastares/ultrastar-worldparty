@@ -402,7 +402,7 @@ const
   IColor:             array[0..9] of UTF8String = ('Blue', 'Green', 'Pink', 'Red', 'DarkViolet', 'Orange', 'Yellow', 'Magenta', 'Brown', 'Black');
   IJukeboxTimebarMode:    array[0..2] of UTF8String = ('Current', 'Remaining', 'Total');
   IJukeboxOrderMode:      array[0..9] of UTF8String = ('Edition', 'Genre', 'Language', 'Folder', 'Title', 'Artist', 'Year', 'Decade', 'Recents', 'LastAdded');
-  ITopScores:          array[0..1] of UTF8String = ('All', 'Player');
+  ITopScores:          array[0..1] of UTF8String = ('All players', 'Player');
   IOnSongClick:        array[0..2] of UTF8String = ('Sing', 'Select Players', 'Open Menu');
   sStartSing = 0;
   sSelectPlayer = 1;
@@ -1138,7 +1138,7 @@ begin
   Self.LineBonus := ReadArrayIndex(Switch, IniFile, 'Advanced', 'LineBonus', 1);
   Self.PartyPopup := ReadArrayIndex(Switch, IniFile, 'Advanced', 'PartyPopup', IGNORE_INDEX, 'On');
   Self.SingScores := ReadArrayIndex(Switch, IniFile, 'Advanced', 'SingScores', IGNORE_INDEX, 'Off');
-  TopScores := ReadArrayIndex(ITopScores, IniFile, 'Advanced', 'TopScores', IGNORE_INDEX, 'All');
+  TopScores := ReadArrayIndex(ITopScores, IniFile, 'Advanced', 'TopScores', IGNORE_INDEX, 'All players');
 
   // SyncTo
   SyncTo := ReadArrayIndex(ISyncTo, IniFile, 'Advanced', 'SyncTo', Ord(stMusic));
