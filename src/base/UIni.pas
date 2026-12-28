@@ -238,7 +238,7 @@ type
       ProfilesNames: array [0..MaxProfiles] of UTF8String;
       ProfilesColors: array [0..MaxProfiles] of integer;
       ProfilesLevels: array [0..MaxProfiles] of integer;
-      ProfilesAvatars: array [0..MaxProfiles] of integer;
+      ProfilesAvatars: array [0..MaxProfiles] of string;
       // default encoding for texts (lyrics, song-name, ...)
       DefaultEncoding: TEncoding;
 
@@ -262,7 +262,7 @@ type
         Names: array of UTF8String;
         Colors: array of integer;
         Levels: array of integer;
-        Avatars: array of integer
+        Avatars: array of string
       );
       procedure SaveTeamColors();
       procedure SaveShowWebScore();
@@ -1165,7 +1165,7 @@ begin
         ProfilesNames[I] := Profile[0];
         ProfilesColors[I] := StrToInt(Profile[1]);
         ProfilesLevels[I] := StrToInt(Profile[2]);
-        ProfilesAvatars[I] := StrToInt(Profile[3]);
+        ProfilesAvatars[I] := Profile[3];
       end
   end;
 
@@ -1434,7 +1434,7 @@ procedure TIni.SaveProfiles(
   Names: array of UTF8String;
   Colors: array of integer;
   Levels: array of integer;
-  Avatars: array of integer
+  Avatars: array of string
 );
 var
   IniFile: TIniFile;
@@ -1450,13 +1450,13 @@ begin
         Names[I] := '';
         Colors[I] := Self.GetDefaultPlayerColor(0) - 1;
         Levels[I] := 0;
-        Avatars[I] := 0;
+        Avatars[I] := '';
       end;
       Self.ProfilesNames[I] := Names[I];
       Self.ProfilesColors[I] := Colors[I];
       Self.ProfilesLevels[I] := Levels[I];
       Self.ProfilesAvatars[I] := Avatars[I];
-      IniFile.WriteString('Profiles', 'Profile' + IntToStr(I + 1), Names[I] + '|' + IntToStr(Colors[I]) + '|' + IntToStr(Levels[I]) + '|' + IntToStr(Avatars[I]));
+      IniFile.WriteString('Profiles', 'Profile' + IntToStr(I + 1), Names[I] + '|' + IntToStr(Colors[I]) + '|' + IntToStr(Levels[I]) + '|' + Avatars[I]);
     end;
     IniFile.Free();
   end;

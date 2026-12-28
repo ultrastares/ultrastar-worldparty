@@ -433,12 +433,12 @@ begin
   begin
     if (UIni.Ini.ProfilesColors[P] < 0) or (UIni.Ini.ProfilesColors[P] >= Length(UIni.PlayerColors)) or
        (UIni.Ini.ProfilesLevels[P] < 0) or (UIni.Ini.ProfilesLevels[P] > High(UIni.IDifficulty)) or
-       (UIni.Ini.ProfilesAvatars[P] < 0) or (UIni.Ini.ProfilesAvatars[P] > High(Self.PlayerAvatarButton)) then
+       ((UIni.Ini.ProfilesAvatars[P] <> '') and (Self.GetAvatarIndex(UIni.Ini.ProfilesAvatars[P]) = 0)) then
       ULog.Log.LogWarn('Profile contains unavailable values: ' + IntToStr(P + 1), 'TScreenPlayerSelector.LoadProfile');
     Self.Names[Self.PlayerIndex] := UIni.Ini.ProfilesNames[P];
     Self.Num[Self.PlayerIndex] := EnsureRange(UIni.Ini.ProfilesColors[P] + 1, 1, Length(UIni.PlayerColors));
     Self.Levels[Self.PlayerIndex] := EnsureRange(UIni.Ini.ProfilesLevels[P], 0, High(UIni.IDifficulty));
-    Self.PlayerAvatars[Self.PlayerIndex] := EnsureRange(UIni.Ini.ProfilesAvatars[P], 0, High(Self.PlayerAvatarButton));
+    Self.PlayerAvatars[Self.PlayerIndex] := Self.GetAvatarIndex(UIni.Ini.ProfilesAvatars[P]);
   end;
   Self.RefreshProfile();
   Self.SkipTo(Self.PlayerAvatars[Self.PlayerIndex]);
@@ -457,7 +457,7 @@ begin
       and (Self.Names[Self.PlayerIndex] = UIni.Ini.ProfilesNames[Profile - 1])
       and (Self.Num[Self.PlayerIndex] = EnsureRange(UIni.Ini.ProfilesColors[Profile - 1] + 1, 1, Length(UIni.PlayerColors)))
       and (Self.Levels[Self.PlayerIndex] = EnsureRange(UIni.Ini.ProfilesLevels[Profile - 1], 0, High(UIni.IDifficulty)))
-      and (Self.PlayerAvatars[Self.PlayerIndex] = EnsureRange(UIni.Ini.ProfilesAvatars[Profile - 1], 0, High(Self.PlayerAvatarButton)))
+      and (Self.PlayerAvatars[Self.PlayerIndex] = Self.GetAvatarIndex(UIni.Ini.ProfilesAvatars[Profile - 1]))
     then
     begin
       Found := Profile;
@@ -505,7 +505,7 @@ end;
 
 procedure TScreenPlayerSelector.OnShow;
 var
-  I, J: integer;
+  I: integer;
 begin
   inherited;
 
@@ -533,9 +533,7 @@ begin
         Self.Names[I] := UIni.Ini.Name[I];
       Self.Num[I] := EnsureRange(UIni.Ini.PlayerColor[I], 1, Length(UIni.PlayerColors));
       Self.Levels[I] := EnsureRange(UIni.Ini.PlayerLevel[I], 0, High(UIni.IDifficulty));
-      for J := 1 to High(Self.PlayerAvatarButtonMD5) do
-        if UIni.Ini.PlayerAvatar[I] = Self.PlayerAvatarButtonMD5[J] then
-          Self.PlayerAvatars[I] := J;
+      Self.PlayerAvatars[I] := Self.GetAvatarIndex(UIni.Ini.PlayerAvatar[I]);
       Self.UpdateProfileOptions();
       Self.CheckProfile();
     end;

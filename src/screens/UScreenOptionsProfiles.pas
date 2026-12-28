@@ -74,7 +74,7 @@ begin
   if Self.ParseAvatarMouse(MouseButton, BtnDown, MouseX, MouseY, 4, AvatarClicked) then
   begin
     if AvatarClicked then
-      Self.Avatars[Self.ProfileIndex] := Self.AvatarTarget;
+      Self.Avatars[Self.ProfileIndex] := Self.PlayerAvatarButtonMD5[Self.AvatarTarget];
     Exit(true);
   end;
   Result := inherited ParseMouse(MouseButton, BtnDown, X, Y);
@@ -119,7 +119,7 @@ begin
           4:
             begin
               Self.MoveAvatar(PressedKey = SDLK_RIGHT);
-              Self.Avatars[Self.ProfileIndex] := Self.AvatarTarget;
+              Self.Avatars[Self.ProfileIndex] := Self.PlayerAvatarButtonMD5[Self.AvatarTarget];
             end
           else if Self.Interaction in [0, 2, 3] then
           begin
@@ -198,12 +198,9 @@ begin
   Self.Button[Self.PlayerName].Text[1].Text := Self.Names[Self.ProfileIndex];
   Self.SelectsS[Self.PlayerColor].SetSelectOpt(Self.Colors[Self.ProfileIndex]);
   Self.SelectsS[Self.PlayerSelectLevel].SetSelectOpt(Self.Levels[Self.ProfileIndex]);
-  if (Self.Avatars[Self.ProfileIndex] < 0) or (Self.Avatars[Self.ProfileIndex] >= Length(Self.PlayerAvatarButton)) then
-  begin
-    ULog.Log.LogWarn('Avatar index is no longer available for profile ' + IntToStr(Self.ProfileIndex + 1), 'TScreenOptionsProfiles.RefreshProfile');
-    Self.Avatars[Self.ProfileIndex] := 0;
-  end;
-  Self.SkipTo(Self.Avatars[Self.ProfileIndex]);
+  Self.SkipTo(Self.GetAvatarIndex(Self.Avatars[Self.ProfileIndex]));
+  if (Self.AvatarTarget = 0) and (Self.Avatars[Self.ProfileIndex] <> '') then
+    ULog.Log.LogWarn('Avatar is no longer available for profile ' + IntToStr(Self.ProfileIndex + 1), 'TScreenOptionsProfiles.RefreshProfile');
   Self.PlayerColorButton(Self.Colors[Self.ProfileIndex] + 1);
   Col := UThemes.GetPlayerLightColor(Self.Colors[Self.ProfileIndex] + 1);
   Self.SelectsS[Self.Profile].SBGColR:= Col.R;
