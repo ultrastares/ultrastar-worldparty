@@ -82,6 +82,7 @@ type
 
   TVisualizerOption      = (voOff, voWhenNoVideo, voWhenNoVideoAndImage, voOn);
   TBackgroundMusicOption = (bmoOff, bmoOn);
+  TRandomSongFilter = (rsfNoDuets, rsfNoRap, rsfNoOld, rsfNoOwnLanguage, rsfOwnLanguageEnglish, rsfNotSung);
   TSongMenuMode = (smRoulette, smChessboard, smCarousel, smSlotMachine, smSlide, smList, smCompactList, smMosaic, smAllSongs); //smAllSongs is not an option, it has its own button in the main menu
 
   TIni = class
@@ -131,6 +132,7 @@ type
       SongMenu:       integer;
       ShowDuets:      integer;
       Tabs:           integer;
+      RandomSongFilters: array[TRandomSongFilter] of integer; //0 is off, for rsfNoOld is the index of IRandomSongYears
       AllSongs:       boolean; //the view of all songs is shown instead of the selected song menu, it is not saved
       Sorting:        integer;
       ShowScores:     integer;
@@ -306,6 +308,7 @@ type
       function GetFreePlayerColor(ColorIndex, Current, Step: integer; const UsedColors: array of integer): integer;
       { Return the translated names of all sorting options }
       function GetSortingNames(): TUTF8StringDynArray;
+      procedure SaveRandomSongFilters();
       { Song menu to use, the view of all songs is always sorted by artist and without categories }
       function GetSongMenu(): TSongMenuMode;
       function GetSongSorting(): integer;
@@ -399,6 +402,9 @@ const
     ('Black', '000000')
   );
   DefaultPlayerColorNames: array[0..IMaxPlayerCount - 1] of UTF8String = ('DodgerBlue', 'Red', 'LimeGreen', 'Yellow', 'Magenta', 'Orange');
+
+  IRandomSongYears: array[0..4] of integer = (0, 1980, 1990, 2000, 2010);
+  RandomSongFilterNames: array[TRandomSongFilter] of string = ('NoDuets', 'NoRap', 'MinYear', 'NoOwnLanguage', 'OnlyOwnLanguageEnglish', 'NotSung');
 
   //for lyric colors
   ILine:                      array[0..2] of UTF8String = ('Sing', 'Top', 'Bottom');
@@ -995,6 +1001,7 @@ var
   LanguageIsoCode: integer;
   Lang, FallbackLang: string;
   Profile: TStringDynArray;
+  Filter: TRandomSongFilter;
 begin
   GamePath := Platform.GetGameUserPath;
 
@@ -1198,6 +1205,20 @@ begin
   WebCamBrightness := ReadArrayIndex(IWebcamBrightness, IniFile, 'Webcam', 'Brightness', IGNORE_INDEX, '0');
   WebCamEffect := IniFile.ReadInteger('Webcam', 'Effect', 0);
 
+  for Filter in TRandomSongFilter do
+  begin
+    Self.RandomSongFilters[Filter] := Max(0, IniFile.ReadInteger('RandomSong', RandomSongFilterNames[Filter], 0));
+    if Filter <> rsfNoOld then
+      Self.RandomSongFilters[Filter] := Min(1, Self.RandomSongFilters[Filter])
+    else
+    begin
+      I := High(IRandomSongYears);
+      while (I > 0) and (IRandomSongYears[I] <> Self.RandomSongFilters[Filter]) do
+        Dec(I);
+      Self.RandomSongFilters[Filter] := I;
+    end;
+  end;
+
   for I := 0 to MaxProfiles do
   begin
       ProfilesColors[I] := Self.GetDefaultPlayerColor(0) - 1;
@@ -1365,6 +1386,23 @@ begin
     On e :Exception do begin
       Log.LogWarn('Saving InputDeviceConfig failed: ' + e.Message, 'UIni.Save');
     end;
+  end;
+end;
+
+procedure TIni.SaveRandomSongFilters();
+var
+  IniFile: TIniFile;
+  Filter: TRandomSongFilter;
+begin
+  if not Filename.IsReadOnly() then
+  begin
+    IniFile := TIniFile.Create(Filename.ToNative);
+    for Filter in TRandomSongFilter do
+      if Filter = rsfNoOld then
+        IniFile.WriteInteger('RandomSong', RandomSongFilterNames[Filter], IRandomSongYears[Self.RandomSongFilters[Filter]])
+      else
+        IniFile.WriteInteger('RandomSong', RandomSongFilterNames[Filter], Self.RandomSongFilters[Filter]);
+    IniFile.Free();
   end;
 end;
 

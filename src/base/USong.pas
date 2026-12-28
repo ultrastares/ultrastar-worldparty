@@ -137,6 +137,7 @@ type
     isDuet: boolean;
     DuetNames:  array of UTF8String; // duet singers name
     hasRap: boolean;
+    NotesCount, RapNotesCount: integer;
 
     Score: array[0..3] of array of TScore;
 
@@ -153,6 +154,8 @@ type
 
     constructor Create(); overload;
     constructor Create(const aFileName : IPath); overload;
+    function HasLanguage(const Languages: TUTF8StringDynArray; All: boolean): boolean;
+    function IsRapSong(): boolean;
     function Analyse(DuetChange: boolean = false): boolean;
     procedure SetMedleyMode();
   end;
@@ -304,6 +307,41 @@ begin
   Self.DuetNames[1] := 'P2';
 end;
 
+{ Songs that are mostly rapped. Many of them don't use the rap notes, so the genre is also checked }
+function TSong.IsRapSong(): boolean;
+var
+  Name, Part: string;
+begin
+  if (Self.RapNotesCount > 0) and (Self.RapNotesCount * 3 >= Self.NotesCount * 2) then
+    Exit(true);
+
+  for Part in LowerCase(Self.Genre).Split([',', ';', '/', '&']) do
+    for Name in TStringArray.Create('rap', 'hip hop', 'hip-hop', 'hiphop') do
+      if EndsStr(Name, Trim(Part)) then //by example pop-rap, but not rap rock
+        Exit(true);
+
+  Result := false;
+end;
+
+{ Check if any language of the song is in the list (All = false) or if all of them are (All = true) }
+function TSong.HasLanguage(const Languages: TUTF8StringDynArray; All: boolean): boolean;
+var
+  I: integer;
+  Found: boolean;
+  Part: UTF8String;
+begin
+  for Part in SplitUTF8String(Self.Language, [',', ';', '/', '&']) do
+  begin
+    Found := false;
+    for I := 0 to High(Languages) do
+      Found := Found or UTF8StartsText(Languages[I], Part);
+
+    if Found <> All then
+      Exit(Found);
+  end;
+  Result := All;
+end;
+
 function TSong.DecodeFilename(Filename: RawByteString): IPath;
 begin
   Result := UPath.Path(DecodeStringUTF8(Filename, Encoding));
@@ -419,6 +457,8 @@ begin
       Exit;
     end;
 
+    Self.NotesCount := 0;
+    Self.RapNotesCount := 0;
     SetLength(Lines, 0); //very important to delete previous and speed up load
     if (CurLine[1] = 'P') then
     begin
@@ -476,8 +516,12 @@ begin
         ':', '*', 'F', 'R', 'G': //notes
           begin
             // sets the rap icon if the song has rap notes
+            Inc(Self.NotesCount);
             if(Param0 in ['R', 'G']) then
+            begin
               Self.hasRap := true;
+              Inc(Self.RapNotesCount);
+            end;
 
             Param1 := ParseLyricIntParam(CurLine, LinePos);
             Param2 := ParseLyricIntParam(CurLine, LinePos);

@@ -925,6 +925,10 @@ type
     TextArtist: TThemeText;
     TextTitle: TThemeText;
     TextDetails: TThemeText;
+    TextCount: TThemeText;
+    ButtonsFilters: array[TRandomSongFilter] of TThemeButton;
+    StaticFilterOff: TThemeStatic; //the position of both is relative to each button
+    StaticFilterOn: TThemeStatic;
     ButtonSing: TThemeButton;
     ButtonRoll: TThemeButton;
     ButtonExit: TThemeButton;
@@ -1676,6 +1680,7 @@ end;
 function TTheme.LoadTheme(ThemeNum: integer; sColor: integer): boolean;
 var
   I, J:    integer;
+  RandomSongFilter: TRandomSongFilter;
 begin
   Result := false;
 
@@ -2295,6 +2300,11 @@ begin
       Self.ThemeLoadButton(Self.RandomSong.ButtonSing, 'RandomSongButtonSing');
       Self.ThemeLoadButton(Self.RandomSong.ButtonRoll, 'RandomSongButtonRoll');
       Self.ThemeLoadButton(Self.RandomSong.ButtonExit, 'RandomSongButtonExit');
+      Self.ThemeLoadText(Self.RandomSong.TextCount, 'RandomSongTextCount');
+      for RandomSongFilter in TRandomSongFilter do
+        Self.ThemeLoadButton(Self.RandomSong.ButtonsFilters[RandomSongFilter], 'RandomSongButtonFilter' + IntToStr(Ord(RandomSongFilter) + 1));
+      Self.ThemeLoadStatic(Self.RandomSong.StaticFilterOff, 'RandomSongStaticFilterOff');
+      Self.ThemeLoadStatic(Self.RandomSong.StaticFilterOn, 'RandomSongStaticFilterOn');
 
       //Options Players
       Self.ThemeLoadBasic(Self.OptionsPlayers, 'OptionsPlayers');

@@ -25,6 +25,13 @@ Translating texts:
 3. Wildcards:
 -----------------------
 
+LANGUAGE_SONG_NAMES:
+  Names of your language in the #LANGUAGE tag of the songs, separated by commas. The value of LANGUAGE is always included
+
+SING_RANDOM_SONG_NO_LANGUAGE, SING_RANDOM_SONG_LANGUAGE_ENGLISH:
+  Format:
+    %s Value of LANGUAGE
+
 STAT_OVERVIEW_INTRO:
   Format:
     %0:d Ultrastar Version

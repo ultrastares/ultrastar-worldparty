@@ -67,6 +67,9 @@ const
  *}
 function SplitString(const Str: string; MaxCount: integer = 0; Separators: TSysCharSet = SepWhitespace; RemoveEmpty: boolean = true): TStringDynArray;
 
+{ Like SplitString, but keeps UTF-8 and removes the spaces around each part }
+function SplitUTF8String(const Str: UTF8String; Separators: TSysCharSet): TUTF8StringDynArray;
+
 function StringInArray(const Value: string; Strings: array of string): Boolean;
 
 function StringDeleteFromArray(var InArray: TIntegerDynArray; const InIndex: integer): Boolean; overload;
@@ -187,6 +190,29 @@ begin
     end;
     SetLength(InStrings, Length(InStrings) - 1);
   end;
+end;
+
+function SplitUTF8String(const Str: UTF8String; Separators: TSysCharSet): TUTF8StringDynArray;
+var
+  I, First, Last: integer;
+begin
+  SetLength(Result, 0);
+  First := 1;
+  for I := 1 to Length(Str) + 1 do
+    if (I > Length(Str)) or (Str[I] in Separators) then
+    begin
+      Last := I - 1;
+      while (First <= Last) and (Str[First] = ' ') do
+        Inc(First);
+      while (First <= Last) and (Str[Last] = ' ') do
+        Dec(Last);
+      if First <= Last then
+      begin
+        SetLength(Result, Length(Result) + 1);
+        Result[High(Result)] := Copy(Str, First, Last - First + 1);
+      end;
+      First := I + 1;
+    end;
 end;
 
 function SplitString(const Str: string; MaxCount: integer; Separators: TSysCharSet; RemoveEmpty: boolean): TStringDynArray;
