@@ -926,6 +926,9 @@ type
     TextTitle: TThemeText;
     TextDetails: TThemeText;
     TextCount: TThemeText;
+    TextSearch: TThemeText;
+    TextPosition: TThemeText;
+    ButtonOption: TThemeButton; //first option of the list of a filter, the others are below it
     ButtonsFilters: array[TRandomSongFilter] of TThemeButton;
     StaticFilterOff: TThemeStatic; //the position of both is relative to each button
     StaticFilterOn: TThemeStatic;
@@ -2301,6 +2304,9 @@ begin
       Self.ThemeLoadButton(Self.RandomSong.ButtonRoll, 'RandomSongButtonRoll');
       Self.ThemeLoadButton(Self.RandomSong.ButtonExit, 'RandomSongButtonExit');
       Self.ThemeLoadText(Self.RandomSong.TextCount, 'RandomSongTextCount');
+      Self.ThemeLoadText(Self.RandomSong.TextSearch, 'RandomSongTextSearch');
+      Self.ThemeLoadText(Self.RandomSong.TextPosition, 'RandomSongTextPosition');
+      Self.ThemeLoadButton(Self.RandomSong.ButtonOption, 'RandomSongButtonOption');
       for RandomSongFilter in TRandomSongFilter do
         Self.ThemeLoadButton(Self.RandomSong.ButtonsFilters[RandomSongFilter], 'RandomSongButtonFilter' + IntToStr(Ord(RandomSongFilter) + 1));
       Self.ThemeLoadStatic(Self.RandomSong.StaticFilterOff, 'RandomSongStaticFilterOff');

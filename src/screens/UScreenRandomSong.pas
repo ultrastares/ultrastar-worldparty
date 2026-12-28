@@ -29,7 +29,7 @@ interface
 
 uses
   Classes,
-  UCommon,
+  SysUtils,
   UIni,
   UMenu,
   UMusic,
@@ -37,6 +37,12 @@ uses
   UTexture;
 
 type
+  TRandomSongOption = record
+    Value: UTF8String; //to save it in the options
+    Text: UTF8String;
+    Songs: integer; //number of songs that fit it and the other filters
+  end;
+
   { Suggest a random song to sing it or to roll the dice again }
   TScreenRandomSong = class(TMenu)
     private
@@ -49,17 +55,37 @@ type
       CurrentVideo: IVideo;
       VideoTime: real; //for the fade between cover and video
       DefaultCover: TTexture;
-      OwnLanguages, OwnLanguagesEnglish: TUTF8StringDynArray; //names of the language of the game in the songs, the second one also with English
-      SungSongs: TStringList; //only filled if its filter is enabled
+      SungSongs: TStringList;
       FittingSongs: integer; //number of songs that fit the filters
       CoverStatic, ArtistText, TitleText, DetailsText, CountText: integer;
       FilterButtons, FilterOnStatics, FilterOffStatics: array[TRandomSongFilter] of integer;
       SingButton, RollButton, ExitButton: integer; //interactions
-      procedure ChangeFilter(Filter: TRandomSongFilter);
+      ListVisible: boolean; //list with the options of a filter
+      ListFilter: TRandomSongFilter;
+      ListTop: integer; //first option shown
+      ListSearch: UTF8String;
+      Options: array of TRandomSongOption; //all options of the filter
+      FoundOptions: array of integer; //options that fit the search
+      OptionButton: integer; //interaction of the first option, the others are the next ones
+      SearchText, PositionText: integer;
+      procedure AddOption(const Songs: array of TSong; const Value: UTF8String; OnlyWithSongs: boolean = false);
+      procedure AddSortedOptions(const Songs: array of TSong; Values: TStrings);
+      procedure ChooseOption(Index: integer);
+      procedure CloseList();
       procedure FillSongList();
+      function FitsFilter(CheckedSong: TSong; Filter: TRandomSongFilter; const Value: UTF8String): boolean;
       function FitsFilters(CheckedSong: TSong): boolean;
+      function GetFilterText(Filter: TRandomSongFilter; const Value: UTF8String): UTF8String;
+      function GetLanguages(const Name: string): TStringArray;
+      procedure GetYears(const Value: string; out First, Last: integer);
       function NextSong(): TSong;
+      procedure OpenList(Filter: TRandomSongFilter);
+      procedure ParseListInput(PressedKey: cardinal; CharCode: UCS4Char);
       procedure Roll();
+      procedure SearchOptions(const Search: UTF8String);
+      procedure SelectOption(Index: integer);
+      procedure SetListVisible(Visible: boolean);
+      procedure ShowOptions();
       procedure ShowSong(NewSong: TSong);
       procedure Sing();
       procedure StartPreview();
@@ -71,6 +97,7 @@ type
       destructor Destroy; override;
       function Draw: boolean; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean; override;
+      function ParseMouse(MouseButton: integer; BtnDown: boolean; X, Y: integer): boolean; override;
       procedure OnShow; override;
       procedure OnHide; override;
   end;
@@ -82,11 +109,13 @@ uses
   Math,
   sdl2,
   StrUtils,
-  SysUtils,
+  TextGL,
+  UCommon,
   UDataBase,
   UDisplay,
   UGraphic,
   ULanguage,
+  UMenuText,
   USkins,
   USongs,
   UThemes,
@@ -99,10 +128,32 @@ const
   ROLL_STEP_INCREMENT = 14;
   VIDEO_FADE = 0.8; //seconds
   FILTERS_PER_ROW = 3;
+  LIST_ROWS = 9;
+  LIST_ROW_SPACING = 4;
+  HELP_TEXT = 1; //index of the theme text with the help of the space bar
+
+{ Cut a text if it is too long for the space }
+procedure SetShortText(TextControl: TText; Value: UTF8String; Width: real);
+var
+  I: integer;
+begin
+  TextGL.SetFontStyle(TextControl.Style);
+  TextGL.SetFontSize(TextControl.Size);
+  if TextGL.glTextWidth(Value) > Width then
+  begin
+    I := LengthUTF8(Value);
+    while (I > 0) and (TextGL.glTextWidth(UTF8Copy(Value, 1, I) + '...') > Width) do
+      Dec(I);
+    Value := UTF8Copy(Value, 1, I) + '...';
+  end;
+  TextControl.Text := Value;
+end;
 
 constructor TScreenRandomSong.Create;
 var
   Filter: TRandomSongFilter;
+  I: integer;
+  OptionTheme: TThemeButton;
 
   function AddFilterStatic(Static: TThemeStatic; const Button: TThemeButton): integer;
   begin
@@ -136,6 +187,16 @@ begin
     Self.FilterOffStatics[Filter] := AddFilterStatic(UThemes.Theme.RandomSong.StaticFilterOff, UThemes.Theme.RandomSong.ButtonsFilters[Filter]);
     Self.FilterOnStatics[Filter] := AddFilterStatic(UThemes.Theme.RandomSong.StaticFilterOn, UThemes.Theme.RandomSong.ButtonsFilters[Filter]);
   end;
+  Self.SearchText := Self.AddText(UThemes.Theme.RandomSong.TextSearch);
+  Self.PositionText := Self.AddText(UThemes.Theme.RandomSong.TextPosition);
+  OptionTheme := UThemes.Theme.RandomSong.ButtonOption;
+  for I := 1 to LIST_ROWS do
+  begin
+    Self.AddButton(OptionTheme);
+    OptionTheme.Y := OptionTheme.Y + OptionTheme.H + LIST_ROW_SPACING;
+  end;
+  Self.OptionButton := Length(Self.Interactions) - LIST_ROWS;
+  Self.SetListVisible(false);
   Self.SungSongs := TStringList.Create();
   Self.SungSongs.Sorted := true; //to find them faster
   Self.SungSongs.Duplicates := dupIgnore;
@@ -159,6 +220,12 @@ begin
   if not PressedDown then
     Exit;
 
+  if Self.ListVisible then
+  begin
+    Self.ParseListInput(PressedKey, CharCode);
+    Exit;
+  end;
+
   FirstFilter := Self.FilterButtons[Low(TRandomSongFilter)];
   LastFilter := Self.FilterButtons[High(TRandomSongFilter)];
 
@@ -173,7 +240,7 @@ begin
       else if Self.Interaction = Self.ExitButton then
         Self.FadeTo(@UGraphic.ScreenMain, UMusic.SoundLib.Back)
       else
-        Self.ChangeFilter(TRandomSongFilter(Self.Interaction - FirstFilter));
+        Self.OpenList(TRandomSongFilter(Self.Interaction - FirstFilter));
     SDLK_SPACE, SDLK_R, SDLK_F4: //F4 is also the random song of the song selection
       Self.Roll();
     SDLK_RIGHT:
@@ -201,6 +268,61 @@ begin
   end;
 end;
 
+{ Keys while the list of a filter is open }
+procedure TScreenRandomSong.ParseListInput(PressedKey: cardinal; CharCode: UCS4Char);
+var
+  Index: integer;
+begin
+  Index := -1;
+  if Self.Interaction >= Self.OptionButton then //the mouse could be over a filter
+    Index := Self.ListTop + Self.Interaction - Self.OptionButton;
+
+  case PressedKey of
+    SDLK_ESCAPE:
+      Self.CloseList();
+    SDLK_BACKSPACE:
+      if Self.ListSearch = '' then
+        Self.CloseList()
+      else
+        Self.SearchOptions(UTF8Copy(Self.ListSearch, 1, LengthUTF8(Self.ListSearch) - 1));
+    SDLK_RETURN:
+      if Index > -1 then
+        Self.ChooseOption(Index)
+      else if Self.Interaction = Self.FilterButtons[Self.ListFilter] then
+        Self.CloseList()
+      else
+        Self.OpenList(TRandomSongFilter(Self.Interaction - Self.FilterButtons[Low(TRandomSongFilter)]));
+    SDLK_DOWN:
+      Self.SelectOption(IfThen(Index < High(Self.FoundOptions), Index + 1));
+    SDLK_UP:
+      Self.SelectOption(IfThen(Index > 0, Index - 1, High(Self.FoundOptions)));
+    SDLK_PAGEDOWN:
+      Self.SelectOption(Index + LIST_ROWS);
+    SDLK_PAGEUP:
+      Self.SelectOption(Max(0, Index - LIST_ROWS));
+    SDLK_HOME:
+      Self.SelectOption(0);
+    SDLK_END:
+      Self.SelectOption(High(Self.FoundOptions));
+    else
+      if UUnicodeUtils.IsPrintableChar(CharCode) and ((CharCode <> Ord(' ')) or (Self.ListSearch <> '')) and (LengthUTF8(Self.ListSearch) < 25) then
+        Self.SearchOptions(Self.ListSearch + UUnicodeUtils.UCS4ToUTF8String(CharCode));
+  end;
+end;
+
+{ Scroll the list with the wheel }
+function TScreenRandomSong.ParseMouse(MouseButton: integer; BtnDown: boolean; X, Y: integer): boolean;
+begin
+  if Self.ListVisible and BtnDown and ((MouseButton = SDL_BUTTON_WHEELDOWN) or (MouseButton = SDL_BUTTON_WHEELUP)) then
+  begin
+    Self.ListTop := Max(0, Min(Self.ListTop + IfThen(MouseButton = SDL_BUTTON_WHEELDOWN, 3, -3), Length(Self.FoundOptions) - LIST_ROWS));
+    Self.ShowOptions();
+    Result := true;
+  end
+  else
+    Result := inherited ParseMouse(MouseButton, BtnDown, X, Y);
+end;
+
 procedure TScreenRandomSong.OnShow;
 begin
   inherited;
@@ -208,6 +330,7 @@ begin
   UGraphic.ScreenSong.PrepareSing();
   UGraphic.ScreenSong.RefreshSongs();
   Self.CurrentVideo := nil;
+  Self.SetListVisible(false);
   Self.UpdateFilters();
   if //keep the song after choose players or microphones to sing it
     Assigned(Self.Song)
@@ -228,13 +351,259 @@ begin
   UMusic.AudioPlayback.SetVolume(1.0);
 end;
 
-{ Switch a filter and choose another song if the current one doesn't fit now }
-procedure TScreenRandomSong.ChangeFilter(Filter: TRandomSongFilter);
+{ Open the list with the options of a filter. The number of songs of each one considers the other filters }
+procedure TScreenRandomSong.OpenList(Filter: TRandomSongFilter);
+var
+  CheckedSong: TSong;
+  I, J, Decade, FirstYear, LastYear: integer;
+  Key, Own, Part, SavedValue: string;
+  Keys: array of string;
+  Names: TStringList;
+  Songs: array of TSong;
 begin
   UMusic.AudioPlayback.PlaySound(UMusic.SoundLib.Option);
-  UIni.Ini.RandomSongFilters[Filter] := (UIni.Ini.RandomSongFilters[Filter] + 1)
-    mod IfThen(Filter = rsfNoOld, Length(UIni.IRandomSongYears), 2);
+  SavedValue := UIni.Ini.RandomSongFilters[Filter];
+  UIni.Ini.RandomSongFilters[Filter] := '';
+  I := 0;
+  SetLength(Songs, Length(USongs.CatSongs.Song));
+  for CheckedSong in USongs.CatSongs.Song do
+    if not CheckedSong.Main and Self.FitsFilters(CheckedSong) then
+    begin
+      Songs[I] := CheckedSong;
+      Inc(I);
+    end;
+  SetLength(Songs, I);
+  UIni.Ini.RandomSongFilters[Filter] := SavedValue;
+
+  Self.ListFilter := Filter;
+  SetLength(Self.Options, 0);
+  Self.AddOption(Songs, '');
+  Names := TStringList.Create();
+  Names.Sorted := true;
+  Names.Duplicates := dupIgnore;
+  case Filter of
+    rsfDuets:
+    begin
+      Self.AddOption(Songs, '!Duets');
+      Self.AddOption(Songs, 'Duets');
+    end;
+    rsfGenre:
+    begin
+      Self.AddOption(Songs, '!Rap');
+      Self.AddOption(Songs, 'Rap');
+      for CheckedSong in Songs do
+        for Part in string(CheckedSong.Genre).Split(USong.GENRE_SEPARATORS) do
+          if (Trim(Part) <> '') and not AnsiMatchText(Trim(Part), ['Unknown', 'Rap']) then
+            Names.Add(Trim(Part));
+      Self.AddSortedOptions(Songs, Names);
+    end;
+    rsfYears:
+    begin
+      for Part in TStringArray.Create('1980-', '1990-', '2000-', '2010-', '-1979', '-1999') do
+        Self.AddOption(Songs, Part);
+      FirstYear := MaxInt;
+      LastYear := 0;
+      for CheckedSong in Songs do
+        if CheckedSong.Year > 0 then
+        begin
+          FirstYear := Min(FirstYear, CheckedSong.Year);
+          LastYear := Max(LastYear, CheckedSong.Year);
+        end;
+      for Decade := FirstYear div 10 to LastYear div 10 do
+        Self.AddOption(Songs, Format('%d-%d', [Decade * 10, Decade * 10 + 9]), true);
+    end;
+    rsfLanguage:
+    begin
+      Own := Self.GetLanguages('')[0];
+      Self.AddOption(Songs, '!' + Own);
+      Self.AddOption(Songs, Own);
+      if Own <> 'English' then
+      begin
+        Self.AddOption(Songs, Own + '+English');
+        Self.AddOption(Songs, 'English');
+        Self.AddOption(Songs, '!English');
+      end;
+      for CheckedSong in Songs do
+        if not CheckedSong.HasLanguage(Concat(Self.GetLanguages(''), TStringArray.Create('English', 'Unknown')), true) then
+          for Part in string(CheckedSong.Language).Split([',', ';', '/', '&', '(']) do
+            if not AnsiMatchText(Trim(Part), Concat(Self.GetLanguages(''), TStringArray.Create('', 'English', 'Unknown'))) then
+              Names.Add(Trim(Part));
+      Self.AddSortedOptions(Songs, Names);
+    end;
+    rsfArtist:
+    begin
+      SetLength(Keys, Length(Songs)); //there are too many artists to use the filter for each one
+      for I := 0 to High(Songs) do
+      begin
+        Names.Add(Trim(Songs[I].Artist));
+        Keys[I] := USong.GetArtistKey(Songs[I].Artist);
+      end;
+      SetLength(Self.Options, Names.Count + 1);
+      for I := 1 to Names.Count do
+      begin
+        Self.Options[I].Value := Names[I - 1];
+        Self.Options[I].Text := Names[I - 1];
+        Self.Options[I].Songs := 0;
+        Key := USong.GetArtistKey(Names[I - 1]);
+        for J := 0 to High(Keys) do
+          if Pos(Key, Keys[J]) > 0 then
+            Inc(Self.Options[I].Songs);
+      end;
+    end;
+    rsfSung:
+    begin
+      Self.AddOption(Songs, '!Sung');
+      Self.AddOption(Songs, 'Sung');
+    end;
+  end;
+  Names.Free();
+
+  Self.SetListVisible(true);
+  Self.SearchOptions('');
+  for I := 0 to High(Self.Options) do
+    if Self.Options[I].Value = SavedValue then
+      Self.SelectOption(I);
+end;
+
+procedure TScreenRandomSong.AddOption(const Songs: array of TSong; const Value: UTF8String; OnlyWithSongs: boolean = false);
+var
+  I, Total: integer;
+begin
+  Total := 0;
+  for I := 0 to High(Songs) do
+    if Self.FitsFilter(Songs[I], Self.ListFilter, Value) then
+      Inc(Total);
+
+  if OnlyWithSongs and (Total = 0) then
+    Exit;
+
+  SetLength(Self.Options, Length(Self.Options) + 1);
+  Self.Options[High(Self.Options)].Value := Value;
+  Self.Options[High(Self.Options)].Text := Self.GetFilterText(Self.ListFilter, Value);
+  Self.Options[High(Self.Options)].Songs := Total;
+end;
+
+{ Add only the options with songs, first the ones with more songs }
+procedure TScreenRandomSong.AddSortedOptions(const Songs: array of TSong; Values: TStrings);
+var
+  First, I, J: integer;
+  Option: TRandomSongOption;
+  Value: string;
+begin
+  First := Length(Self.Options);
+  for Value in Values do
+    Self.AddOption(Songs, Value, true);
+
+  for I := First + 1 to High(Self.Options) do
+  begin
+    Option := Self.Options[I];
+    J := I - 1;
+    while (J >= First) and (Self.Options[J].Songs < Option.Songs) do
+    begin
+      Self.Options[J + 1] := Self.Options[J];
+      Dec(J);
+    end;
+    Self.Options[J + 1] := Option;
+  end;
+end;
+
+{ Show only the options that contain the text, first the ones that start with it }
+procedure TScreenRandomSong.SearchOptions(const Search: UTF8String);
+var
+  I, Step, Total: integer;
+  Starts: boolean;
+begin
+  Self.ListSearch := Search;
+  SetLength(Self.FoundOptions, Length(Self.Options));
+  Total := 0;
+  for Step := 1 to 2 do
+    for I := 0 to High(Self.Options) do
+    begin
+      Starts := (Search = '') or UTF8StartsText(Search, Self.Options[I].Value) or UTF8StartsText(Search, Self.Options[I].Text);
+      if ((Step = 1) and Starts) or ((Step = 2) and not Starts and UTF8ContainsText(Self.Options[I].Text, Search)) then
+      begin
+        Self.FoundOptions[Total] := I;
+        Inc(Total);
+      end;
+    end;
+  SetLength(Self.FoundOptions, Total);
+  Self.ListTop := 0;
+  Self.SelectOption(0);
+end;
+
+{ Select an option of the list and scroll to it if it is needed }
+procedure TScreenRandomSong.SelectOption(Index: integer);
+begin
+  Index := Min(Index, High(Self.FoundOptions));
+  Self.ListTop := Max(Min(Self.ListTop, Index), Index - LIST_ROWS + 1);
+  Self.ListTop := Max(0, Self.ListTop);
+  Self.ShowOptions();
+  Self.Interaction := IfThen(Index < 0, Self.FilterButtons[Self.ListFilter], Self.OptionButton + Index - Self.ListTop);
+end;
+
+{ Refresh the visible part of the list }
+procedure TScreenRandomSong.ShowOptions();
+var
+  I: integer;
+begin
+  for I := 0 to LIST_ROWS - 1 do
+    with Self.Button[Self.OptionButton + I] do
+    begin
+      Visible := Self.ListTop + I <= High(Self.FoundOptions);
+      if Visible then
+      begin
+        Text[1].Text := IntToStr(Self.Options[Self.FoundOptions[Self.ListTop + I]].Songs);
+        SetShortText(Text[0], Self.Options[Self.FoundOptions[Self.ListTop + I]].Text, Text[1].X - Text[0].X - 50);
+      end;
+    end;
+
+  Self.Text[Self.SearchText].Text := IfThen(Self.ListSearch = '', ULanguage.Language.Translate('SING_RANDOM_SONG_SEARCH'), Self.ListSearch);
+  Self.Text[Self.SearchText].Visible := (Self.ListSearch <> '') or (Length(Self.Options) > LIST_ROWS);
+  Self.Text[Self.PositionText].Text := Format(
+    '%d - %d / %d',
+    [Min(Self.ListTop + 1, Length(Self.FoundOptions)), Min(Self.ListTop + LIST_ROWS, Length(Self.FoundOptions)), Length(Self.FoundOptions)]
+  );
+  Self.Text[Self.PositionText].Visible := Self.Text[Self.SearchText].Visible;
+end;
+
+{ Change between the song and the list with the options of a filter, both are in the same place }
+procedure TScreenRandomSong.SetListVisible(Visible: boolean);
+var
+  I: integer;
+begin
+  Self.ListVisible := Visible;
+  for I := 0 to LIST_ROWS - 1 do
+    Self.Button[Self.OptionButton + I].Visible := Visible;
+  Self.Text[Self.SearchText].Visible := Visible;
+  Self.Text[Self.PositionText].Visible := Visible;
+  Self.Text[HELP_TEXT].Visible := not Visible;
+  Self.Text[Self.ArtistText].Visible := not Visible;
+  Self.Text[Self.TitleText].Visible := not Visible;
+  Self.Text[Self.CountText].Visible := not Visible;
+  Self.Button[Self.SingButton].Visible := not Visible;
+  Self.Button[Self.RollButton].Visible := not Visible;
+  Self.Button[Self.ExitButton].Visible := not Visible;
+end;
+
+procedure TScreenRandomSong.CloseList();
+begin
+  UMusic.AudioPlayback.PlaySound(UMusic.SoundLib.Back);
+  Self.SetListVisible(false);
+  Self.Interaction := Self.FilterButtons[Self.ListFilter];
+end;
+
+{ Save the option of the filter and roll again if the current song doesn't fit it }
+procedure TScreenRandomSong.ChooseOption(Index: integer);
+begin
+  if Self.Options[Self.FoundOptions[Index]].Songs = 0 then
+  begin
+    UGraphic.ScreenPopupError.ShowPopup(ULanguage.Language.Translate('SING_RANDOM_SONG_NO_MATCH'));
+    Exit;
+  end;
+
+  UIni.Ini.RandomSongFilters[Self.ListFilter] := Self.Options[Self.FoundOptions[Index]].Value;
   UIni.Ini.SaveRandomSongFilters();
+  Self.CloseList();
   Self.UpdateFilters();
   SetLength(Self.SongList, 0);
   if (Self.FittingSongs > 0) and (not Assigned(Self.Song) or not Self.FitsFilters(Self.Song)) then
@@ -243,43 +612,19 @@ end;
 
 { Refresh the buttons of the filters and the number of songs that fit them }
 procedure TScreenRandomSong.UpdateFilters();
-const
-  TEXTS: array[TRandomSongFilter] of string = ('NO_DUETS', 'NO_RAP', 'NO_OLD', 'NO_LANGUAGE', 'LANGUAGE_ENGLISH', 'NOT_SUNG');
 var
   Filter: TRandomSongFilter;
-  Enabled: boolean;
   I, Total: integer;
-  FilterText, LanguageName, Names: UTF8String;
 begin
-  LanguageName := ULanguage.Language.Translate('LANGUAGE');
-  Names := LanguageName + ',' + ULanguage.Language.Translate('LANGUAGE_SONG_NAMES');
-  Self.OwnLanguages := UCommon.SplitUTF8String(Names, [',']);
-  Self.OwnLanguagesEnglish := UCommon.SplitUTF8String(Names + ',English,Englisch,Unknown', [',']);
-
   for Filter in TRandomSongFilter do
   begin
-    Enabled := UIni.Ini.RandomSongFilters[Filter] > 0;
-    Self.Statics[Self.FilterOnStatics[Filter]].Visible := Enabled;
-    Self.Statics[Self.FilterOffStatics[Filter]].Visible := not Enabled;
-    if Enabled and (Filter = rsfNoOld) then
-      FilterText := Format(
-        ULanguage.Language.Translate('SING_RANDOM_SONG_MIN_YEAR'),
-        [UIni.IRandomSongYears[UIni.Ini.RandomSongFilters[Filter]]]
-      )
-    else if (Filter = rsfOwnLanguageEnglish) and (ULanguage.Language.Translate('LANGUAGE_ISO_CODE') = 'en') then
-      FilterText := ULanguage.Language.Translate('SING_RANDOM_SONG_ONLY_ENGLISH')
-    else
-      FilterText := ULanguage.Language.Translate('SING_RANDOM_SONG_' + TEXTS[Filter]);
-
-    I := Pos('%s', FilterText);
-    if I > 0 then //Format would lose the characters of other alphabets
-      FilterText := Copy(FilterText, 1, I - 1) + LanguageName + Copy(FilterText, I + 2, Length(FilterText));
-    Self.Button[Self.FilterButtons[Filter]].Text[0].Text := FilterText;
+    Self.Statics[Self.FilterOnStatics[Filter]].Visible := UIni.Ini.RandomSongFilters[Filter] <> '';
+    Self.Statics[Self.FilterOffStatics[Filter]].Visible := UIni.Ini.RandomSongFilters[Filter] = '';
+    with Self.Button[Self.FilterButtons[Filter]] do
+      SetShortText(Text[0], Self.GetFilterText(Filter, UIni.Ini.RandomSongFilters[Filter]), X + W - Text[0].X - 8);
   end;
 
-  if UIni.Ini.RandomSongFilters[rsfNotSung] > 0 then
-    UDataBase.DataBase.ReadSungSongs(Self.SungSongs);
-
+  UDataBase.DataBase.ReadSungSongs(Self.SungSongs);
   Total := 0;
   Self.FittingSongs := 0;
   for I := 0 to High(USongs.CatSongs.Song) do
@@ -292,22 +637,139 @@ begin
   Self.Text[Self.CountText].Text := Format(ULanguage.Language.Translate('SING_RANDOM_SONG_COUNT'), [Self.FittingSongs, Total]);
 end;
 
-{ Songs without year or language always fit their filters }
+function TScreenRandomSong.GetFilterText(Filter: TRandomSongFilter; const Value: UTF8String): UTF8String;
+const
+  ALL_TEXTS: array[TRandomSongFilter] of string = ('ALL_DUETS', 'ALL_GENRE', 'ALL_YEARS', 'ALL_LANGUAGE', 'ALL_ARTIST', 'ALL_SUNG');
+
+  function Translate(const Id: string): string;
+  begin
+    Result := ULanguage.Language.Translate('SING_RANDOM_SONG_' + Id);
+  end;
+
+  function GetLanguageName(const Name: string): string;
+  begin
+    if Name = Self.GetLanguages('')[0] then
+      Result := ULanguage.Language.Translate('LANGUAGE')
+    else
+      Result := IfThen(Name = 'English', Translate('ENGLISH'), Name);
+  end;
+
+var
+  First, Last: integer;
+  Names, Part: string;
+begin
+  if Value = '' then
+    Exit(Translate(ALL_TEXTS[Filter]));
+
+  Result := '';
+  case Filter of
+    rsfDuets:
+      Result := Translate(IfThen(Value[1] = '!', 'NO_DUETS', 'ONLY_DUETS'));
+    rsfGenre:
+      if Value = '!Rap' then
+        Result := Translate('NO_RAP')
+      else
+        Result := Format(Translate('ONLY'), [Value]);
+    rsfYears:
+    begin
+      Self.GetYears(Value, First, Last);
+      if Last = MaxInt then
+        Result := Format(Translate('MIN_YEAR'), [First])
+      else if First = 0 then
+        Result := Format(Translate('BEFORE_YEAR'), [Last + 1])
+      else
+        Result := Format(Translate('DECADE'), [First]);
+    end;
+    rsfLanguage:
+      if Value[1] = '!' then
+        Result := Format(Translate('NO_LANGUAGE'), [GetLanguageName(Copy(Value, 2, Length(Value)))])
+      else
+      begin
+        Names := '';
+        for Part in string(Value).Split(['+']) do
+          Names += IfThen(Names <> '', '/') + GetLanguageName(Part);
+        Result := Format(Translate('ONLY'), [Names]);
+      end;
+    rsfArtist:
+      Result := Format(Translate('ONLY'), [Value]);
+    rsfSung:
+      Result := Translate(IfThen(Value[1] = '!', 'NOT_SUNG', 'ONLY_SUNG'));
+  end;
+end;
+
+{ Return all the names of a language in the songs, without name returns the ones of the language of the game }
+function TScreenRandomSong.GetLanguages(const Name: string): TStringArray;
+var
+  I: integer;
+begin
+  Result := string(ULanguage.Language.Translate('LANGUAGE_SONG_NAMES') + ',' + ULanguage.Language.Translate('LANGUAGE')).Split([',']);
+  for I := 0 to High(Result) do
+    Result[I] := Trim(Result[I]);
+
+  if (Name <> '') and (Name <> Result[0]) then
+    if Name = 'English' then
+      Result := TStringArray.Create(Name, 'Englisch')
+    else
+      Result := TStringArray.Create(Name);
+end;
+
+{ Range of years of a filter, by example 1990-1999, 2000- or -1979 }
+procedure TScreenRandomSong.GetYears(const Value: string; out First, Last: integer);
+var
+  I: integer;
+begin
+  I := Pos('-', Value);
+  First := StrToIntDef(Copy(Value, 1, I - 1), 0);
+  Last := StrToIntDef(Copy(Value, I + 1, Length(Value)), MaxInt);
+end;
+
+{ Values: !X without songs of X and X only with songs of X. The languages could be joined with + }
+function TScreenRandomSong.FitsFilter(CheckedSong: TSong; Filter: TRandomSongFilter; const Value: UTF8String): boolean;
+var
+  First, Last: integer;
+  Languages: TStringArray;
+  Part: string;
+begin
+  Result := true;
+  if Value <> '' then
+    case Filter of
+      rsfDuets:
+        Result := CheckedSong.isDuet = (Value[1] <> '!');
+      rsfGenre:
+        if AnsiMatchStr(Value, ['Rap', '!Rap']) then
+          Result := CheckedSong.IsRapSong() = (Value[1] <> '!')
+        else
+          Result := CheckedSong.HasGenre(Value);
+      rsfYears:
+      begin
+        Self.GetYears(Value, First, Last);
+        Result := (CheckedSong.Year >= First) and (CheckedSong.Year <= Last) and (CheckedSong.Year > 0)
+          or (CheckedSong.Year = 0) and (Last = MaxInt); //songs without year are not known to be old
+      end;
+      rsfLanguage:
+        if Value[1] = '!' then
+          Result := not CheckedSong.HasLanguage(Self.GetLanguages(Copy(Value, 2, Length(Value))), false)
+        else
+        begin
+          Languages := nil;
+          for Part in string(Value).Split(['+']) do
+            Languages := Concat(Languages, Self.GetLanguages(Part));
+          Result := CheckedSong.HasLanguage(Languages, true);
+        end;
+      rsfArtist:
+        Result := CheckedSong.HasArtist(Value);
+      rsfSung:
+        Result := (Self.SungSongs.IndexOf(CheckedSong.Artist + #9 + CheckedSong.Title) > -1) = (Value[1] <> '!');
+    end;
+end;
+
 function TScreenRandomSong.FitsFilters(CheckedSong: TSong): boolean;
 var
   Filter: TRandomSongFilter;
 begin
   Result := true;
   for Filter in TRandomSongFilter do
-    if Result and (UIni.Ini.RandomSongFilters[Filter] > 0) then
-      case Filter of
-        rsfNoDuets: Result := not CheckedSong.isDuet;
-        rsfNoRap: Result := not CheckedSong.IsRapSong();
-        rsfNoOld: Result := (CheckedSong.Year = 0) or (CheckedSong.Year >= UIni.IRandomSongYears[UIni.Ini.RandomSongFilters[Filter]]);
-        rsfNoOwnLanguage: Result := not CheckedSong.HasLanguage(Self.OwnLanguages, false);
-        rsfOwnLanguageEnglish: Result := CheckedSong.HasLanguage(Self.OwnLanguagesEnglish, true);
-        rsfNotSung: Result := Self.SungSongs.IndexOf(CheckedSong.Artist + #9 + CheckedSong.Title) = -1;
-      end;
+    Result := Result and Self.FitsFilter(CheckedSong, Filter, UIni.Ini.RandomSongFilters[Filter]);
 end;
 
 { Shuffle all songs that fit the filters }
@@ -520,7 +982,7 @@ begin
 
   Visible := Assigned(Self.Song);
   Self.Statics[Self.CoverStatic].Visible := Visible;
-  Self.Text[Self.DetailsText].Visible := Self.RollStep = 0;
+  Self.Text[Self.DetailsText].Visible := (Self.RollStep = 0) and not Self.ListVisible;
   if Assigned(Self.CurrentVideo) then
   begin
     if UGraphic.ScreenAct = 1 then

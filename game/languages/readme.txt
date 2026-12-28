@@ -28,9 +28,17 @@ Translating texts:
 LANGUAGE_SONG_NAMES:
   Names of your language in the #LANGUAGE tag of the songs, separated by commas. The value of LANGUAGE is always included
 
-SING_RANDOM_SONG_NO_LANGUAGE, SING_RANDOM_SONG_LANGUAGE_ENGLISH:
+SING_RANDOM_SONG_MIN_YEAR, SING_RANDOM_SONG_BEFORE_YEAR, SING_RANDOM_SONG_DECADE:
   Format:
-    %s Value of LANGUAGE
+    %d Year
+
+SING_RANDOM_SONG_NO_LANGUAGE:
+  Format:
+    %s Value of LANGUAGE, SING_RANDOM_SONG_ENGLISH or another language
+
+SING_RANDOM_SONG_ONLY:
+  Format:
+    %s Language, artist or genre
 
 STAT_OVERVIEW_INTRO:
   Format:
