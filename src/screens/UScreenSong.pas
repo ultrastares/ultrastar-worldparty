@@ -211,6 +211,7 @@ type
 implementation
 
 uses
+  dglOpenGL,
   Math,
   md5,
   sdl2,
@@ -1471,7 +1472,8 @@ var
   dx:         real;
   dt:         real;
   I:       integer;
-  Increment: real;
+  Increment, IncrementW: real;
+  TexWidth, TexHeight: GLint;
 begin
   Result := true;
   if Self.Text[Self.SearchTextPlaceholder].Visible or UGraphic.ScreenSongMenu.Visible then
@@ -1556,10 +1558,19 @@ begin
           end;
           with Self.Button[Self.Interaction] do
           begin
+            //grow to the real aspect ratio of the image, 4/3 is the ratio of the theme coordinates
+            glBindTexture(GL_TEXTURE_2D, Texture.TexNum);
+            glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, @TexWidth);
+            glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_HEIGHT, @TexHeight);
+            IncrementW := ((
+              UThemes.Theme.Song.Cover.ZoomThumbH
+              * ((TexWidth * Texture.TexW) / (TexHeight * Texture.TexH)) //image ratio
+              * ((4 / 3) / (UGraphic.ScreenW / (UGraphic.Screens * UGraphic.ScreenH))) //screen ratio correction
+            ) - W) * (Increment / (UThemes.Theme.Song.Cover.ZoomThumbH - H));
             H := H + Increment;
-            W := W + Increment;
+            W := W + IncrementW;
             Y := Y - Increment / 2;
-            X := X - Increment / 2;
+            X := X - IncrementW / 2;
           end;
         end;
       smList, smCompactList, smMosaic: //wait a bit to start song preview like scroll modes

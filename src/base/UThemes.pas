@@ -315,7 +315,6 @@ type
       Padding: integer;
       Reflections: boolean;
       ReflectionSpacing: integer;
-      ZoomThumbW: integer;
       ZoomThumbH: integer;
     end;
 
@@ -3314,7 +3313,6 @@ begin
   Self.ReadProperty('Song'+prefix+'Cover', 'ReflectionSpacing', 0, Self.Song.Cover.ReflectionSpacing);
   Self.ReadProperty('Song'+prefix+'Cover', 'Rows', 4, Self.Song.Cover.Rows);
   //zoom for smChessboard and smMosaic
-  Self.ReadProperty('Song'+prefix+'Cover', 'ZoomThumbW', 0, Self.Song.Cover.ZoomThumbW);
   Self.ReadProperty('Song'+prefix+'Cover', 'ZoomThumbH', 0, Self.Song.Cover.ZoomThumbH);
 
   if TSongMenuMode(Ini.SongMenu) in [smList, smCompactList] then
