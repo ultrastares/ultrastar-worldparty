@@ -100,9 +100,9 @@ begin
   Self.LoadFromTheme(UThemes.Theme.OptionsGeneral);
   Self.AddSelectSlide(UThemes.Theme.OptionsGeneral.SelectLanguage, UIni.Ini.Language, UIni.ILanguage);
   Self.AddSelectSlide(UThemes.Theme.OptionsGeneral.SelectSongMenu, UIni.Ini.SongMenu, UIni.ISongMenuMode, 'OPTION_VALUE_');
-  Self.AddSelectSlide(UThemes.Theme.OptionsGeneral.SelectDuets, UIni.Ini.ShowDuets, UIni.Switch, 'OPTION_VALUE_');
+  Self.AddSelectSlide(UThemes.Theme.OptionsGeneral.SelectDuets, UIni.Ini.ShowDuets, UIni.IShowDuets, 'OPTION_VALUE_');
   Self.AddSelectSlide(UThemes.Theme.OptionsGeneral.SelectTabs, UIni.Ini.Tabs, UIni.Switch, 'OPTION_VALUE_');
-  Self.AddSelectSlide(UThemes.Theme.OptionsGeneral.SelectSorting, UIni.Ini.Sorting, UIni.ISorting, 'OPTION_VALUE_');
+  Self.AddSelectSlide(UThemes.Theme.OptionsGeneral.SelectSorting, UIni.Ini.Sorting, UIni.Ini.GetSortingNames());
   Self.AddSelectSlide(UThemes.Theme.OptionsGeneral.SelectShowScores, UIni.Ini.ShowScores, UIni.IShowScores, 'OPTION_VALUE_');
   Self.AddSelectSlide(UThemes.Theme.OptionsGeneral.SelectSingScores, UIni.Ini.SingScores, UIni.Switch, 'OPTION_VALUE_');
   Self.AddSelectSlide(UThemes.Theme.OptionsGeneral.SelectFindUnsetMedley, UIni.Ini.FindUnsetMedley, UIni.Switch, 'OPTION_VALUE_');

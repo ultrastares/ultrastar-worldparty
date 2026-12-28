@@ -70,6 +70,7 @@ type
       procedure SelectProfile(Profile: integer);
       procedure SaveDraft();
       procedure LoadProfile();
+      procedure CheckProfile();
       function GetFreeMicrophone(): integer;
     public
       constructor Create; override;
@@ -114,7 +115,10 @@ begin
         Exit(true);
       end;
   if Self.ParseAvatarMouse(MouseButton, BtnDown, MouseX, MouseY, 7, AvatarClicked) then
+  begin
+    Self.CheckProfile();
     Exit(true);
+  end;
   if BtnDown and InRegion(MouseX, MouseY, Self.Button[Self.PlayerSelect].GetMouseOverArea()) and
      ((MouseButton = SDL_BUTTON_WHEELDOWN) or (MouseButton = SDL_BUTTON_WHEELUP)) then
   begin
@@ -140,6 +144,7 @@ begin
       Self.Button[Self.PlayerName].Text[0].Text := Self.Button[Self.PlayerName].Text[0].Text + UCS4ToUTF8String(CharCode);
       Self.Names[Self.PlayerIndex] := Self.Button[Self.PlayerName].Text[0].Text;
       Self.Text[Self.PlayerCurrentText[Self.PlayerIndex]].Text := Self.Names[Self.PlayerIndex];
+      Self.CheckProfile();
     end;
     Exit;
   end;
@@ -152,6 +157,7 @@ begin
       NewAvatar := Random(High(Self.PlayerAvatarButton)) + 1;
     until (NewAvatar <> Self.AvatarTarget) or (High(Self.PlayerAvatarButton) = 1);
     Self.SkipTo(NewAvatar);
+    Self.CheckProfile();
     Exit;
   end;
 
@@ -238,6 +244,7 @@ begin
       end;
     end;
   end;
+  Self.CheckProfile();
 end;
 
 procedure TScreenPlayerSelector.ChangeSelectPlayerPosition(Player: integer);
@@ -336,7 +343,9 @@ begin
   begin
     Self.PlayerIndex := I;
     Self.SelectedMicrophones[I] := IfThen(I < Self.ActivePlayers, Self.GetFreeMicrophone(), 0);
-    Self.SelectProfile(0);
+    Self.SelectProfile(IfThen(I < Self.ActivePlayers, I + 1, 0)); //added players use the profile with their number
+    if Self.ProfileOption = 0 then //remove the profile because it's already assigned to another player or doesn't exist
+      Self.SelectProfile(0);
   end;
   Self.PlayerIndex := Min(CurrentPlayer, Self.ActivePlayers - 1);
   Self.RefreshPlayers();
@@ -426,16 +435,43 @@ begin
   begin
     if (UIni.Ini.ProfilesColors[P] < 0) or (UIni.Ini.ProfilesColors[P] >= Length(UIni.PlayerColors)) or
        (UIni.Ini.ProfilesLevels[P] < 0) or (UIni.Ini.ProfilesLevels[P] > High(UIni.IDifficulty)) or
-       (UIni.Ini.ProfilesAvatars[P] < 0) or (UIni.Ini.ProfilesAvatars[P] > High(Self.PlayerAvatarButton)) then
+       ((UIni.Ini.ProfilesAvatars[P] <> '') and (Self.GetAvatarIndex(UIni.Ini.ProfilesAvatars[P]) = 0)) then
       ULog.Log.LogWarn('Profile contains unavailable values: ' + IntToStr(P + 1), 'TScreenPlayerSelector.LoadProfile');
     Self.Names[Self.PlayerIndex] := UIni.Ini.ProfilesNames[P];
     Self.Num[Self.PlayerIndex] := EnsureRange(UIni.Ini.ProfilesColors[P] + 1, 1, Length(UIni.PlayerColors));
     Self.Levels[Self.PlayerIndex] := EnsureRange(UIni.Ini.ProfilesLevels[P], 0, High(UIni.IDifficulty));
-    Self.PlayerAvatars[Self.PlayerIndex] := EnsureRange(UIni.Ini.ProfilesAvatars[P], 0, High(Self.PlayerAvatarButton));
+    Self.PlayerAvatars[Self.PlayerIndex] := Self.GetAvatarIndex(UIni.Ini.ProfilesAvatars[P]);
   end;
   Self.RefreshProfile();
   Self.SkipTo(Self.PlayerAvatars[Self.PlayerIndex]);
   Self.Text[Self.PlayerCurrentText[Self.PlayerIndex]].Text := Self.Names[Self.PlayerIndex];
+end;
+
+{ Select the available profile with the same values as current player or no profile if there are none }
+procedure TScreenPlayerSelector.CheckProfile();
+var
+  Profile, Found: integer;
+begin
+  Found := 0;
+  for Profile in Self.ProfileOptions do
+    if
+      (Profile > 0)
+      and (Self.Names[Self.PlayerIndex] = UIni.Ini.ProfilesNames[Profile - 1])
+      and (Self.Num[Self.PlayerIndex] = EnsureRange(UIni.Ini.ProfilesColors[Profile - 1] + 1, 1, Length(UIni.PlayerColors)))
+      and (Self.Levels[Self.PlayerIndex] = EnsureRange(UIni.Ini.ProfilesLevels[Profile - 1], 0, High(UIni.IDifficulty)))
+      and (Self.PlayerAvatars[Self.PlayerIndex] = Self.GetAvatarIndex(UIni.Ini.ProfilesAvatars[Profile - 1]))
+    then
+    begin
+      Found := Profile;
+      if Found = Self.SelectedProfiles[Self.PlayerIndex] then
+        Exit;
+    end;
+
+  if Found <> Self.SelectedProfiles[Self.PlayerIndex] then
+  begin
+    Self.SelectedProfiles[Self.PlayerIndex] := Found;
+    Self.UpdateProfileOptions();
+  end;
 end;
 
 constructor TScreenPlayerSelector.Create;
@@ -479,11 +515,13 @@ begin
   Self.SelectsS[Self.PlayersCount].SetSelectOpt(Self.CountIndex);
   Self.ActivePlayers := StrToInt(UIni.IPlayers[Self.CountIndex]);
   for I := 0 to UIni.IMaxPlayerCount - 1 do
+  begin
     Self.SelectedMicrophones[I] := 0;
+    Self.SelectedProfiles[I] := 0;
+  end;
 
   for I := 0 to UIni.IMaxPlayerCount - 1 do
   begin
-    Self.SelectedProfiles[I] := 0;
     Self.Names[I] := ULanguage.Language.Translate('OPTION_PLAYER_' + IntToStr(I + 1));
     Self.Num[I] := UIni.Ini.GetDefaultPlayerColor(I);
     Self.Levels[I] := 0;
@@ -491,7 +529,16 @@ begin
     Self.PlayerIndex := I;
     Self.SaveDraft();
     if I < Self.ActivePlayers then
+    begin
       Self.SelectedMicrophones[I] := Self.GetFreeMicrophone();
+      if UIni.Ini.Name[I] <> 'Player' + IntToStr(I + 1) then //players never saved keep the translated name
+        Self.Names[I] := UIni.Ini.Name[I];
+      Self.Num[I] := EnsureRange(UIni.Ini.PlayerColor[I], 1, Length(UIni.PlayerColors));
+      Self.Levels[I] := EnsureRange(UIni.Ini.PlayerLevel[I], 0, High(UIni.IDifficulty));
+      Self.PlayerAvatars[I] := Self.GetAvatarIndex(UIni.Ini.PlayerAvatar[I]);
+      Self.UpdateProfileOptions();
+      Self.CheckProfile();
+    end;
   end;
   Self.PlayerIndex := 0;
   Self.RefreshPlayers();

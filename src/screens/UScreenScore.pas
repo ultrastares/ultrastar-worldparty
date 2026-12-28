@@ -331,7 +331,7 @@ begin
     SendInfo.ScoreLineInt := player[index].ScoreLineInt;
     SendInfo.ScoreGoldenInt := player[index].ScoreGoldenInt;
     SendInfo.MD5Song := ScreenSing.Act_MD5Song;
-    SendInfo.Level := ScreenSing.Act_Level;
+    SendInfo.Level := UIni.Ini.PlayerLevel[index];
     SendInfo.Name := player[index].Name;
 
     if (Value = 1) then

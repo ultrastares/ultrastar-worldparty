@@ -107,17 +107,17 @@ type
       destructor Destroy(); override;
       function GetLoadProgress(): TProgressSong;
       procedure PreloadCovers(Preload: boolean);
-      procedure Sort(OrderType: TSortingType);
+      procedure Sort(OrderType: TSortingType; Reversed: boolean = false);
   end;
 
   TCatSongs = class
     private
-      ShowDuets: boolean;
+      ShowDuets: integer;
       ShowCategories: boolean;
       Sorting: integer;
       VisibleSongs: integer;
       procedure ClearSongs();
-      procedure SortSongs();
+      procedure SortSongs(SortType: TSortingType; Reversed: boolean);
     public
       Song: array of TSong; //songs categorized
       Selected: integer; //selected song index
@@ -129,7 +129,7 @@ type
       function FindVisibleIndex(Index: integer): integer; //find the index of a song in the subset of all visible songs
       function GetVisibleSongs(): integer; //returns number of visible songs
       function IsFilterApplied(): boolean; //returns if some filter has been applied to song list
-      function Refresh(Sort: integer; Categories: boolean; Duets: boolean): boolean; //sets sorting, show or not songs in categories and/or duets refreshing songs array
+      function Refresh(Sort: integer; Categories: boolean; Duets: integer): boolean; //sets sorting, show or not songs in categories and/or duets refreshing songs array
       function SetFilter(FilterStr: UTF8String; Filter: TSongFilter = sfAll): cardinal;
       function ShowCategory(Index: integer): integer; //show songs of a category
       procedure ShowPlaylist(Index: integer); //show songs of a playlist
@@ -382,22 +382,23 @@ begin
     Result := 0;
 end;
 
-function CompareByRecents(Song1, Song2: Pointer): integer;
-begin
-  if (TSong(Song1).Year < TSong(Song2).Year) then
-    Result := 1
-  else
-    Result := 0;
-end;
-
 function CompareByLastAdded(Song1, Song2: Pointer): integer;
 begin
   Result := CompareDateTime(TSong(Song2).FileDate, TSong(Song1).FileDate);
 end;
 
-procedure TSongs.Sort(OrderType: TSortingType);
+procedure TSongs.Sort(OrderType: TSortingType; Reversed: boolean = false);
 var
   CompareFunc: TListSortCompare;
+
+  procedure ReverseList();
+  var
+    I: integer;
+  begin
+    for I := 0 to (Self.SongList.Count div 2) - 1 do
+      Self.SongList.Exchange(I, Self.SongList.Count - 1 - I);
+  end;
+
 begin
   case OrderType of
     sEdition: // by edition
@@ -416,9 +417,7 @@ begin
       CompareFunc := @CompareByYear;
     sDecade: // by Decade
       CompareFunc := @CompareByYear;
-    sRecents: // by Recents
-      CompareFunc := @CompareByRecents;
-    sLastAdded: // by Recents
+    sLastAdded: // by file date, newest first
       CompareFunc := @CompareByLastAdded;
     else
       Log.LogCritical('Unsupported comparison', 'TSongs.Sort');
@@ -429,12 +428,17 @@ begin
   // For example, if a list is sorted by title first and
   // by artist afterwards, the songs of an artist will not be sorted by title anymore.
   // The stable MergeSort guarantees to maintain this order.
+  if Reversed then //reversing the list before and after keeps the previous order in the songs with the same value
+    ReverseList();
+
   MergeSort(Self.SongList, CompareFunc);
+  if Reversed then
+    ReverseList();
 end;
 
 constructor TCatSongs.Create();
 begin
-  Self.ShowDuets := true;
+  Self.ShowDuets := 2;
   Self.ShowCategories := false;
   Self.Sorting := -1;
   Self.VisibleSongs := 0;
@@ -458,65 +462,15 @@ begin
   SetLength(Self.Song, 0);
 end;
 
-procedure TCatSongs.SortSongs();
+procedure TCatSongs.SortSongs(SortType: TSortingType; Reversed: boolean);
 begin
-  case TSortingType(Self.Sorting) of
-    sEdition:
-      begin
-        Songs.Sort(sTitle);
-        Songs.Sort(sArtist);
-        Songs.Sort(sEdition);
-      end;
-    sGenre:
-      begin
-        Songs.Sort(sTitle);
-        Songs.Sort(sArtist);
-        Songs.Sort(sGenre);
-      end;
-    sLanguage:
-      begin
-        Songs.Sort(sTitle);
-        Songs.Sort(sArtist);
-        Songs.Sort(sLanguage);
-      end;
-    sFolder:
-      begin
-        Songs.Sort(sTitle);
-        Songs.Sort(sArtist);
-        Songs.Sort(sFolder);
-      end;
-    sTitle:
-        Songs.Sort(sTitle);
-    sArtist:
-      begin
-        Songs.Sort(sTitle);
-        Songs.Sort(sArtist);
-      end;
-    sYear:
-      begin
-        Songs.Sort(sTitle);
-        Songs.Sort(sArtist);
-        Songs.Sort(sYear);
-      end;
-    sDecade:
-      begin
-        Songs.Sort(sTitle);
-        Songs.Sort(sArtist);
-        Songs.Sort(sYear);
-      end;
-    sRecents:
-      begin
-        Songs.Sort(sTitle);
-        Songs.Sort(sArtist);
-        Songs.Sort(sRecents);
-      end;
-    sLastAdded:
-      begin
-        Songs.Sort(sTitle);
-        Songs.Sort(sArtist);
-        Songs.Sort(sLastAdded);
-      end;
-  end; // case
+  if SortType <> sTitle then
+    Songs.Sort(sTitle);
+
+  if not (SortType in [sTitle, sArtist]) then
+    Songs.Sort(sArtist);
+
+  Songs.Sort(SortType, Reversed);
 end;
 
 {* Find global index of all songs from a index of visible songs subgroup  *}
@@ -567,11 +521,13 @@ begin
 end;
 
 {* Sets sorting, show or not songs in categories and/or duets refreshing songs array *}
-function TCatSongs.Refresh(Sort: integer; Categories: boolean; Duets: boolean): boolean;
+function TCatSongs.Refresh(Sort: integer; Categories: boolean; Duets: integer): boolean;
 var
   I: integer;
+  DuetAudios: TStringList;
   NewSong, NewCategory: TSong;
   CurCategory, CategoryName, tmpCategory: UTF8String;
+  SortType: TSortingType;
 begin
   Result := false;
   if (Self.VisibleSongs = 0) or (Self.Sorting <> Sort) or (Self.ShowCategories <> Categories) or (Self.ShowDuets <> Duets) then
@@ -579,25 +535,37 @@ begin
     Result := true;
     Self.Selected := 0;
     Self.Sorting := Sort;
+    SortType := TSortingType(Sort - Ord(Odd(Sort))); //always the normal type, which is just before the reversed one (odd)
     Self.ShowCategories := Categories;
     Self.ShowDuets := Duets;
     Self.CatCount := 0;
     Self.CatNumShow := -1;
     Self.VisibleSongs := 0;
-    Self.SortSongs();
+    Self.SortSongs(SortType, Odd(Sort));
     CurCategory := '';
     Self.ClearSongs();
     NewCategory := nil;
+    DuetAudios := TStringList.Create();
+    DuetAudios.Duplicates := dupIgnore;
+    DuetAudios.Sorted := true;
+    if Self.ShowDuets = 1 then //find the songs with duet version to hide the normal one
+      for I := 0 to Songs.SongList.Count - 1 do
+        if TSong(Songs.SongList[I]).isDuet then
+          DuetAudios.Add(TSong(Songs.SongList[I]).Path.Append(TSong(Songs.SongList[I]).Mp3).ToUTF8());
+
     for I := 0 to Songs.SongList.Count - 1 do
     begin
       NewSong := TSong(Songs.SongList[I]);
-      if Self.ShowDuets or (not NewSong.isDuet) then //add a new song
+      if //add a new song
+        (NewSong.isDuet and (Self.ShowDuets > 0))
+        or ((not NewSong.isDuet) and ((DuetAudios.Count = 0) or (DuetAudios.IndexOf(NewSong.Path.Append(NewSong.Mp3).ToUTF8()) = -1)))
+      then
       begin
         Inc(Self.VisibleSongs);
         if Self.ShowCategories then
         begin
           CategoryName := '';
-          case (TSortingType(Self.Sorting)) of
+          case SortType of
             sEdition:
               if (CompareText(CurCategory, NewSong.Edition) <> 0) then
                 CategoryName := NewSong.Edition;
@@ -608,11 +576,17 @@ begin
               if (CompareText(CurCategory, NewSong.Language) <> 0) then
                 CategoryName := NewSong.Language;
             sTitle:
-              if (Length(NewSong.TitleNoAccent) > 0) and (UTF8CompareText(CurCategory, NewSong.TitleNoAccent[1]) <> 0) then
-                CategoryName := UTF8UpperCase(NewSong.TitleNoAccent[1]);
+            begin
+              tmpCategory := IfThen(NewSong.TitleNoAccent <> '', UTF8UpperCase(UTF8Copy(NewSong.TitleNoAccent, 1, 1)), '-'); //empty without latin letters or numbers
+              if (tmpCategory <> CurCategory) then
+                CategoryName := tmpCategory;
+            end;
             sArtist:
-              if (Length(NewSong.ArtistNoAccent) > 0) and (UTF8CompareText(CurCategory, NewSong.ArtistNoAccent[1]) <> 0) then
-                CategoryName := UTF8UpperCase(NewSong.ArtistNoAccent[1]);
+            begin
+              tmpCategory := IfThen(NewSong.ArtistNoAccent <> '', UTF8UpperCase(UTF8Copy(NewSong.ArtistNoAccent, 1, 1)), '-'); //empty without latin letters or numbers
+              if (tmpCategory <> CurCategory) then
+                CategoryName := tmpCategory;
+            end;
             sFolder:
               if (UTF8CompareText(CurCategory, NewSong.Folder) <> 0) then
                 CategoryName := NewSong.Folder;
@@ -628,6 +602,12 @@ begin
               if (tmpCategory <> CurCategory) then
                 CategoryName := tmpCategory;
             end;
+            sLastAdded: //one category by day
+            begin
+              tmpCategory := IfThen(NewSong.FileDate > 0, FormatDateTime('yyyy"-"mm"-"dd', NewSong.FileDate), '-');
+              if (tmpCategory <> CurCategory) then
+                CategoryName := tmpCategory;
+            end;
           end;
           if CategoryName <> '' then //add a new category if needed
           begin
@@ -636,7 +616,7 @@ begin
             NewCategory := TSong.Create();
             NewCategory.Artist := CategoryName;
             NewCategory.CatNumber := 0;
-            NewCategory.Cover := UCatCovers.CatCovers.GetCover(TSortingType(Self.Sorting), CategoryName);
+            NewCategory.Cover := UCatCovers.CatCovers.GetCover(SortType, CategoryName);
             NewCategory.Main := true;
             NewCategory.OrderNum := Self.CatCount;
             NewCategory.Visible := true;
@@ -660,6 +640,7 @@ begin
         Self.Song[Self.VisibleSongs - 1] := NewSong;
       end;
     end;
+    DuetAudios.Free();
     UPlaylist.PlayListMan.LoadPlayLists();
   end;
 end;
@@ -726,7 +707,7 @@ begin
     for I := 0 to High(Self.Song) do
     begin
       Self.Song[I].Visible := (Self.ShowCategories and Self.Song[I].Main)
-        or ((not Self.ShowCategories) and (not Self.Song[I].Main) and (Self.ShowDuets or (not Self.Song[I].IsDuet)));
+        or ((not Self.ShowCategories) and (not Self.Song[I].Main) and ((Self.ShowDuets > 0) or (not Self.Song[I].IsDuet)));
 
       if Self.Song[I].Visible then
         Inc(Result);

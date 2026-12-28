@@ -238,7 +238,7 @@ type
       ProfilesNames: array [0..MaxProfiles] of UTF8String;
       ProfilesColors: array [0..MaxProfiles] of integer;
       ProfilesLevels: array [0..MaxProfiles] of integer;
-      ProfilesAvatars: array [0..MaxProfiles] of integer;
+      ProfilesAvatars: array [0..MaxProfiles] of string;
       // default encoding for texts (lyrics, song-name, ...)
       DefaultEncoding: TEncoding;
 
@@ -262,7 +262,7 @@ type
         Names: array of UTF8String;
         Colors: array of integer;
         Levels: array of integer;
-        Avatars: array of integer
+        Avatars: array of string
       );
       procedure SaveTeamColors();
       procedure SaveShowWebScore();
@@ -302,6 +302,8 @@ type
       function GetDefaultPlayerColor(Player: integer): integer;
       { Return the first color not used by others from ColorIndex, going forward (Step = 1) or backward (Step = -1) }
       function GetFreePlayerColor(ColorIndex, Current, Step: integer; const UsedColors: array of integer): integer;
+      { Return the translated names of all sorting options }
+      function GetSortingNames(): TUTF8StringDynArray;
 
   end;
 var
@@ -320,13 +322,14 @@ var
 const
   IDifficulty: array[0..3] of UTF8String = ('Easy', 'Medium', 'Hard', 'Training');
   Switch:             array[0..1] of UTF8String = ('Off', 'On');
-  ISorting:           array[0..9] of UTF8String = ('Edition', 'Genre', 'Language', 'Folder', 'Title', 'Artist', 'Year', 'Decade', 'Recents', 'LastAdded');
+  ISorting:           array[0..16] of UTF8String = ('Edition', 'EditionDesc', 'Genre', 'GenreDesc', 'Language', 'LanguageDesc', 'Folder', 'FolderDesc', 'Title', 'TitleDesc', 'Artist', 'ArtistDesc', 'Year', 'YearDesc', 'Decade', 'DecadeDesc', 'LastAdded');
   ISongMenuMode: array[0..7] of UTF8String = ('Roulette', 'Chessboard', 'Carousel', 'Slot Machine', 'Slide', 'List', 'Compact list', 'Mosaic');
 
 type
-  TSortingType = (sEdition, sGenre, sLanguage, sFolder, sTitle, sArtist, sYear, sDecade, sRecents, sLastAdded);
+  TSortingType = (sEdition, sEditionDesc, sGenre, sGenreDesc, sLanguage, sLanguageDesc, sFolder, sFolderDesc, sTitle, sTitleDesc, sArtist, sArtistDesc, sYear, sYearDesc, sDecade, sDecadeDesc, sLastAdded); //each reversed type (odd) is right after its normal one (even)
 
 const
+  IShowDuets:         array[0..2] of UTF8String  = ('Off', 'On', 'Both versions');
   IShowScores:        array[0..2] of UTF8String  = ('Off', 'When exists', 'On');
   IScreens:           array[0..1] of UTF8String  = ('1', '2');
   IFullScreen:        array[0..2] of UTF8String  = ('Off', 'On', 'Borderless');
@@ -402,7 +405,7 @@ const
   IColor:             array[0..9] of UTF8String = ('Blue', 'Green', 'Pink', 'Red', 'DarkViolet', 'Orange', 'Yellow', 'Magenta', 'Brown', 'Black');
   IJukeboxTimebarMode:    array[0..2] of UTF8String = ('Current', 'Remaining', 'Total');
   IJukeboxOrderMode:      array[0..9] of UTF8String = ('Edition', 'Genre', 'Language', 'Folder', 'Title', 'Artist', 'Year', 'Decade', 'Recents', 'LastAdded');
-  ITopScores:          array[0..1] of UTF8String = ('All', 'Player');
+  ITopScores:          array[0..1] of UTF8String = ('All players', 'Player');
   IOnSongClick:        array[0..2] of UTF8String = ('Sing', 'Select Players', 'Open Menu');
   sStartSing = 0;
   sSelectPlayer = 1;
@@ -457,6 +460,19 @@ uses
 
 const
   IGNORE_INDEX = -1;
+
+function TIni.GetSortingNames(): TUTF8StringDynArray;
+var
+  I: integer;
+begin
+  SetLength(Result, Length(ISorting));
+  for I := 0 to High(ISorting) do
+  begin
+    Result[I] := ULanguage.Language.Translate('OPTION_VALUE_'+ReplaceStr(ISorting[I], 'Desc', ''));
+    if Odd(I) then
+      Result[I] := Result[I]+IfThen(TSortingType(I) in [sYearDesc, sDecadeDesc], ' (9-0)', ' (Z-A)');
+  end;
+end;
 
 (**
  * Translate and set the values of options, which need translation.
@@ -994,7 +1010,7 @@ begin
     Name[I] := IniFile.ReadString('Name', 'P'+IntToStr(I+1), 'Player'+IntToStr(I+1));
     PlayerColor[I] := IniFile.ReadInteger('PlayerColor', 'P'+IntToStr(I+1), Self.GetDefaultPlayerColor(I));
     Self.SingColor[I] := Self.PlayerColor[I];
-    PlayerAvatar[I] := IniFile.ReadString('PlayerAvatar', 'P'+IntToStr(I+1), '');
+    PlayerAvatar[I] := LowerCase(IniFile.ReadString('PlayerAvatar', 'P'+IntToStr(I+1), ''));
     PlayerLevel[I] := IniFile.ReadInteger('PlayerLevel', 'P'+IntToStr(I+1), 0);
   end;
 
@@ -1023,7 +1039,7 @@ begin
   SongMenu := ReadArrayIndex(ISongMenuMode, IniFile, 'General', 'SongMenu', Ord(smChessboard));
 
   // Tabs
-  ShowDuets := Self.ReadArrayIndex(Switch, IniFile, 'General', 'ShowDuets', 1);
+  ShowDuets := Self.ReadArrayIndex(IShowDuets, IniFile, 'General', 'ShowDuets', 1);
   Self.Tabs := Self.ReadArrayIndex(Switch, IniFile, 'General', 'Tabs', 0);
   Self.FindUnsetMedley := ReadArrayIndex(Switch, IniFile, 'General', 'FindUnsetMedley', 0);
 
@@ -1107,7 +1123,7 @@ begin
   Self.JukeboxTimebarMode := ReadArrayIndex(IJukeboxTimebarMode, IniFile, 'Jukebox', 'JukeboxTimebarMode', IGNORE_INDEX, 'Current');
   Self.JukeboxRepeatSongList := ReadArrayIndex(Switch, IniFile, 'Jukebox', 'JukeboxRepeatSongList', IGNORE_INDEX, 'Off');
   Self.JukeboxRandomMode := ReadArrayIndex(Switch, IniFile, 'Jukebox', 'JukeboxRandomMode', IGNORE_INDEX, 'Off');
-  Self.JukeboxOrderMode := ReadArrayIndex(IJukeboxOrderMode, IniFile, 'Jukebox', 'JukeboxOrderMode', Ord(sTitle));
+  Self.JukeboxOrderMode := ReadArrayIndex(IJukeboxOrderMode, IniFile, 'Jukebox', 'JukeboxOrderMode', IGNORE_INDEX, 'Title');
   Self.JukeboxShowLyrics := ReadArrayIndex(Switch, IniFile, 'Jukebox', 'JukeboxShowLyrics', IGNORE_INDEX, 'On');
 
   // JukeboxLyrics
@@ -1138,7 +1154,7 @@ begin
   Self.LineBonus := ReadArrayIndex(Switch, IniFile, 'Advanced', 'LineBonus', 1);
   Self.PartyPopup := ReadArrayIndex(Switch, IniFile, 'Advanced', 'PartyPopup', IGNORE_INDEX, 'On');
   Self.SingScores := ReadArrayIndex(Switch, IniFile, 'Advanced', 'SingScores', IGNORE_INDEX, 'Off');
-  TopScores := ReadArrayIndex(ITopScores, IniFile, 'Advanced', 'TopScores', IGNORE_INDEX, 'All');
+  TopScores := ReadArrayIndex(ITopScores, IniFile, 'Advanced', 'TopScores', IGNORE_INDEX, 'All players');
 
   // SyncTo
   SyncTo := ReadArrayIndex(ISyncTo, IniFile, 'Advanced', 'SyncTo', Ord(stMusic));
@@ -1164,7 +1180,7 @@ begin
         ProfilesNames[I] := Profile[0];
         ProfilesColors[I] := StrToInt(Profile[1]);
         ProfilesLevels[I] := StrToInt(Profile[2]);
-        ProfilesAvatars[I] := StrToInt(Profile[3]);
+        ProfilesAvatars[I] := Profile[3];
       end
   end;
 
@@ -1198,7 +1214,7 @@ begin
   // Language
   IniFile.WriteString('General', 'Language', ILanguage[Language]);
 
-  IniFile.WriteString('General', 'ShowDuets', Switch[Self.ShowDuets]);
+  IniFile.WriteString('General', 'ShowDuets', IShowDuets[Self.ShowDuets]);
   // Tabs
   IniFile.WriteString('General', 'Tabs', Switch[Tabs]);
 
@@ -1433,7 +1449,7 @@ procedure TIni.SaveProfiles(
   Names: array of UTF8String;
   Colors: array of integer;
   Levels: array of integer;
-  Avatars: array of integer
+  Avatars: array of string
 );
 var
   IniFile: TIniFile;
@@ -1449,13 +1465,34 @@ begin
         Names[I] := '';
         Colors[I] := Self.GetDefaultPlayerColor(0) - 1;
         Levels[I] := 0;
-        Avatars[I] := 0;
+        Avatars[I] := '';
+      end;
+      if //the player with the number of an edited profile uses it
+        (I < IMaxPlayerCount)
+        and (Names[I] <> '')
+        and (
+          (Names[I] <> Self.ProfilesNames[I])
+          or (Colors[I] <> Self.ProfilesColors[I])
+          or (Levels[I] <> Self.ProfilesLevels[I])
+          or (Avatars[I] <> Self.ProfilesAvatars[I])
+        )
+      then
+      begin
+        Self.Name[I] := Names[I];
+        Self.PlayerColor[I] := Colors[I] + 1;
+        Self.SingColor[I] := Self.PlayerColor[I];
+        Self.PlayerLevel[I] := Levels[I];
+        Self.PlayerAvatar[I] := Avatars[I];
+        IniFile.WriteString('Name', 'P' + IntToStr(I + 1), Self.Name[I]);
+        IniFile.WriteInteger('PlayerColor', 'P' + IntToStr(I + 1), Self.PlayerColor[I]);
+        IniFile.WriteInteger('PlayerLevel', 'P' + IntToStr(I + 1), Self.PlayerLevel[I]);
+        IniFile.WriteString('PlayerAvatar', 'P' + IntToStr(I + 1), Self.PlayerAvatar[I]);
       end;
       Self.ProfilesNames[I] := Names[I];
       Self.ProfilesColors[I] := Colors[I];
       Self.ProfilesLevels[I] := Levels[I];
       Self.ProfilesAvatars[I] := Avatars[I];
-      IniFile.WriteString('Profiles', 'Profile' + IntToStr(I + 1), Names[I] + '|' + IntToStr(Colors[I]) + '|' + IntToStr(Levels[I]) + '|' + IntToStr(Avatars[I]));
+      IniFile.WriteString('Profiles', 'Profile' + IntToStr(I + 1), Names[I] + '|' + IntToStr(Colors[I]) + '|' + IntToStr(Levels[I]) + '|' + Avatars[I]);
     end;
     IniFile.Free();
   end;

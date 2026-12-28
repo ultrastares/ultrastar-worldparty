@@ -75,10 +75,11 @@ type
       Names: array [0..UIni.MaxProfiles] of UTF8String;
       Colors: array [0..UIni.MaxProfiles] of integer;
       Levels: array [0..UIni.MaxProfiles] of integer;
-      Avatars: array [0..UIni.MaxProfiles] of integer;
+      Avatars: array [0..UIni.MaxProfiles] of string; //MD5
       PlayersCount: cardinal;
       SingButtonPressed: boolean; //only change the screen with click on sing button
       procedure GenerateAvatars();
+      function GetAvatarIndex(const MD5: string): integer;
       procedure PlayerColorButton(K: integer);
       function ParseAvatarMouse(MouseButton: integer; BtnDown: boolean; X, Y, AvatarInteraction: integer; out AvatarClicked: boolean): boolean;
       procedure MoveAvatar(Forward: boolean);
@@ -207,6 +208,14 @@ begin
     Self.Button[Self.PlayerAvatarButton[I]].Selected := false;
     Self.Button[Self.PlayerAvatarButton[I]].Visible := false;
   end;
+end;
+
+{ Position of the avatar in the list or 0 (no avatar) if it's not found }
+function TScreenPlayerSelectorBase.GetAvatarIndex(const MD5: string): integer;
+begin
+  Result := High(Self.PlayerAvatarButtonMD5);
+  while (Result > 0) and (Self.PlayerAvatarButtonMD5[Result] <> MD5) do
+    Dec(Result);
 end;
 
 procedure TScreenPlayerSelectorBase.PlayerColorButton(K: integer);

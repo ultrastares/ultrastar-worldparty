@@ -32,6 +32,7 @@ interface
 {$I switches.inc}
 
 uses
+  UCommon,
   UMenu,
   sdl2,
   UDisplay,
@@ -89,7 +90,7 @@ var
   ISelections1: array of UTF8String;
   SelectValue1: integer;
 
-  ISelections2: array of UTF8String;
+  ISelections2: TUTF8StringDynArray;
   SelectValue2: integer;
 
   ISelections3: array of UTF8String;
@@ -100,8 +101,6 @@ var
 implementation
 
 uses
-  Math,
-  UCommon,
   UDatabase,
   UGraphic,
   UMain,
@@ -365,17 +364,18 @@ begin
         ISelections1[0] := ULanguage.Language.Translate('SING_OPTIONS_GENERAL_TABS')+': '+ULanguage.Language.Translate('C_NO');
         ISelections1[1] := ULanguage.Language.Translate('SING_OPTIONS_GENERAL_TABS')+': '+ULanguage.Language.Translate('C_YES');
 
-        SetLength(ISelections2, Length(UIni.ISorting));
-        For I := 0 to High(UIni.ISorting) do
-          ISelections2[I] := ULanguage.Language.Translate('SING_OPTIONS_GENERAL_SORTING')+': '+ULanguage.Language.Translate('OPTION_VALUE_'+UIni.ISorting[I]);
+        ISelections2 := UIni.Ini.GetSortingNames();
+        for I := 0 to High(ISelections2) do
+          ISelections2[I] := ULanguage.Language.Translate('SING_OPTIONS_GENERAL_SORTING')+': '+ISelections2[I];
 
-        SetLength(ISelections3, 2);
-        ISelections3[0] := ULanguage.Language.Translate('SING_OPTIONS_GENERAL_DUETS')+': '+ULanguage.Language.Translate('C_YES');
-        ISelections3[1] := ULanguage.Language.Translate('SING_OPTIONS_GENERAL_DUETS')+': '+ULanguage.Language.Translate('C_NO');
+        SetLength(ISelections3, Length(UIni.IShowDuets));
+        ISelections3[0] := ULanguage.Language.Translate('SING_OPTIONS_GENERAL_DUETS')+': '+ULanguage.Language.Translate('C_NO');
+        ISelections3[1] := ULanguage.Language.Translate('SING_OPTIONS_GENERAL_DUETS')+': '+ULanguage.Language.Translate('C_YES');
+        ISelections3[2] := ULanguage.Language.Translate('SING_OPTIONS_GENERAL_DUETS')+': '+ULanguage.Language.Translate('OPTION_VALUE_BOTH_VERSIONS');
 
         SelectValue1 := UIni.Ini.Tabs;
         SelectValue2 := UIni.Ini.Sorting;
-        SelectValue3 := IfThen(UIni.Ini.ShowDuets = 1, 0, 1);
+        SelectValue3 := UIni.Ini.ShowDuets;
         Self.UpdateSelectSlideOptions(UThemes.Theme.SongMenu.SelectSlide1, 0, ISelections1, SelectValue1);
         Self.UpdateSelectSlideOptions(UThemes.Theme.SongMenu.SelectSlide2, 1, ISelections2, SelectValue2);
         Self.UpdateSelectSlideOptions(UThemes.Theme.SongMenu.SelectSlide3, 2, ISelections3, SelectValue3);
@@ -801,7 +801,7 @@ begin
               begin
                 UIni.Ini.Sorting := SelectValue2;
                 UIni.Ini.Tabs := SelectValue1;
-                UIni.Ini.ShowDuets := IfThen(SelectValue3 = 1, 0, 1);
+                UIni.Ini.ShowDuets := SelectValue3;
                 UIni.Ini.Save();
                 UGraphic.ScreenSong.OnShow();
                 Visible := false;

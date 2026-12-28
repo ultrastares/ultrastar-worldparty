@@ -110,6 +110,7 @@ begin
                   UGraphic.ScreenSong.Mode := smNormal;
                   for I := 0 to UIni.IMaxPlayerCount - 1 do
                     UIni.Ini.SingColor[I] := UIni.Ini.PlayerColor[I];
+                  UNote.PlayersPlay := StrToInt(UIni.IPlayers[UIni.Ini.Players]); //scores screen is created with this number of players
                   UAvatars.GetAvatarsList().LoadConfig();
                 end;
                 Screen := @UGraphic.ScreenSong;

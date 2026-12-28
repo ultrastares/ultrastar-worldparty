@@ -193,7 +193,7 @@ type
       procedure SetSubselection(Id: integer; Filter: TSongFilter); overload;
       procedure SetSubselection(Id: UTF8String = ''; Filter: TSongFilter = sfAll); overload;
       procedure SkipTo(Target: cardinal; Force: boolean = false);
-      procedure Refresh(Sort: integer; Categories: boolean; Duets: boolean);
+      procedure Refresh(Sort: integer; Categories: boolean; Duets: integer = 0);
       function FreeListMode: boolean;
       procedure SelectRandomSong(RandomCategory: boolean = false);
       procedure ColorizeJokers;
@@ -211,6 +211,7 @@ type
 implementation
 
 uses
+  dglOpenGL,
   Math,
   md5,
   sdl2,
@@ -1425,7 +1426,7 @@ begin
   Self.Text[Self.SearchText].Visible := Visible;
   if Visible then
   begin
-    Self.Refresh(UIni.Ini.Sorting, UIni.Ini.Tabs = 1, (UIni.Ini.Players > 0) and (UIni.Ini.ShowDuets = 1));
+    Self.Refresh(UIni.Ini.Sorting, UIni.Ini.Tabs = 1, IfThen(UNote.PlayersPlay > 1, UIni.Ini.ShowDuets, 0));
     if (UIni.Ini.Tabs = 1) and (CatSongs.CatNumShow = -1) then //fix scroll on show and when enter after on first time with a category selected in the middle of the list
       Self.SetSubselection();
 
@@ -1471,7 +1472,8 @@ var
   dx:         real;
   dt:         real;
   I:       integer;
-  Increment: real;
+  Increment, IncrementW: real;
+  TexWidth, TexHeight: GLint;
 begin
   Result := true;
   if Self.Text[Self.SearchTextPlaceholder].Visible or UGraphic.ScreenSongMenu.Visible then
@@ -1556,10 +1558,19 @@ begin
           end;
           with Self.Button[Self.Interaction] do
           begin
+            //grow to the real aspect ratio of the image, 4/3 is the ratio of the theme coordinates
+            glBindTexture(GL_TEXTURE_2D, Texture.TexNum);
+            glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, @TexWidth);
+            glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_HEIGHT, @TexHeight);
+            IncrementW := ((
+              UThemes.Theme.Song.Cover.ZoomThumbH
+              * ((TexWidth * Texture.TexW) / (TexHeight * Texture.TexH)) //image ratio
+              * ((4 / 3) / (UGraphic.ScreenW / (UGraphic.Screens * UGraphic.ScreenH))) //screen ratio correction
+            ) - W) * (Increment / (UThemes.Theme.Song.Cover.ZoomThumbH - H));
             H := H + Increment;
-            W := W + Increment;
+            W := W + IncrementW;
             Y := Y - Increment / 2;
-            X := X - Increment / 2;
+            X := X - IncrementW / 2;
           end;
         end;
       smList, smCompactList, smMosaic: //wait a bit to start song preview like scroll modes
@@ -1808,7 +1819,7 @@ begin
   end;
 end;
 
-procedure TScreenSong.Refresh(Sort: integer; Categories: boolean; Duets: boolean);
+procedure TScreenSong.Refresh(Sort: integer; Categories: boolean; Duets: integer = 0);
 var
   I, B: integer;
 begin
@@ -1987,14 +1998,23 @@ begin
         Self.Text[Self.TextUserOnlineScore2].Text := UDataBase.DataBase.ReadUser_Score(Song.Artist, Song.Title, DllMan.Websites[UIni.Ini.ShowWebScore].ID, 1);
         Self.Text[Self.TextUserOnlineScore3].Text := UDataBase.DataBase.ReadUser_Score(Song.Artist, Song.Title, DllMan.Websites[UIni.Ini.ShowWebScore].ID, 2);
       end;
+      for I := Self.TextLocalScore1 to Self.TextOnlineScore3 do //show a dash on levels without score
+        Self.Text[I].Text := IfThen(Self.Text[I].Text = '0', '-', Self.Text[I].Text);
+
       //show local score, web score and captions
       Self.SetRangeVisibilityText(
-        (UIni.Ini.ShowScores = 2) or (Self.Text[Self.TextLocalScore1].Text <> '0'),
+        (UIni.Ini.ShowScores = 2)
+        or (Self.Text[Self.TextLocalScore1].Text <> '-')
+        or (Self.Text[Self.TextLocalScore2].Text <> '-')
+        or (Self.Text[Self.TextLocalScore3].Text <> '-'),
         [Self.TextUserLocalScore1, Self.TextLocalScore3]
       );
       Self.Text[Self.TextMyScores].Visible := Self.Text[Self.TextUserLocalScore1].Visible;
       Self.SetRangeVisibilityText(
-        (UIni.Ini.ShowScores = 2) or ((Self.Text[Self.TextOnlineScore1].Text <> '0') and (Self.Text[Self.TextUserOnlineScore1].Text <> '')),
+        (UIni.Ini.ShowScores = 2)
+        or ((Self.Text[Self.TextOnlineScore1].Text <> '-') and (Self.Text[Self.TextUserOnlineScore1].Text <> ''))
+        or ((Self.Text[Self.TextOnlineScore2].Text <> '-') and (Self.Text[Self.TextUserOnlineScore2].Text <> ''))
+        or ((Self.Text[Self.TextOnlineScore3].Text <> '-') and (Self.Text[Self.TextUserOnlineScore3].Text <> '')),
         [Self.TextUserOnlineScore1, Self.TextOnlineScore3]
       );
       Self.Text[Self.TextWebsite].Visible := Self.Text[Self.TextUserOnlineScore1].Visible;
