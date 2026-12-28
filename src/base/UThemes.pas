@@ -233,6 +233,8 @@ type
 
   TThemeMain = class(TThemeBasic)
     ButtonSolo:       TThemeButton;
+    ButtonAllSongs:   TThemeButton;
+    ButtonRandomSong: TThemeButton;
     ButtonMulti:      TThemeButton;
     ButtonJukebox:    TThemeButton;
     ButtonStat:       TThemeButton;
@@ -243,8 +245,8 @@ type
 
     TextDescription:      TThemeText;
     TextDescriptionLong:  TThemeText;
-    Description:          array[0..7] of UTF8String;
-    DescriptionLong:      array[0..7] of UTF8String;
+    Description:          array[0..8] of UTF8String;
+    DescriptionLong:      array[0..8] of UTF8String;
 
   end;
 
@@ -918,6 +920,31 @@ type
     MicBoostDesc:          TThemeText;
   end;
 
+  TThemeRandomSong = class(TThemeBasic)
+    Cover: TThemeStatic;
+    TextArtist: TThemeText;
+    TextTitle: TThemeText;
+    TextDetails: TThemeText;
+    TextCount: TThemeText;
+    TextSearch: TThemeText;
+    TextPosition: TThemeText;
+    ButtonOption: TThemeButton; //first option of the list of a filter, the others are below it
+    ButtonsFilters: array[TRandomSongFilter] of TThemeButton;
+    StaticFilterOff: TThemeStatic; //the position of both is relative to each button
+    StaticFilterOn: TThemeStatic;
+    ButtonSing: TThemeButton;
+    ButtonRoll: TThemeButton;
+    ButtonExit: TThemeButton;
+  end;
+
+  TThemeOptionsPlayers = class(TThemeBasic)
+    SelectCount: TThemeSelectSlide;
+    SelectMicrophones: array[0..UIni.IMaxPlayerCount - 1] of TThemeSelectSlide;
+    StatusTexts: array[0..UIni.IMaxPlayerCount - 1] of TThemeText;
+    ButtonProfiles: TThemeButton;
+    ButtonExit: TThemeButton;
+  end;
+
   TThemeOptionsAdvanced = class(TThemeBasic)
     SelectDebug:           TThemeSelectSlide;
     SelectOscilloscope:    TThemeSelectSlide;
@@ -1359,6 +1386,8 @@ type
     OptionsLyrics:          TThemeOptionsLyrics;
     OptionsThemes:          TThemeOptionsThemes;
     OptionsMicrophones:     TThemeOptionsMicrophones;
+    OptionsPlayers:         TThemeOptionsPlayers;
+    RandomSong:             TThemeRandomSong;
     OptionsAdvanced:        TThemeOptionsAdvanced;
     OptionsNetwork:         TThemeOptionsNetwork;
     OptionsWebcam:          TThemeOptionsWebcam;
@@ -1654,6 +1683,7 @@ end;
 function TTheme.LoadTheme(ThemeNum: integer; sColor: integer): boolean;
 var
   I, J:    integer;
+  RandomSongFilter: TRandomSongFilter;
 begin
   Result := false;
 
@@ -1687,6 +1717,8 @@ begin
       ThemeLoadText(Main.TextDescriptionLong, 'MainTextDescriptionLong');
       ThemeLoadText(Main.ProgressSongsText, 'MainProgressSongsText');
       ThemeLoadButton(Main.ButtonSolo, 'MainButtonSolo');
+      Self.ThemeLoadButton(Self.Main.ButtonAllSongs, 'MainButtonAllSongs');
+      Self.ThemeLoadButton(Self.Main.ButtonRandomSong, 'MainButtonRandomSong');
       ThemeLoadButton(Main.ButtonMulti, 'MainButtonMulti');
       ThemeLoadButton(Main.ButtonJukebox, 'MainButtonJukebox');
       ThemeLoadButton(Main.ButtonStat, 'MainButtonStats');
@@ -1698,18 +1730,22 @@ begin
 
       Main.Description[0] := Language.Translate('SING_SING');
       Main.DescriptionLong[0] := Language.Translate('SING_SING_DESC');
-      Main.Description[1] := Language.Translate('SING_MULTI');
-      Main.DescriptionLong[1] := Language.Translate('SING_MULTI_DESC');
-      Main.Description[2] := Language.Translate('SING_JUKEBOX');
-      Main.DescriptionLong[2] := Language.Translate('SING_JUKEBOX_DESC');
-      Main.Description[3] := Language.Translate('SING_STATS');
-      Main.DescriptionLong[3] := Language.Translate('SING_STATS_DESC');
-      Main.Description[4] := Language.Translate('SING_OPTIONS');
-      Main.DescriptionLong[4] := Language.Translate('SING_OPTIONS_DESC');
-      Main.Description[5] := Language.Translate('SING_EXIT');
-      Main.DescriptionLong[5] := Language.Translate('SING_EXIT_DESC');
-      Main.Description[6] := Language.Translate('SING_ABOUT');
-      Main.DescriptionLong[6] := Language.Translate('SING_ABOUT_DESC');
+      Main.Description[1] := Language.Translate('SING_ALL_SONGS');
+      Main.DescriptionLong[1] := Language.Translate('SING_ALL_SONGS_DESC');
+      Main.Description[2] := Language.Translate('SING_RANDOM_SONG');
+      Main.DescriptionLong[2] := Language.Translate('SING_RANDOM_SONG_DESC');
+      Main.Description[3] := Language.Translate('SING_MULTI');
+      Main.DescriptionLong[3] := Language.Translate('SING_MULTI_DESC');
+      Main.Description[4] := Language.Translate('SING_JUKEBOX');
+      Main.DescriptionLong[4] := Language.Translate('SING_JUKEBOX_DESC');
+      Main.Description[5] := Language.Translate('SING_ABOUT');
+      Main.DescriptionLong[5] := Language.Translate('SING_ABOUT_DESC');
+      Main.Description[6] := Language.Translate('SING_STATS');
+      Main.DescriptionLong[6] := Language.Translate('SING_STATS_DESC');
+      Main.Description[7] := Language.Translate('SING_OPTIONS');
+      Main.DescriptionLong[7] := Language.Translate('SING_OPTIONS_DESC');
+      Main.Description[8] := Language.Translate('SING_EXIT');
+      Main.DescriptionLong[8] := Language.Translate('SING_EXIT_DESC');
 
       //Main Desc Text Translation End
 
@@ -2258,6 +2294,35 @@ begin
       ThemeLoadText(OptionsMicrophones.ThresholdDesc,              'OptionsMicrophonesThresholdDesc');
       ThemeLoadText(OptionsMicrophones.MicBoostDesc,               'OptionsMicrophonesMicBoostDesc');
 
+      //Random song
+      Self.ThemeLoadBasic(Self.RandomSong, 'RandomSong');
+      Self.ThemeLoadStatic(Self.RandomSong.Cover, 'RandomSongCover');
+      Self.ThemeLoadText(Self.RandomSong.TextArtist, 'RandomSongTextArtist');
+      Self.ThemeLoadText(Self.RandomSong.TextTitle, 'RandomSongTextTitle');
+      Self.ThemeLoadText(Self.RandomSong.TextDetails, 'RandomSongTextDetails');
+      Self.ThemeLoadButton(Self.RandomSong.ButtonSing, 'RandomSongButtonSing');
+      Self.ThemeLoadButton(Self.RandomSong.ButtonRoll, 'RandomSongButtonRoll');
+      Self.ThemeLoadButton(Self.RandomSong.ButtonExit, 'RandomSongButtonExit');
+      Self.ThemeLoadText(Self.RandomSong.TextCount, 'RandomSongTextCount');
+      Self.ThemeLoadText(Self.RandomSong.TextSearch, 'RandomSongTextSearch');
+      Self.ThemeLoadText(Self.RandomSong.TextPosition, 'RandomSongTextPosition');
+      Self.ThemeLoadButton(Self.RandomSong.ButtonOption, 'RandomSongButtonOption');
+      for RandomSongFilter in TRandomSongFilter do
+        Self.ThemeLoadButton(Self.RandomSong.ButtonsFilters[RandomSongFilter], 'RandomSongButtonFilter' + IntToStr(Ord(RandomSongFilter) + 1));
+      Self.ThemeLoadStatic(Self.RandomSong.StaticFilterOff, 'RandomSongStaticFilterOff');
+      Self.ThemeLoadStatic(Self.RandomSong.StaticFilterOn, 'RandomSongStaticFilterOn');
+
+      //Options Players
+      Self.ThemeLoadBasic(Self.OptionsPlayers, 'OptionsPlayers');
+      Self.ThemeLoadSelectSlide(Self.OptionsPlayers.SelectCount, 'OptionsPlayersSelectCount');
+      for I := 0 to UIni.IMaxPlayerCount - 1 do
+      begin
+        Self.ThemeLoadSelectSlide(Self.OptionsPlayers.SelectMicrophones[I], 'OptionsPlayersSelectMicrophone' + IntToStr(I + 1));
+        Self.ThemeLoadText(Self.OptionsPlayers.StatusTexts[I], 'OptionsPlayersStatusText' + IntToStr(I + 1));
+      end;
+      Self.ThemeLoadButton(Self.OptionsPlayers.ButtonProfiles, 'OptionsPlayersButtonProfiles');
+      Self.ThemeLoadButton(Self.OptionsPlayers.ButtonExit, 'OptionsPlayersButtonExit');
+
       //Options Advanced
       ThemeLoadBasic(OptionsAdvanced, 'OptionsAdvanced');
 
@@ -2687,6 +2752,7 @@ begin
     ThemeLoadText(ThemeText[T-1], Name + IntToStr(T));
     Inc(T);
   end;
+  SetLength(ThemeText, T - 1); //remove the exceeding ones of the previous song menu
 end;
 
 procedure TTheme.ThemeLoadStatic(var ThemeStatic: TThemeStatic; const Name: string);
@@ -2736,6 +2802,7 @@ begin
     ThemeLoadStatic(ThemeStatic[S-1], Name + IntToStr(S));
     Inc(S);
   end;
+  SetLength(ThemeStatic, S - 1); //remove the exceeding ones of the previous song menu
 end;
 
 //Button Collection Mod
@@ -3261,12 +3328,12 @@ end;
 procedure TTheme.ThemeSongLoad;
 var
   C: integer;
-  prefix, TempString: string;
+  prefix, CoverSection, TempString: string;
 begin
   prefix := '';
-  case (TSongMenuMode(Ini.SongMenu)) of
+  case UIni.Ini.GetSongMenu() of
     smRoulette: prefix := 'Roulette';
-    smChessboard: prefix := 'Chessboard';
+    smChessboard, smAllSongs: prefix := 'Chessboard'; //all songs is the same with smaller covers
     smCarousel: prefix := 'Carousel';
     smSlotMachine: prefix := 'SlotMachine';
     smSlide: prefix := 'Slide';
@@ -3302,20 +3369,21 @@ begin
   ThemeLoadText(Song.TextCat, 'Song' + prefix + 'TextCat');
 
   //Load Cover Pos and Size from Theme Mod
-  Self.SetInheritance('Song'+prefix+'Cover');
-  Self.ReadProperty('Song'+prefix+'Cover', 'Cols', 4, Self.Song.Cover.Cols);
-  Self.ReadProperty('Song'+prefix+'Cover', 'H', 200, Self.Song.Cover.H);
-  Self.ReadProperty('Song'+prefix+'Cover', 'W', 300, Self.Song.Cover.W);
-  Self.ReadProperty('Song'+prefix+'Cover', 'X', 300, Self.Song.Cover.X);
-  Self.ReadProperty('Song'+prefix+'Cover', 'Y', 100, Self.Song.Cover.Y);
-  Self.ReadProperty('Song'+prefix+'Cover', 'Padding', 0, Self.Song.Cover.Padding);
-  Self.ReadProperty('Song'+prefix+'Cover', 'Reflections', false, Self.Song.Cover.Reflections);
-  Self.ReadProperty('Song'+prefix+'Cover', 'ReflectionSpacing', 0, Self.Song.Cover.ReflectionSpacing);
-  Self.ReadProperty('Song'+prefix+'Cover', 'Rows', 4, Self.Song.Cover.Rows);
-  //zoom for smChessboard and smMosaic
-  Self.ReadProperty('Song'+prefix+'Cover', 'ZoomThumbH', 0, Self.Song.Cover.ZoomThumbH);
+  CoverSection := 'Song'+IfThen(UIni.Ini.GetSongMenu() = smAllSongs, 'AllSongs', prefix)+'Cover';
+  Self.SetInheritance(CoverSection);
+  Self.ReadProperty(CoverSection, 'Cols', 4, Self.Song.Cover.Cols);
+  Self.ReadProperty(CoverSection, 'H', 200, Self.Song.Cover.H);
+  Self.ReadProperty(CoverSection, 'W', 300, Self.Song.Cover.W);
+  Self.ReadProperty(CoverSection, 'X', 300, Self.Song.Cover.X);
+  Self.ReadProperty(CoverSection, 'Y', 100, Self.Song.Cover.Y);
+  Self.ReadProperty(CoverSection, 'Padding', 0, Self.Song.Cover.Padding);
+  Self.ReadProperty(CoverSection, 'Reflections', false, Self.Song.Cover.Reflections);
+  Self.ReadProperty(CoverSection, 'ReflectionSpacing', 0, Self.Song.Cover.ReflectionSpacing);
+  Self.ReadProperty(CoverSection, 'Rows', 4, Self.Song.Cover.Rows);
+  //zoom for smChessboard, smMosaic and smAllSongs
+  Self.ReadProperty(CoverSection, 'ZoomThumbH', 0, Self.Song.Cover.ZoomThumbH);
 
-  if TSongMenuMode(Ini.SongMenu) in [smList, smCompactList] then
+  if UIni.Ini.GetSongMenu() in [smList, smCompactList] then
   begin
     Self.SetInheritance('Song'+prefix+'SelectSong');
     Self.ReadProperty('Song'+prefix+'SelectSong', 'X', 300, Self.Song.ListCover.X);
@@ -3428,6 +3496,8 @@ begin
   FreeAndNil(Self.OptionsLyrics);
   FreeAndNil(Self.OptionsThemes);
   FreeAndNil(Self.OptionsMicrophones);
+  FreeAndNil(Self.OptionsPlayers);
+  FreeAndNil(Self.RandomSong);
   FreeAndNil(Self.OptionsAdvanced);
   FreeAndNil(Self.OptionsNetwork);
   FreeAndNil(Self.OptionsWebcam);
@@ -3473,6 +3543,8 @@ begin
   Self.OptionsLyrics := TThemeOptionsLyrics.Create();
   Self.OptionsThemes := TThemeOptionsThemes.Create();
   Self.OptionsMicrophones := TThemeOptionsMicrophones.Create();
+  Self.OptionsPlayers := TThemeOptionsPlayers.Create();
+  Self.RandomSong := TThemeRandomSong.Create();
   Self.OptionsAdvanced := TThemeOptionsAdvanced.Create();
   Self.OptionsNetwork := TThemeOptionsNetwork.Create();
   Self.OptionsWebcam := TThemeOptionsWebcam.Create();

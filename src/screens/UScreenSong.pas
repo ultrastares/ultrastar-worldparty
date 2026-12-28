@@ -63,10 +63,12 @@ type
       TextYear: integer;
       TextCreator: integer;
       TextFixer: integer;
+      PendingCovers: array of integer; //songs of the current page of all songs without its cover loaded yet
       procedure ColorDuetNameSingers;
       procedure EnableSearch(const Enable: boolean);
       procedure LoadCover(const I: integer);
       procedure LoadMainCover();
+      procedure LoadPendingCovers();
       procedure OnSongSelect(Preview: boolean = true);
       procedure SetJoker();
       procedure SetScroll(Force: boolean = false);
@@ -181,6 +183,7 @@ type
       MessageTimeFade: cardinal;
 
       SongIndex:    integer; //Index of Song that is playing since UScreenScore...
+      ReturnScreen: PMenu; //screen that has chosen the song, to go back to it after sing
 
       constructor Create; override;
       destructor Destroy; override;
@@ -195,6 +198,19 @@ type
       procedure SetSubselection(Id: UTF8String = ''; Filter: TSongFilter = sfAll); overload;
       procedure SkipTo(Target: cardinal; Force: boolean = false);
       procedure Refresh(Sort: integer; Categories: boolean; Duets: integer = 0);
+      { Refresh the songs with the options selected by the user }
+      procedure RefreshSongs();
+      { Create the screens needed to sing and prepare the options for only one song }
+      procedure PrepareSing();
+      { Go to a song in the current list, false if it is not there with the current options }
+      function SelectSong(Song: USong.TSong): boolean;
+      { Play the preview music of a song, false if it can't be played }
+      function PlayPreview(Song: USong.TSong): boolean;
+      { Create the screen with all songs as small covers or with the song menu selected in the options.
+        It must not be called from this screen, use ToggleAllSongs instead }
+      class procedure ShowAllSongs(Enable: boolean); static;
+      { Change between all songs and the selected song menu without lose the current song }
+      procedure ToggleAllSongs();
       function FreeListMode: boolean;
       procedure SelectRandomSong(RandomCategory: boolean = false);
       procedure ColorizeJokers;
@@ -204,6 +220,7 @@ type
       //procedures for Menu
       procedure StartSong;
       procedure SelectPlayers;
+      function CheckMicrophones(): boolean;
       //Medley
       procedure StartMedley(NumSongs: integer; MinSource: TMedleySource);
       function  getVisibleMedleyArr(MinSource: TMedleySource): TVisArr;
@@ -220,6 +237,7 @@ uses
   StrUtils,
   UAudioPlaybackBase,
   UDataBase,
+  UDisplay,
   UDllManager,
   UGraphic,
   ULanguage,
@@ -229,6 +247,7 @@ uses
   UNote,
   UPath,
   UPlaylist,
+  UScreenOptionsPlayers,
   UScreenPlayerSelector,
   UScreenPopup,
   UScreenScore,
@@ -259,7 +278,7 @@ function TScreenSong.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; Presse
     SlowAction: boolean;
   begin
     Result := false;
-    if UIni.TSongMenuMode(UIni.Ini.SongMenu) = smChessboard then
+    if UIni.Ini.GetSongMenu() = smChessboard then
     begin
       SlowAction := (CharCode = Ord('r')) or (PressedKey = SDLK_PAGEDOWN) or (PressedKey = SDLK_PAGEUP);
       Result := Self.CoverTime < IfThen(
@@ -423,7 +442,7 @@ begin
           Self.CloseMessage();
           if (USongs.CatSongs.GetVisibleSongs() > 0) and Self.FreeListMode() then
             if //rotate by categories
-              (UIni.Ini.Tabs = 1)
+              UIni.Ini.ShowSongCategories()
               and (USongs.CatSongs.CatNumShow > -2)
               and (
                 (((PressedKey = SDLK_DOWN) or (PressedKey = SDLK_UP)) and (UThemes.Theme.Song.Cover.Rows = 1))
@@ -454,6 +473,14 @@ begin
                 else //horizontal
                   I := 1;
               end;
+              if (UIni.Ini.GetSongMenu() = smAllSongs) and ((PressedKey = SDLK_PAGEDOWN) or (PressedKey = SDLK_PAGEUP)) then //show another page and not only the line of the new song
+                with UThemes.Theme.Song.Cover do
+                  Self.MinLine := EnsureRange(
+                    Self.MinLine + IfThen(PressedKey = SDLK_PAGEDOWN, Rows, -Rows),
+                    0,
+                    Max(0, Ceil(USongs.CatSongs.GetVisibleSongs() / Cols) - Rows)
+                  );
+
               case PressedKey of
                 SDLK_PAGEDOWN: //advance to end
                   Self.SkipTo(Min(USongs.CatSongs.GetVisibleSongs() - 1, Round(Self.SongTarget) + I));
@@ -507,6 +534,9 @@ begin
           UAudioPlaybackBase.ToggleVoiceRemoval();
           Self.StartPreview();
         end;
+      SDLK_F8: //change between all songs and the selected song menu
+        if Self.Mode = smNormal then
+          Self.ToggleAllSongs();
       SDLK_F10: //show menu
         begin
           I := -1;
@@ -572,7 +602,7 @@ begin
             if (not Self.Text[Self.SearchTextPlaceholder].Visible) and (Self.Text[Self.SearchText].Text = '') then
               Self.EnableSearch(false);
 
-            case UIni.TSongMenuMode(UIni.Ini.SongMenu) of
+            case UIni.Ini.GetSongMenu() of
               smList, smCompactList: //current song in list mode
                 if
                   (X > UThemes.Theme.Song.ListCover.X)
@@ -581,7 +611,7 @@ begin
                   and (Y < UThemes.Theme.Song.ListCover.Y + (UThemes.Theme.Song.ListCover.H + UThemes.Theme.Song.ListCover.Padding) * UThemes.Theme.Song.Cover.Rows)
                 then
                   Self.ParseInput(SDLK_RETURN, 0, true);
-              smChessboard: //left arrows to move a entire page
+              smChessboard, smAllSongs: //left arrows to move a entire page
                 if Self.FreeListMode() then
                 begin
                   if Self.InRegion(X, Y, Self.Statics[1].GetMouseOverArea()) then //arrow to page up
@@ -625,7 +655,7 @@ begin
       UThemes.Theme.Song.SearchIcon.Alpha
     );
     B := Round(Self.SongTarget);
-    case UIni.TSongMenuMode(UIni.Ini.SongMenu) of
+    case UIni.Ini.GetSongMenu() of
       smList, smCompactList:
         if
           (X >= UThemes.Theme.Song.ListCover.X)
@@ -634,7 +664,7 @@ begin
           and (Y < UThemes.Theme.Song.ListCover.Y + (UThemes.Theme.Song.ListCover.H + UThemes.Theme.Song.ListCover.Padding) * UThemes.Theme.Song.Cover.Rows)
         then
           B := Self.MinLine + (Y - UThemes.Theme.Song.ListCover.Y) div (UThemes.Theme.Song.ListCover.H + UThemes.Theme.Song.ListCover.Padding);
-      smChessboard, smMosaic:
+      smChessboard, smMosaic, smAllSongs:
         begin
           Self.Statics[1].Texture.Alpha := IfThen(Self.InRegion(X, Y, Self.Statics[1].GetMouseOverArea()), 1, UThemes.Theme.Song.Statics[1].Alpha);
           Self.Statics[2].Texture.Alpha := IfThen(Self.InRegion(X, Y, Self.Statics[2].GetMouseOverArea()), 1, UThemes.Theme.Song.Statics[2].Alpha);
@@ -767,7 +797,7 @@ begin
 
   Self.MainCover := Self.AddStatic(UThemes.Theme.Song.MainCover);
 
-  Num := IfThen(UIni.TSongMenuMode(UIni.Ini.SongMenu) in [smList, smCompactList], UThemes.Theme.Song.Cover.Rows, 0);
+  Num := IfThen(UIni.Ini.GetSongMenu() in [smList, smCompactList], UThemes.Theme.Song.Cover.Rows, 0);
 
   SetLength(StaticList, Num);
   for I := 0 to Num - 1 do
@@ -828,6 +858,9 @@ begin
   Self.MinLine := 0;
 
   ListFirstVisibleSongIndex := 0;
+  Self.ReturnScreen := @UGraphic.ScreenSong;
+  if (UIni.Ini.GetSongMenu() = smAllSongs) and (Length(Self.TextNonParty) > 0) then //screen title
+    Self.Text[Self.TextNonParty[0]].Text := ULanguage.Language.Translate('SING_ALL_SONGS');
 end;
 
 procedure TScreenSong.ColorDuetNameSingers();
@@ -1026,6 +1059,8 @@ begin
           begin
             Self.Button[B].Z := 0.9;
             Self.Button[B].SetSelect(false);
+            if UIni.Ini.GetSongMenu() = smAllSongs then //small covers need more light to be recognized
+              Self.Button[B].Texture.Int := 0.85;
           end;
         end
         else //hide not visible songs upper than MinLine + Rows
@@ -1331,7 +1366,7 @@ begin
           Alpha := 0.7;
           Self.StaticsList[I].Texture.TexNum := Self.StaticsList[I].TextureDeSelect.TexNum;
         end;
-        if UIni.TSongMenuMode(UIni.Ini.SongMenu) = smList then
+        if UIni.Ini.GetSongMenu() = smList then
         begin
           Self.StaticsList[I].Visible := true;
           Self.Statics[ListVideoIcon[I]].Texture.Alpha := Alpha;
@@ -1376,12 +1411,8 @@ begin
   Self.LoadMainCover();
 end;
 
-procedure TScreenSong.OnShow();
-var
-  I: integer;
-  Visible: boolean;
+procedure TScreenSong.PrepareSing();
 begin
-  inherited;
   if not Assigned(UGraphic.ScreenSongMenu) then //load the screens only the first time
   begin
     UNote.PlayersPlay:= StrToInt(UIni.IPlayers[UIni.Ini.Players]); //FIXME set this variable is needed to see avatars in scores screen!
@@ -1391,6 +1422,21 @@ begin
     UGraphic.ScreenPopupScoreDownload := UScreenPopup.TScreenPopupScoreDownload.Create();
   end;
 
+  SetLength(PlaylistMedley.Song, 0);
+  if Self.Mode = smMedley then
+    Self.Mode := smNormal;
+
+  UNote.PlayersPlay := StrToInt(UIni.IPlayers[UIni.Ini.Players]);
+end;
+
+procedure TScreenSong.OnShow();
+var
+  I: integer;
+  Visible: boolean;
+begin
+  inherited;
+  Self.PrepareSing();
+  Self.ReturnScreen := @UGraphic.ScreenSong;
   Self.CloseMessage();
 
   // for duet names
@@ -1414,21 +1460,14 @@ begin
   // reset video playback engine
   CurrentVideo := nil;
 
-  SetLength(PlaylistMedley.Song, 0);
-
-  if Mode = smMedley then
-    Mode := smNormal;
-
-  UNote.PlayersPlay := StrToInt(UIni.IPlayers[UIni.Ini.Players]);
-
   Visible := not (Self.Mode = smPartyChallenge);
   Self.Statics[Self.SearchIcon].Visible := Visible;
   Self.Text[Self.SearchTextPlaceholder].Visible := Visible;
   Self.Text[Self.SearchText].Visible := Visible;
   if Visible then
   begin
-    Self.Refresh(UIni.Ini.Sorting, UIni.Ini.Tabs = 1, IfThen(UNote.PlayersPlay > 1, UIni.Ini.ShowDuets, 0));
-    if (UIni.Ini.Tabs = 1) and (CatSongs.CatNumShow = -1) then //fix scroll on show and when enter after on first time with a category selected in the middle of the list
+    Self.RefreshSongs();
+    if UIni.Ini.ShowSongCategories() and (CatSongs.CatNumShow = -1) then //fix scroll on show and when enter after on first time with a category selected in the middle of the list
       Self.SetSubselection();
 
     if Self.Text[Self.SearchText].Text <> '' then
@@ -1444,7 +1483,7 @@ begin
   Self.SetScroll(true);
   if //restart the preview after singing, in these modes it only starts when a scroll ends
     (not Self.IsScrolling)
-    and (not (UIni.TSongMenuMode(UIni.Ini.SongMenu) in [smChessboard, smList, smCompactList, smMosaic]))
+    and (not (UIni.Ini.GetSongMenu() in [smChessboard, smList, smCompactList, smMosaic, smAllSongs]))
     and (USongs.CatSongs.GetVisibleSongs() > 0)
   then
     Self.OnSongSelect();
@@ -1496,7 +1535,7 @@ begin
 
   FadeMessage();
 
-  if Self.IsScrolling and not ((TSongMenuMode(Ini.SongMenu) in [smChessboard, smList, smCompactList, smMosaic])) then
+  if Self.IsScrolling and not ((UIni.Ini.GetSongMenu() in [smChessboard, smList, smCompactList, smMosaic, smAllSongs])) then
   begin
     dx := SongTarget - SongCurrent;
     dt := TimeSkip * 7;
@@ -1521,6 +1560,7 @@ begin
     USongs.Songs.PreloadCovers(true);
 
   Self.SetScroll();
+  Self.LoadPendingCovers();
 
   //inherited Draw;
   //heres a little Hack, that causes the Statics
@@ -1555,8 +1595,8 @@ begin
       CurrentVideo.Alpha := 1 - Self.Statics[Self.MainCover].Texture.Alpha;
     end;
 
-    case UIni.TSongMenuMode(UIni.Ini.SongMenu) of
-      smChessboard: //cover zoom effect
+    case UIni.Ini.GetSongMenu() of
+      smChessboard, smAllSongs: //cover zoom effect
         if Self.Button[Self.Interaction].H < UThemes.Theme.Song.Cover.ZoomThumbH then
         begin
           Increment := Self.CoverTime * (UThemes.Theme.Song.Cover.ZoomThumbH - UThemes.Theme.Song.Cover.H);
@@ -1625,26 +1665,14 @@ begin
   //  PartyTimeLimit();
 end;
 
-procedure TScreenSong.StartPreview();
+function TScreenSong.PlayPreview(Song: USong.TSong): boolean;
 var
-  Song: TSong;
   PreviewPos: real;
 begin
-  if SongIndex <> -1 then
-  begin
-    PreviewOpened := SongIndex;
-    Exit;
-  end;
-
   AudioPlayback.Close();
-
-  Song := CatSongs.Song[Interaction];
-
-  PlayMidi := false;
-  if Song.Mp3.IsSet() and AudioPlayback.Open(Song.Path.Append(Song.Mp3)) then
+  Result := Song.Mp3.IsSet() and AudioPlayback.Open(Song.Path.Append(Song.Mp3));
+  if Result then
   begin
-    PreviewOpened := Interaction;
-
     // preview start is either calculated (by finding the chorus) or pre-set, use it
     if (Song.PreviewStart > 0.0) and InRange(Song.PreviewStart, 0.0, AudioPlayback.Length) then
       PreviewPos := Song.PreviewStart
@@ -1670,6 +1698,25 @@ begin
       AudioPlayback.SetVolume(0);
       UMusic.AudioPlayback.FadeIn(UIni.Ini.PreviewFading, UIni.PercentageValues[UIni.Ini.SongVolume]);
     end;
+  end;
+end;
+
+procedure TScreenSong.StartPreview();
+var
+  Song: TSong;
+begin
+  if SongIndex <> -1 then
+  begin
+    PreviewOpened := SongIndex;
+    Exit;
+  end;
+
+  Song := CatSongs.Song[Interaction];
+
+  PlayMidi := false;
+  if Self.PlayPreview(Song) then
+  begin
+    PreviewOpened := Interaction;
 
     if (UIni.Ini.VideoPreview = 1) and Song.Video.IsSet() then
     begin
@@ -1725,7 +1772,7 @@ var
   Category, PrevSong, Song: integer;
 begin
   Randomize();
-  if Self.FreeListMode() and (UIni.Ini.Tabs = 1) and RandomCategory then //choose random category
+  if Self.FreeListMode() and UIni.Ini.ShowSongCategories() and RandomCategory then //choose random category
   begin
     repeat
       Category := Random(USongs.CatSongs.CatCount) + 1
@@ -1742,8 +1789,35 @@ begin
 end;
 
 //Procedures for Menu
+{ Go to the players options if some of them can't sing because it doesn't have a microphone }
+function TScreenSong.CheckMicrophones(): boolean;
+var
+  Player: integer;
+begin
+  Player := 0;
+  if (Self.Mode in [smNormal, smMedley]) and not UParty.Party.bPartyGame then //party modes have their own microphones
+    Player := TScreenOptionsPlayers.GetPlayerWithoutMicrophone();
+
+  Result := Player = 0;
+  if Result then
+    Exit;
+
+  if not Assigned(UGraphic.ScreenOptionsPlayers) then
+    UGraphic.ScreenOptionsPlayers := TScreenOptionsPlayers.Create();
+
+  UGraphic.ScreenPopupError.ShowPopup(Format(
+    ULanguage.Language.Translate('ERROR_PLAYER_WITHOUT_MICROPHONE'),
+    [TScreenOptionsPlayers.GetPlayerName(Player - 1)]
+  ));
+  Self.StopPreview();
+  UGraphic.ScreenOptionsPlayers.ShowFrom(Self.ReturnScreen);
+end;
+
 procedure TScreenSong.StartSong;
 begin
+  if not Self.CheckMicrophones() then
+    Exit;
+
   CatSongs.Selected := Interaction;
 
   if (Mode = smPartyClassic) then
@@ -1804,7 +1878,13 @@ end;
 { Load a cover dynamically in a song button }
 procedure TScreenSong.LoadCover(const I: integer);
 begin
-  if Self.Button[I].Texture.TexNum = 0 then
+  if (Self.Button[I].Texture.TexNum = 0) and (UIni.Ini.GetSongMenu() = smAllSongs) then //too many covers to load all in the same frame
+  begin
+    Self.Button[I].Texture := Self.DefaultCover;
+    SetLength(Self.PendingCovers, Length(Self.PendingCovers) + 1);
+    Self.PendingCovers[High(Self.PendingCovers)] := I;
+  end
+  else if Self.Button[I].Texture.TexNum = 0 then
   begin
     Self.Button[I].Texture := UTexture.Texture.LoadTexture(USongs.CatSongs.Song[I].Path.Append(USongs.CatSongs.Song[I].Cover));
     if Self.Button[I].Texture.TexNum = 0 then
@@ -1817,7 +1897,44 @@ procedure TScreenSong.UnloadCover(const I: integer);
 begin
   Self.Button[I].Visible := false;
   if (Self.Button[I].Texture.TexNum <> 0) and (Self.Button[I].Texture.TexNum <> Self.DefaultCover.TexNum) then
-    UTexture.Texture.UnLoadTexture(Self.Button[I].Texture);
+    UTexture.Texture.UnLoadTexture(Self.Button[I].Texture)
+  else if UIni.Ini.GetSongMenu() = smAllSongs then
+    Self.Button[I].Texture.TexNum := 0; //its cover could be pending
+end;
+
+{ Load the covers of the current page without block the screen, the selected song is the first one }
+procedure TScreenSong.LoadPendingCovers();
+const
+  MAX_FRAME_TIME = 10; //milliseconds
+var
+  I, Index: integer;
+  StartTime: cardinal;
+  Cover: TTexture;
+begin
+  StartTime := SDL_GetTicks();
+  while (Length(Self.PendingCovers) > 0) and (SDL_GetTicks() - StartTime < MAX_FRAME_TIME) do
+  begin
+    Index := 0;
+    for I := 1 to High(Self.PendingCovers) do
+      if Self.PendingCovers[I] = Self.Interaction then
+        Index := I;
+
+    I := Self.PendingCovers[Index];
+    Delete(Self.PendingCovers, Index, 1);
+    if (I <= High(Self.Button)) and Self.Button[I].Visible and (Self.Button[I].Texture.TexNum = Self.DefaultCover.TexNum) then
+    begin
+      Cover := UTexture.Texture.LoadTexture(USongs.CatSongs.Song[I].Path.Append(USongs.CatSongs.Song[I].Cover));
+      if Cover.TexNum <> 0 then
+      begin
+        Self.Button[I].Texture.TexNum := Cover.TexNum;
+        Self.Button[I].Texture.TexW := Cover.TexW;
+        Self.Button[I].Texture.TexH := Cover.TexH;
+        Self.Button[I].Texture.Shared := false;
+        if I = Self.Interaction then
+          Self.LoadMainCover();
+      end;
+    end;
+  end;
 end;
 
 { Load main cover in some game modes }
@@ -1834,6 +1951,11 @@ begin
   end;
 end;
 
+procedure TScreenSong.RefreshSongs();
+begin
+  Self.Refresh(UIni.Ini.GetSongSorting(), UIni.Ini.ShowSongCategories(), IfThen(UNote.PlayersPlay > 1, UIni.Ini.ShowDuets, 0));
+end;
+
 procedure TScreenSong.Refresh(Sort: integer; Categories: boolean; Duets: integer = 0);
 var
   I, B: integer;
@@ -1841,6 +1963,7 @@ begin
   if USongs.CatSongs.Refresh(Sort, Categories, Duets) or (Length(Self.Button) = 0) then
   begin
     Self.ClearButtons();
+    SetLength(Self.PendingCovers, 0);
     for I := 0 to High(USongs.CatSongs.Song) do
     begin
       B := Self.AddButton(UThemes.Theme.Song.Cover.X, UThemes.Theme.Song.Cover.Y, UThemes.Theme.Song.Cover.W, UThemes.Theme.Song.Cover.H, PATH_NONE);
@@ -1891,11 +2014,11 @@ begin
   USongs.Songs.PreloadCovers(false);
 
   Visibility := USongs.CatSongs.GetVisibleSongs() <> 0;
-  VisibilityNoList := Visibility and (UIni.TSongMenuMode(UIni.Ini.SongMenu) <> smList);
+  VisibilityNoList := Visibility and (UIni.Ini.GetSongMenu() <> smList);
 
   Self.SetRangeVisibilityStatic(VisibilityNoList, [0, 2]); //0 arrow, 1 song info panel and 2 only for smChessboard down arrow
   Self.SetRangeVisibilityStatic(VisibilityNoList, [Self.CalcMedleyIcon, Self.UnvalidatedIcon]); //icons
-  Self.Statics[Self.MainCover].Visible := Visibility and (UIni.TSongMenuMode(UIni.Ini.SongMenu) in [smChessboard, smList, smCompactList, smMosaic]);
+  Self.Statics[Self.MainCover].Visible := Visibility and (UIni.Ini.GetSongMenu() in [smChessboard, smList, smCompactList, smMosaic, smAllSongs]);
   Self.Text[Self.TextArtist].Visible := VisibilityNoList;
   Self.Text[Self.TextNoSongs].Visible := not Visibility;
   Self.Text[Self.TextNumber].Visible := Visibility;
@@ -1922,7 +2045,7 @@ begin
     Self.Statics[Self.FixerIcon].Visible := Song.Fixer <> '';
     Self.Text[Self.TextCreator].Text := Song.Creator;
     Self.Text[Self.TextFixer].Text := Song.Fixer;
-    if UIni.TSongMenuMode(UIni.Ini.SongMenu) <> smList then
+    if UIni.Ini.GetSongMenu() <> smList then
     begin
       Self.Statics[Self.CalcMedleyIcon].Visible := (Song.Medley.Source = msCalculated) and not Song.isDuet;
       Self.Statics[Self.DuetIcon].Visible := Song.isDuet;
@@ -1930,10 +2053,10 @@ begin
       Self.Statics[Self.RapIcon].Visible := Song.hasRap;
       Self.Statics[Self.VideoIcon].Visible := Song.Video.IsSet;
       Self.Statics[Self.UnvalidatedIcon].Visible := false; //not Song.Validated;
-      Self.Text[Self.TextArtist].Text := IfThen(UIni.TSongMenuMode(UIni.Ini.SongMenu) = smCompactList, '', Song.Artist);
+      Self.Text[Self.TextArtist].Text := IfThen(UIni.Ini.GetSongMenu() = smCompactList, '', Song.Artist);
       Self.Text[Self.TextYear].Text := IfThen(Song.Year <> 0, IntToStr(Song.Year), '');
     end;
-    if (USongs.CatSongs.CatNumShow = -1) and (UIni.Ini.Tabs = 1) and Self.FreeListMode() then //list of categories
+    if (USongs.CatSongs.CatNumShow = -1) and UIni.Ini.ShowSongCategories() and Self.FreeListMode() then //list of categories
     begin
       Self.Text[Self.TextNumber].Text := IntToStr(Song.OrderNum);
       Self.Text[Self.TextTitle].Text := IntToStr(Song.CatNumber)+' '+ULanguage.Language.Translate(IfThen(Song.CatNumber = 1, 'SING_SONG_IN_CAT', 'SING_SONGS_IN_CAT'));
@@ -1948,6 +2071,9 @@ begin
       else
         Self.Text[Self.TextNumber].Text := IntToStr(Self.Interaction + 1);
     end;
+    if UIni.Ini.GetSongMenu() = smAllSongs then //current letter
+      Self.Text[Self.TextCat].Text := IfThen(Song.ArtistNoAccent <> '', UTF8UpperCase(UTF8Copy(Song.ArtistNoAccent, 1, 1)), '-');
+
     Self.Text[Self.TextNumber].Text := Self.Text[Self.TextNumber].Text+'/'+IntToStr(USongs.CatSongs.GetVisibleSongs());
 
     if Song.isDuet then //show duets selectors
@@ -2037,9 +2163,9 @@ begin
     else
       Self.SetRangeVisibilityText(false, [Self.TextMyScores, Self.TextOnlineScore3]);
   end;
-  case UIni.TSongMenuMode(UIni.Ini.SongMenu) of
+  case UIni.Ini.GetSongMenu() of
     smRoulette: Self.SetRouletteScroll();
-    smChessboard, smMosaic: Self.SetChessboardScroll();
+    smChessboard, smMosaic, smAllSongs: Self.SetChessboardScroll();
     smCarousel: Self.SetCarouselScroll();
     smSlotMachine: Self.SetSlotMachineScroll();
     smSlide: Self.SetSlideScroll();
@@ -2069,13 +2195,89 @@ begin
         Caption := Format(ULanguage.Language.Translate('PLAYLIST_CATTEXT'), [UPlaylist.PlayListMan.SetPlayList(StrToInt(Id)).Name]);
       end;
     else //search using Id as string to found or show all songs if is empty
-      if (UIni.Ini.Tabs = 1) and (USongs.CatSongs.CatNumShow > -2) then //move to correct category after leave it or after OnShow if the category is in the middle of the list
+      if UIni.Ini.ShowSongCategories() and (USongs.CatSongs.CatNumShow > -2) then //move to correct category after leave it or after OnShow if the category is in the middle of the list
         Position := IfThen(USongs.CatSongs.CatNumShow > -1, USongs.CatSongs.CatNumShow - 1, Round(Self.SongTarget));
 
       USongs.CatSongs.SetFilter(Id, sfAll);
   end;
   Self.Text[Self.TextCat].Text := Caption;
   Self.SkipTo(Position, true);
+end;
+
+function TScreenSong.SelectSong(Song: USong.TSong): boolean;
+var
+  I: integer;
+begin
+  I := High(USongs.CatSongs.Song);
+  while (I >= 0) and (USongs.CatSongs.Song[I] <> Song) do
+    Dec(I);
+
+  Result := I >= 0;
+  if Result then
+    if UIni.Ini.ShowSongCategories() then
+    begin
+      Self.SetSubselection(Song.OrderNum, sfCategory);
+      Self.SkipTo(Song.CatNumber - 1, true);
+    end
+    else
+    begin
+      if USongs.CatSongs.CatNumShow <> -1 then //leave the search or the playlist
+        Self.SetSubselection();
+
+      Self.SkipTo(I, true);
+    end;
+end;
+
+class procedure TScreenSong.ShowAllSongs(Enable: boolean);
+var
+  PreviousMode: TSingMode;
+begin
+  PreviousMode := smNormal;
+  if UIni.Ini.AllSongs <> Enable then
+  begin
+    if Assigned(UGraphic.ScreenSong) then
+      PreviousMode := UGraphic.ScreenSong.Mode;
+
+    UIni.Ini.AllSongs := Enable;
+    UThemes.Theme.ThemeSongLoad();
+    FreeAndNil(UGraphic.ScreenSong);
+  end;
+  if not Assigned(UGraphic.ScreenSong) then
+  begin
+    UGraphic.ScreenSong := TScreenSong.Create();
+    UGraphic.ScreenSong.Mode := PreviousMode;
+  end;
+end;
+
+{ The screen is created again, then it must be executed when all its events have finished }
+procedure DoToggleAllSongs(Data: pointer);
+var
+  I: integer;
+  Song: USong.TSong;
+begin
+  if (UDisplay.Display.CurrentScreen <> @UGraphic.ScreenSong) or Assigned(UDisplay.Display.NextScreen) then
+    Exit;
+
+  Song := nil;
+  if USongs.CatSongs.GetVisibleSongs() > 0 then
+  begin
+    I := UGraphic.ScreenSong.Interaction;
+    while (I < High(USongs.CatSongs.Song)) and USongs.CatSongs.Song[I].Main do //from a category go to its first song
+      Inc(I);
+    Song := USongs.CatSongs.Song[I];
+  end;
+  UGraphic.ScreenSong.OnHide();
+  TScreenSong.ShowAllSongs(not UIni.Ini.AllSongs);
+  UGraphic.ScreenSong.OnShow();
+  if Assigned(Song) then
+    UGraphic.ScreenSong.SelectSong(Song);
+  UGraphic.ScreenSong.OnShowFinish();
+  UGraphic.ScreenSong.ShowFinish := true;
+end;
+
+procedure TScreenSong.ToggleAllSongs();
+begin
+  UMain.MainThreadExec(@DoToggleAllSongs, nil);
 end;
 
 //start Medley round
@@ -2133,6 +2335,9 @@ var
   I: integer;
   VS: integer;
 begin
+  if not Self.CheckMicrophones() then
+    Exit;
+
   //Sel3 := 0;
   if (NumSongs > 0) then
   begin

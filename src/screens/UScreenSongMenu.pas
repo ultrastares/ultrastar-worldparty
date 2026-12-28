@@ -803,7 +803,10 @@ begin
                 UIni.Ini.Tabs := SelectValue1;
                 UIni.Ini.ShowDuets := SelectValue3;
                 UIni.Ini.Save();
-                UGraphic.ScreenSong.OnShow();
+                if UIni.Ini.AllSongs and (UGraphic.ScreenSong.Mode = smNormal) then //go to the song menu where these options are used
+                  UGraphic.ScreenSong.ToggleAllSongs()
+                else
+                  UGraphic.ScreenSong.OnShow();
                 Visible := false;
               end;
             7:

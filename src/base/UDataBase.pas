@@ -124,6 +124,7 @@ type
 
       procedure Init(const Filename: IPath);
       procedure ReadScore(Song: TSong);
+      procedure ReadSungSongs(List: TStrings);
       procedure AddScore(Song: TSong; Level: integer; const Name: UTF8String; Score: integer);
       procedure WriteScore(Song: TSong);
 
@@ -400,6 +401,29 @@ begin
     Table.Free;
   end;
 
+end;
+
+{ Fill the list with artist and title, separated by a tab, of all songs with a saved score }
+procedure TDataBaseSystem.ReadSungSongs(List: TStrings);
+var
+  Table: TSQLiteUniTable;
+begin
+  List.Clear();
+  if not Assigned(ScoreDB) then
+    Exit;
+
+  Table := ScoreDB.GetUniTable(
+    'SELECT [Artist], [Title] FROM [' + cUS_Songs + '] ' +
+    'WHERE [ID] IN (SELECT [SongID] FROM [' + cUS_Scores + '])');
+  try
+    while not Table.EOF do
+    begin
+      List.Add(Table.FieldByName['Artist'] + #9 + Table.FieldByName['Title']);
+      Table.Next;
+    end;
+  finally
+    Table.Free;
+  end;
 end;
 
 (**

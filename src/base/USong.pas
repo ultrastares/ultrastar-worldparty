@@ -137,6 +137,7 @@ type
     isDuet: boolean;
     DuetNames:  array of UTF8String; // duet singers name
     hasRap: boolean;
+    NotesCount, RapNotesCount: integer;
 
     Score: array[0..3] of array of TScore;
 
@@ -153,6 +154,10 @@ type
 
     constructor Create(); overload;
     constructor Create(const aFileName : IPath); overload;
+    function HasArtist(const Name: UTF8String): boolean;
+    function HasGenre(const Name: UTF8String): boolean;
+    function HasLanguage(const Languages: array of string; All: boolean): boolean;
+    function IsRapSong(): boolean;
     function Analyse(DuetChange: boolean = false): boolean;
     procedure SetMedleyMode();
   end;
@@ -174,6 +179,11 @@ type
       constructor Create(RatioAspect, Width, Height, Position, Alpha: integer;
                 SingFillColor, ActualFillColor, NextFillColor, SingOutlineColor, ActualOutlineColor, NextOutlineColor: string);
   end;
+
+const
+  GENRE_SEPARATORS: array[0..3] of string = (',', ';', '/', ' & '); //with spaces because of R&B
+
+function GetArtistKey(const Artist: UTF8String): string;
 
 implementation
 
@@ -304,6 +314,75 @@ begin
   Self.DuetNames[1] := 'P2';
 end;
 
+{ Songs that are mostly rapped. Many of them don't use the rap notes, so the genre is also checked }
+function TSong.IsRapSong(): boolean;
+var
+  Name, Part: string;
+begin
+  if (Self.RapNotesCount > 0) and (Self.RapNotesCount * 3 >= Self.NotesCount * 2) then
+    Exit(true);
+
+  for Part in LowerCase(Self.Genre).Split([',', ';', '/', '&']) do
+    for Name in TStringArray.Create('rap', 'hip hop', 'hip-hop', 'hiphop') do
+      if EndsStr(Name, Trim(Part)) then //by example pop-rap, but not rap rock
+        Exit(true);
+
+  Result := false;
+end;
+
+{ Return the artist in lower case with each one of its members between tabs, to find them also in duets and songs with guests }
+function GetArtistKey(const Artist: UTF8String): string;
+const
+  JOINS: array[0..18] of string = (
+    ' featuring ', ' feat. ', ' feat ', ' ft. ', ' ft ', ' & ', ' + ', ' / ', ', ', ' x ', ' vs. ', ' vs ', ' and ', ' with ', ' und ', ' mit ', ' y ', ' con ', ' et '
+  );
+var
+  Join: string;
+begin
+  Result := UTF8LowerCase(Artist);
+  for Join in JOINS do
+    Result := StringReplace(Result, Join, #9, [rfReplaceAll]);
+
+  Result := #9 + Trim(Result) + #9;
+end;
+
+function TSong.HasArtist(const Name: UTF8String): boolean;
+begin
+  Result := Pos(GetArtistKey(Name), GetArtistKey(Self.Artist)) > 0;
+end;
+
+function TSong.HasGenre(const Name: UTF8String): boolean;
+var
+  Part: string;
+begin
+  Result := false;
+  for Part in string(Self.Genre).Split(GENRE_SEPARATORS) do
+    if UTF8CompareText(Trim(Part), Name) = 0 then
+      Exit(true);
+end;
+
+{ Check if any language of the song is in the list (All = false) or if all of them are (All = true) }
+function TSong.HasLanguage(const Languages: array of string; All: boolean): boolean;
+var
+  I: integer;
+  Found: boolean;
+  Part: string;
+begin
+  Result := false;
+  for Part in string(Self.Language).Split([',', ';', '/', '&']) do
+    if Trim(Part) <> '' then
+    begin
+      Found := false;
+      for I := 0 to High(Languages) do
+        Found := Found or UTF8StartsText(Languages[I], Trim(Part)); //by example Russian (romanized)
+
+      if Found <> All then
+        Exit(Found);
+
+      Result := All;
+    end;
+end;
+
 function TSong.DecodeFilename(Filename: RawByteString): IPath;
 begin
   Result := UPath.Path(DecodeStringUTF8(Filename, Encoding));
@@ -419,6 +498,8 @@ begin
       Exit;
     end;
 
+    Self.NotesCount := 0;
+    Self.RapNotesCount := 0;
     SetLength(Lines, 0); //very important to delete previous and speed up load
     if (CurLine[1] = 'P') then
     begin
@@ -476,8 +557,12 @@ begin
         ':', '*', 'F', 'R', 'G': //notes
           begin
             // sets the rap icon if the song has rap notes
+            Inc(Self.NotesCount);
             if(Param0 in ['R', 'G']) then
+            begin
               Self.hasRap := true;
+              Inc(Self.RapNotesCount);
+            end;
 
             Param1 := ParseLyricIntParam(CurLine, LinePos);
             Param2 := ParseLyricIntParam(CurLine, LinePos);

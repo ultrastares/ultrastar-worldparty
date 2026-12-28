@@ -86,7 +86,6 @@ type
       procedure StopPreview;
       function ValidateSettings: boolean;
       procedure DrawVolume(x, y, Width, Height: single);
-      procedure DrawVUMeter(const State: TDrawState; x, y, Width, Height: single);
       procedure DrawPitch(const State: TDrawState; x, y, Width, Height: single);
     public
       constructor Create; override;
@@ -108,6 +107,9 @@ const
   SourceBarsTotalHeight = BarHeight + BarUpperSpacing + BarLowerSpacing;
   ChannelBarsTotalHeight = 2*BarHeight + BarUpperSpacing + BarLowerSpacing;
 
+{ Draw the volume, its peak and the threshold of a capture buffer }
+procedure DrawVUMeter(Buffer: TCaptureBuffer; var Peak: TPeakInfo; const State: TDrawState; x, y, Width, Height: single);
+
 implementation
 
 uses
@@ -125,6 +127,7 @@ uses
   UFiles,
   UDisplay,
   UIni,
+  UScreenOptionsPlayers,
   UUnicodeUtils,
   ULog;
 
@@ -190,15 +193,19 @@ begin
   Self.StartPreview();
 end;
 
-{ Save all profiles and return to options if there are no errors }
+{ Save all profiles and return to the players options if there are no errors }
 procedure TScreenOptionsMicrophones.Close;
 begin
   if Self.ValidateSettings() then
   begin
+    Self.StopPreview(); // next screen is shown before hide this one and uses the same devices
     UIni.Ini.ApplyMicrophones();
     UIni.Ini.Save();
     UMusic.AudioPlayback.PlaySound(UMusic.SoundLib.Back);
-    Self.FadeTo(@UGraphic.ScreenOptions);
+    if not Assigned(UGraphic.ScreenOptionsPlayers) then //if the settings were wrong at startup this screen is shown before
+      UGraphic.ScreenOptionsPlayers := TScreenOptionsPlayers.Create();
+
+    Self.FadeTo(@UGraphic.ScreenOptionsPlayers);
   end;
 end;
 
@@ -470,7 +477,7 @@ begin
   glDisable(GL_BLEND);
 end;
 
-procedure TScreenOptionsMicrophones.DrawVUMeter(const State: TDrawState; x, y, Width, Height: single);
+procedure DrawVUMeter(Buffer: TCaptureBuffer; var Peak: TPeakInfo; const State: TDrawState; x, y, Width, Height: single);
 var
   x1, y1, x2, y2: single;
   Volume, PeakVolume: single;
@@ -510,7 +517,7 @@ begin
   x2 := x1 + VolBarInnerWidth;
 
   glBegin(GL_QUADS);
-    Volume := Self.PreviewBuffer.MaxSampleVolume();
+    Volume := Buffer.MaxSampleVolume();
 
     // coordinates for volume bar
     x1 := x + VolBarInnerHSpacing;
@@ -524,15 +531,15 @@ begin
     glVertex2f(x2, y2);
     glVertex2f(x2, y1);
 
-    Delta := (SDL_GetTicks() - Self.ChannelPeak.Time)/1000;
-    PeakVolume := Self.ChannelPeak.Volume - Delta*Delta*PeakDecay;
+    Delta := (SDL_GetTicks() - Peak.Time)/1000;
+    PeakVolume := Max(Peak.Volume - Delta*Delta*PeakDecay, 0);
 
     // determine new peak-volume
     if (Volume > PeakVolume) then
     begin
       PeakVolume := Volume;
-      Self.ChannelPeak.Volume := Volume;
-      Self.ChannelPeak.Time := SDL_GetTicks();
+      Peak.Volume := Volume;
+      Peak.Time := SDL_GetTicks();
     end;
 
     x1 := x + VolBarInnerHSpacing + VolBarInnerWidth * PeakVolume;
@@ -547,7 +554,7 @@ begin
 
     // draw threshold
     x1 := x + VolBarInnerHSpacing;
-    x2 := x1 + VolBarInnerWidth * IThresholdVals[Self.ThresholdIndex];
+    x2 := x1 + VolBarInnerWidth * IThresholdVals[Buffer.ThresholdIndex];
 
     glColor4f(0.3, 0.3, 0.3, 0.6);
     glVertex2f(x1, y1);
@@ -683,7 +690,7 @@ begin
 
     SelectSlide := Self.SelectsS[Self.Channel];
     BarYOffset := SelectSlide.TextureSBG.Y + SelectSlide.TextureSBG.H + BarUpperSpacing;
-    DrawVUMeter(State, SelectSlide.TextureSBG.X, BarYOffset, SelectSlide.TextureSBG.W, BarHeight);
+    DrawVUMeter(Self.PreviewBuffer, Self.ChannelPeak, State, SelectSlide.TextureSBG.X, BarYOffset, SelectSlide.TextureSBG.W, BarHeight);
     DrawPitch(State, SelectSlide.TextureSBG.X, BarYOffset + BarHeight, SelectSlide.TextureSBG.W, BarHeight);
   end;
 

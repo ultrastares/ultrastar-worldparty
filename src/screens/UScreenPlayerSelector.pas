@@ -170,9 +170,9 @@ begin
         Self.Text[Self.PlayerCurrentText[Self.PlayerIndex]].Text := Self.Names[Self.PlayerIndex];
       end
       else
-        Self.FadeTo(@UGraphic.ScreenSong);
+        Self.FadeTo(UGraphic.ScreenSong.ReturnScreen);
     SDLK_ESCAPE:
-      Self.FadeTo(@UGraphic.ScreenSong);
+      Self.FadeTo(UGraphic.ScreenSong.ReturnScreen);
     SDLK_RETURN:
       if Self.Interaction = 8 then
       begin
@@ -191,9 +191,7 @@ begin
               Exit;
             end;
 
-        UIni.Ini.SavePlayers(Self.CountIndex, Self.Names, Self.Num, Self.Levels, Self.PlayerAvatarButtonMD5, Self.PlayerAvatars);
-        for I := 0 to UIni.IMaxPlayerCount - 1 do
-          UIni.Ini.PlayersMicrophones[I] := Self.SelectedMicrophones[I];
+        UIni.Ini.SavePlayers(Self.CountIndex, Self.Names, Self.Num, Self.Levels, Self.PlayerAvatarButtonMD5, Self.PlayerAvatars, Self.SelectedMicrophones);
         UNote.PlayersPlay := Self.ActivePlayers;
         UAvatars.GetAvatarsList().LoadConfig();
         Self.FadeTo(@UGraphic.ScreenSing);
@@ -284,12 +282,17 @@ begin
   if Self.Interaction = 7 then Self.Button[Self.PlayerAvatar].SetSelect(true);
 end;
 
-{ Return the first microphone available for current player or 0 if there are none }
+{ Return the last microphone used by current player if it is available, otherwise the first available one or 0 if there are none }
 function TScreenPlayerSelector.GetFreeMicrophone(): integer;
 var
+  Microphone: integer;
   FreeMicrophones: TIntegerDynArray;
 begin
   FreeMicrophones := URecord.AudioInputProcessor.GetFreeMicrophones(Self.SelectedMicrophones, Self.PlayerIndex);
+  for Microphone in FreeMicrophones do
+    if Microphone = UIni.Ini.PlayersMicrophones[Self.PlayerIndex] then
+      Exit(Microphone);
+
   if Length(FreeMicrophones) > 0 then
     Result := FreeMicrophones[0]
   else
@@ -508,6 +511,7 @@ end;
 procedure TScreenPlayerSelector.OnShow;
 var
   I: integer;
+  Microphones: TIntegerDynArray;
 begin
   inherited;
 
@@ -519,6 +523,7 @@ begin
     Self.SelectedMicrophones[I] := 0;
     Self.SelectedProfiles[I] := 0;
   end;
+  Microphones := URecord.AudioInputProcessor.AssignMicrophones(UIni.Ini.PlayersMicrophones, Self.ActivePlayers);
 
   for I := 0 to UIni.IMaxPlayerCount - 1 do
   begin
@@ -530,7 +535,7 @@ begin
     Self.SaveDraft();
     if I < Self.ActivePlayers then
     begin
-      Self.SelectedMicrophones[I] := Self.GetFreeMicrophone();
+      Self.SelectedMicrophones[I] := Microphones[I];
       if UIni.Ini.Name[I] <> 'Player' + IntToStr(I + 1) then //players never saved keep the translated name
         Self.Names[I] := UIni.Ini.Name[I];
       Self.Num[I] := EnsureRange(UIni.Ini.PlayerColor[I], 1, Length(UIni.PlayerColors));

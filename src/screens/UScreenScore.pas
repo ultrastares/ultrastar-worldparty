@@ -355,7 +355,7 @@ begin
           if (FinishScreenDraw = true) then
           begin
             if (CurrentSong.isDuet) or (ScreenSong.Mode = smMedley) then
-              FadeTo(@ScreenSong)
+              FadeTo(ScreenSong.ReturnScreen)
             else
               FadeTo(@ScreenTop10);
             Exit;
@@ -374,7 +374,7 @@ begin
            begin
 
              if (CurrentSong.isDuet) or (ScreenSong.Mode = smMedley) then
-               FadeTo(@ScreenSong)
+               FadeTo(ScreenSong.ReturnScreen)
              else
                FadeTo(@ScreenTop10);
 

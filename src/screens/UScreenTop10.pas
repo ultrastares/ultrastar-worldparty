@@ -83,7 +83,7 @@ begin
         begin
           if (not Fadeout) then
           begin
-            FadeTo(@ScreenSong);
+            FadeTo(ScreenSong.ReturnScreen);
             Fadeout := true;
           end;
         end;
@@ -211,8 +211,8 @@ begin
   // If there are no scores to show, go to next screen
   If (not data) then
   begin
-    FadeTo(@ScreenSong);
-    ScreenSong.OnShow(); //to restart background video
+    FadeTo(ScreenSong.ReturnScreen);
+    ScreenSong.ReturnScreen^.OnShow(); //the display only calls it for this screen
   end;
 end;
 

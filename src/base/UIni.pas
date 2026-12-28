@@ -82,7 +82,8 @@ type
 
   TVisualizerOption      = (voOff, voWhenNoVideo, voWhenNoVideoAndImage, voOn);
   TBackgroundMusicOption = (bmoOff, bmoOn);
-  TSongMenuMode = (smRoulette, smChessboard, smCarousel, smSlotMachine, smSlide, smList, smCompactList, smMosaic);
+  TRandomSongFilter = (rsfDuets, rsfGenre, rsfYears, rsfLanguage, rsfArtist, rsfSung);
+  TSongMenuMode = (smRoulette, smChessboard, smCarousel, smSlotMachine, smSlide, smList, smCompactList, smMosaic, smAllSongs); //smAllSongs is not an option, it has its own button in the main menu
 
   TIni = class
     private
@@ -131,6 +132,8 @@ type
       SongMenu:       integer;
       ShowDuets:      integer;
       Tabs:           integer;
+      RandomSongFilters: array[TRandomSongFilter] of UTF8String; //empty is off, the values are explained in UScreenRandomSong
+      AllSongs:       boolean; //the view of all songs is shown instead of the selected song menu, it is not saved
       Sorting:        integer;
       ShowScores:     integer;
       ShowWebScore:   integer;
@@ -256,7 +259,8 @@ type
         Colors: array of integer;
         Levels: array of integer;
         AvatarButtonsMd5: array of string;
-        Avatars: array of integer
+        Avatars: array of integer;
+        Microphones: array of integer
       );
       procedure SaveProfiles(
         Names: array of UTF8String;
@@ -304,6 +308,11 @@ type
       function GetFreePlayerColor(ColorIndex, Current, Step: integer; const UsedColors: array of integer): integer;
       { Return the translated names of all sorting options }
       function GetSortingNames(): TUTF8StringDynArray;
+      procedure SaveRandomSongFilters();
+      { Song menu to use, the view of all songs is always sorted by artist and without categories }
+      function GetSongMenu(): TSongMenuMode;
+      function GetSongSorting(): integer;
+      function ShowSongCategories(): boolean;
 
   end;
 var
@@ -392,6 +401,8 @@ const
   );
   DefaultPlayerColorNames: array[0..IMaxPlayerCount - 1] of UTF8String = ('DodgerBlue', 'Red', 'LimeGreen', 'Yellow', 'Magenta', 'Orange');
 
+  RandomSongFilterNames: array[TRandomSongFilter] of string = ('Duets', 'Genre', 'Years', 'Language', 'Artist', 'Sung');
+
   //for lyric colors
   ILine:                      array[0..2] of UTF8String = ('Sing', 'Top', 'Bottom');
   IProperty:                  array[0..1] of UTF8String = ('Fill', 'Outline');
@@ -458,6 +469,24 @@ uses
 
 const
   IGNORE_INDEX = -1;
+
+function TIni.GetSongMenu(): TSongMenuMode;
+begin
+  if Self.AllSongs then
+    Result := smAllSongs
+  else
+    Result := TSongMenuMode(Self.SongMenu);
+end;
+
+function TIni.GetSongSorting(): integer;
+begin
+  Result := IfThen(Self.AllSongs, Ord(sArtist), Self.Sorting);
+end;
+
+function TIni.ShowSongCategories(): boolean;
+begin
+  Result := (Self.Tabs = 1) and not Self.AllSongs;
+end;
 
 function TIni.GetSortingNames(): TUTF8StringDynArray;
 var
@@ -689,7 +718,7 @@ begin
 
   // by default each player uses the microphone with the same number
   for I := 0 to High(Self.PlayersMicrophones) do
-    Self.PlayersMicrophones[I] := I + 1;
+    Self.PlayersMicrophones[I] := EnsureRange(IniFile.ReadInteger('PlayerMicrophone', 'P' + IntToStr(I + 1), I + 1), 0, MaxProfiles + 1);
 
   for I := 0 to MaxProfiles do
   begin
@@ -729,6 +758,9 @@ begin
       IniFile.WriteString('Microphones', Format('Boost%d', [I + 1]), IMicBoost[Self.MicrophonesBoosts[I]]);
       IniFile.WriteString('Microphones', Format('Threshold%d', [I + 1]), IThreshold[Self.MicrophonesThresholds[I]]);
     end;
+
+  for I := 0 to High(Self.PlayersMicrophones) do
+    IniFile.WriteInteger('PlayerMicrophone', 'P' + IntToStr(I + 1), Self.PlayersMicrophones[I]);
 end;
 
 procedure TIni.ApplyMicrophones();
@@ -966,6 +998,7 @@ var
   LanguageIsoCode: integer;
   Lang, FallbackLang: string;
   Profile: TStringDynArray;
+  Filter: TRandomSongFilter;
 begin
   GamePath := Platform.GetGameUserPath;
 
@@ -1169,6 +1202,9 @@ begin
   WebCamBrightness := ReadArrayIndex(IWebcamBrightness, IniFile, 'Webcam', 'Brightness', IGNORE_INDEX, '0');
   WebCamEffect := IniFile.ReadInteger('Webcam', 'Effect', 0);
 
+  for Filter in TRandomSongFilter do
+    Self.RandomSongFilters[Filter] := IniFile.ReadString('RandomSong', RandomSongFilterNames[Filter], '');
+
   for I := 0 to MaxProfiles do
   begin
       ProfilesColors[I] := Self.GetDefaultPlayerColor(0) - 1;
@@ -1339,6 +1375,20 @@ begin
   end;
 end;
 
+procedure TIni.SaveRandomSongFilters();
+var
+  IniFile: TIniFile;
+  Filter: TRandomSongFilter;
+begin
+  if not Filename.IsReadOnly() then
+  begin
+    IniFile := TIniFile.Create(Filename.ToNative);
+    for Filter in TRandomSongFilter do
+      IniFile.WriteString('RandomSong', RandomSongFilterNames[Filter], Self.RandomSongFilters[Filter]);
+    IniFile.Free();
+  end;
+end;
+
 procedure TIni.SaveNames;
 var
   IniFile: TIniFile;
@@ -1410,7 +1460,8 @@ procedure TIni.SavePlayers(
   Colors: array of integer;
   Levels: array of integer;
   AvatarButtonsMd5: array of string;
-  Avatars: array of integer
+  Avatars: array of integer;
+  Microphones: array of integer
 );
 var
   IniFile: TIniFile;
@@ -1425,6 +1476,8 @@ begin
     Self.PlayerColor[I] := Colors[I];
     Self.PlayerLevel[I] := Levels[I];
     Self.SingColor[I] := Colors[I];
+    if I < StrToInt(IPlayers[TotalNumber]) then //the other players keep their microphones for the next time
+      Self.PlayersMicrophones[I] := Microphones[I];
   end;
   if not Filename.IsReadOnly() then
   begin
@@ -1438,6 +1491,7 @@ begin
       IniFile.WriteString('PlayerAvatar', PlayerNumber, Self.PlayerAvatar[J]);
       IniFile.WriteString('PlayerColor', PlayerNumber, IntToStr(Self.PlayerColor[J]));
       IniFile.WriteInteger('PlayerLevel', PlayerNumber, Levels[J]);
+      IniFile.WriteInteger('PlayerMicrophone', PlayerNumber, Self.PlayersMicrophones[J]);
     end;
     IniFile.Free();
   end;

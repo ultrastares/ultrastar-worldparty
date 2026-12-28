@@ -67,7 +67,7 @@ uses
   UScreenOptionsSound,
   UScreenOptionsLyrics,
   UScreenOptionsThemes,
-  UScreenOptionsMicrophones,
+  UScreenOptionsPlayers,
   UScreenOptionsAdvanced,
   UScreenOptionsNetwork,
   UScreenOptionsWebcam,
@@ -131,10 +131,10 @@ begin
               end;
             6:
               begin
-                if not Assigned(UGraphic.ScreenOptionsMicrophones) then
-                  UGraphic.ScreenOptionsMicrophones := TScreenOptionsMicrophones.Create();
+                if not Assigned(UGraphic.ScreenOptionsPlayers) then
+                  UGraphic.ScreenOptionsPlayers := TScreenOptionsPlayers.Create();
 
-                Screen := @UGraphic.ScreenOptionsMicrophones;
+                Screen := @UGraphic.ScreenOptionsPlayers;
               end;
             7:
               begin
