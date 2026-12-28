@@ -343,7 +343,9 @@ begin
   begin
     Self.PlayerIndex := I;
     Self.SelectedMicrophones[I] := IfThen(I < Self.ActivePlayers, Self.GetFreeMicrophone(), 0);
-    Self.SelectProfile(0);
+    Self.SelectProfile(IfThen(I < Self.ActivePlayers, I + 1, 0)); //added players use the profile with their number
+    if Self.ProfileOption = 0 then //remove the profile because it's already assigned to another player or doesn't exist
+      Self.SelectProfile(0);
   end;
   Self.PlayerIndex := Min(CurrentPlayer, Self.ActivePlayers - 1);
   Self.RefreshPlayers();
