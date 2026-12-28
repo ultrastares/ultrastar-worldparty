@@ -129,7 +129,7 @@ begin
     TextScore[3,I-19]    := AddText  (Theme.Top10.TextScore[I]);
   end;
 
-  AddButton(Theme.Top10.ButtonContinue); 
+  AddButton(Theme.Top10.ButtonContinue);
 end;
 
 procedure TScreenTop10.OnShow;
@@ -210,7 +210,10 @@ begin
   end;
   // If there are no scores to show, go to next screen
   If (not data) then
+  begin
     FadeTo(@ScreenSong);
+    ScreenSong.OnShow(); //to restart background video
+  end;
 end;
 
 function TScreenTop10.Draw: boolean;
