@@ -1441,6 +1441,13 @@ begin
   end;
 
   Self.SetScroll(true);
+  if //restart the preview after singing, in these modes it only starts when a scroll ends
+    (not Self.IsScrolling)
+    and (not (UIni.TSongMenuMode(UIni.Ini.SongMenu) in [smChessboard, smList, smCompactList, smMosaic]))
+    and (USongs.CatSongs.GetVisibleSongs() > 0)
+  then
+    Self.OnSongSelect();
+
   Self.SetJoker();
 
   //Set Visibility of Party Statics and Text
