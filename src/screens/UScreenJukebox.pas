@@ -1731,6 +1731,11 @@ begin
             CurrentSongList := ActualInteraction - 1;
             Finish;
             PlayMusic(CurrentSongList, True);
+          end
+          else
+          begin
+            SongListVisible := true;
+            LastTick := SDL_GetTicks();
           end;
         end;
 
