@@ -56,6 +56,7 @@ type
       ReturnToSongScreenAfterLoadSongs: boolean;
       TextDescription, TextDescriptionLong, TextProgressSongs: integer;
       function CheckSongs(): boolean;
+      procedure SetNormalMode();
   end;
 
 implementation
@@ -73,17 +74,17 @@ uses
   UScreenPartyOptions,
   UScreenJukebox,
   UScreenOptions,
+  UScreenRandomSong,
   UScreenStatMain,
   UScreenAbout,
   UUnicodeUtils;
 
 const
-  ITEMS_PER_ROW = 3;   // Number of buttons for row of buttons in Main menu.
+  ITEMS_PER_ROW = 5;   // Number of buttons for row of buttons in Main menu.
 
 function TScreenMain.ParseInput(PressedKey: Cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean;
 var
   Screen: PMenu;
-  I: integer;
 begin
   Result := true;
   if (PressedDown) then
@@ -94,29 +95,35 @@ begin
         Result := false;
       SDLK_RETURN:
         begin
-          if (Interaction < 3) and (not Assigned(UGraphic.ScreenSong)) then //loaded in draw, but a fast interaction can finish here in crash
-            UGraphic.ScreenSong := TScreenSong.Create();
-
           //reset
           Party.bPartyGame := false;
+          if Interaction < ITEMS_PER_ROW then //all of them need the song screen
+          begin
+            TScreenSong.ShowAllSongs(Interaction = 1);
+            UGraphic.ScreenSong.ReturnScreen := @UGraphic.ScreenSong;
+          end;
           Screen := nil;
           case Interaction of
-            0: //solo
+            0, 1: //solo, with the song menu of the options or with all songs
             begin
               if Self.CheckSongs() then
               begin
-                if UGraphic.ScreenSong.Mode <> smNormal then
-                begin
-                  UGraphic.ScreenSong.Mode := smNormal;
-                  for I := 0 to UIni.IMaxPlayerCount - 1 do
-                    UIni.Ini.SingColor[I] := UIni.Ini.PlayerColor[I];
-                  UNote.PlayersPlay := StrToInt(UIni.IPlayers[UIni.Ini.Players]); //scores screen is created with this number of players
-                  UAvatars.GetAvatarsList().LoadConfig();
-                end;
+                Self.SetNormalMode();
                 Screen := @UGraphic.ScreenSong;
               end;
             end;
-            1: //party
+            2: //random song
+            begin
+              if Self.CheckSongs() then
+              begin
+                if not Assigned(UGraphic.ScreenRandomSong) then //load the screens only the first time
+                  UGraphic.ScreenRandomSong := TScreenRandomSong.Create();
+
+                Self.SetNormalMode();
+                Screen := @UGraphic.ScreenRandomSong;
+              end;
+            end;
+            3: //party
             begin
               if Self.CheckSongs() then
               begin
@@ -127,7 +134,7 @@ begin
                 Screen := @UGraphic.ScreenPartyOptions;
               end
             end;
-            2: //jukebox
+            4: //jukebox
             begin
               if Self.CheckSongs() then
               begin
@@ -140,14 +147,14 @@ begin
                   UGraphic.ScreenPopupError.ShowPopup(ULanguage.Language.Translate('PARTY_MODE_JUKEBOX_NO_SONGS'));
               end;
             end;
-            3: //about
+            5: //about
             begin
               if not Assigned(UGraphic.ScreenAbout) then //load the screens only the first time
                 UGraphic.ScreenAbout := TScreenAbout.Create();
 
               Screen := @UGraphic.ScreenAbout;
             end;
-            4: //stats
+            6: //stats
             begin
               if not Assigned(UGraphic.ScreenStatMain) then //load the screens only the first time
                 UGraphic.ScreenStatMain := TScreenStatMain.Create();
@@ -155,14 +162,14 @@ begin
               if Self.CheckSongs() then
                 Screen := @UGraphic.ScreenStatMain;
             end;
-            5: //options
+            7: //options
             begin
               if not Assigned(UGraphic.ScreenOptions) then //load the screens only the first time
                 UGraphic.ScreenOptions := TScreenOptions.Create();
 
               Screen := @UGraphic.ScreenOptions;
             end;
-            6: //exit
+            8: //exit
               Result := false;
           end;
           if Result and Assigned(Screen) then
@@ -200,6 +207,8 @@ begin
   LoadFromTheme(Theme.Main);
 
   AddButton(Theme.Main.ButtonSolo);
+  Self.AddButton(UThemes.Theme.Main.ButtonAllSongs);
+  Self.AddButton(UThemes.Theme.Main.ButtonRandomSong);
   AddButton(Theme.Main.ButtonMulti);
   AddButton(Theme.Main.ButtonJukebox);
 
@@ -265,6 +274,21 @@ procedure TScreenMain.SetAnimationProgress(Progress: real);
 begin
   Statics[0].Texture.ScaleW := Progress;
   Statics[0].Texture.ScaleH := Progress;
+end;
+
+{ Restore the players options after a party }
+procedure TScreenMain.SetNormalMode();
+var
+  I: integer;
+begin
+  if UGraphic.ScreenSong.Mode <> smNormal then
+  begin
+    UGraphic.ScreenSong.Mode := smNormal;
+    for I := 0 to UIni.IMaxPlayerCount - 1 do
+      UIni.Ini.SingColor[I] := UIni.Ini.PlayerColor[I];
+    UNote.PlayersPlay := StrToInt(UIni.IPlayers[UIni.Ini.Players]); //scores screen is created with this number of players
+    UAvatars.GetAvatarsList().LoadConfig();
+  end;
 end;
 
 function TScreenMain.CheckSongs(): boolean;

@@ -170,9 +170,9 @@ begin
         Self.Text[Self.PlayerCurrentText[Self.PlayerIndex]].Text := Self.Names[Self.PlayerIndex];
       end
       else
-        Self.FadeTo(@UGraphic.ScreenSong);
+        Self.FadeTo(UGraphic.ScreenSong.ReturnScreen);
     SDLK_ESCAPE:
-      Self.FadeTo(@UGraphic.ScreenSong);
+      Self.FadeTo(UGraphic.ScreenSong.ReturnScreen);
     SDLK_RETURN:
       if Self.Interaction = 8 then
       begin

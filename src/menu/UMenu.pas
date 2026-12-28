@@ -1226,6 +1226,8 @@ var
   Int: integer;
 begin
   Int := Interaction + ItemsPerRow;
+  if (Interaction < ItemsPerRow) and (Int > High(Self.Interactions)) then //the second row could be shorter
+    Int := High(Self.Interactions);
 
   //Set Interaction
   if (Int < 0) or (Int > Length(Interactions) - 1) then

@@ -82,7 +82,7 @@ type
 
   TVisualizerOption      = (voOff, voWhenNoVideo, voWhenNoVideoAndImage, voOn);
   TBackgroundMusicOption = (bmoOff, bmoOn);
-  TSongMenuMode = (smRoulette, smChessboard, smCarousel, smSlotMachine, smSlide, smList, smCompactList, smMosaic);
+  TSongMenuMode = (smRoulette, smChessboard, smCarousel, smSlotMachine, smSlide, smList, smCompactList, smMosaic, smAllSongs); //smAllSongs is not an option, it has its own button in the main menu
 
   TIni = class
     private
@@ -131,6 +131,7 @@ type
       SongMenu:       integer;
       ShowDuets:      integer;
       Tabs:           integer;
+      AllSongs:       boolean; //the view of all songs is shown instead of the selected song menu, it is not saved
       Sorting:        integer;
       ShowScores:     integer;
       ShowWebScore:   integer;
@@ -305,6 +306,10 @@ type
       function GetFreePlayerColor(ColorIndex, Current, Step: integer; const UsedColors: array of integer): integer;
       { Return the translated names of all sorting options }
       function GetSortingNames(): TUTF8StringDynArray;
+      { Song menu to use, the view of all songs is always sorted by artist and without categories }
+      function GetSongMenu(): TSongMenuMode;
+      function GetSongSorting(): integer;
+      function ShowSongCategories(): boolean;
 
   end;
 var
@@ -461,6 +466,24 @@ uses
 
 const
   IGNORE_INDEX = -1;
+
+function TIni.GetSongMenu(): TSongMenuMode;
+begin
+  if Self.AllSongs then
+    Result := smAllSongs
+  else
+    Result := TSongMenuMode(Self.SongMenu);
+end;
+
+function TIni.GetSongSorting(): integer;
+begin
+  Result := IfThen(Self.AllSongs, Ord(sArtist), Self.Sorting);
+end;
+
+function TIni.ShowSongCategories(): boolean;
+begin
+  Result := (Self.Tabs = 1) and not Self.AllSongs;
+end;
 
 function TIni.GetSortingNames(): TUTF8StringDynArray;
 var

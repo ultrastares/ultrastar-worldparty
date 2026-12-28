@@ -53,6 +53,7 @@ uses
   UScreenOptionsThemes,
   UScreenOptionsMicrophones,
   UScreenOptionsPlayers,
+  UScreenRandomSong,
   UScreenOptionsAdvanced,
   UScreenOptionsNetwork,
   UScreenOptionsWebcam,
@@ -142,6 +143,7 @@ var
   ScreenOptionsThemes:      TScreenOptionsThemes = nil;
   ScreenOptionsMicrophones: TScreenOptionsMicrophones = nil;
   ScreenOptionsPlayers:     TScreenOptionsPlayers = nil;
+  ScreenRandomSong:         TScreenRandomSong = nil;
   ScreenOptionsAdvanced:    TScreenOptionsAdvanced = nil;
   ScreenOptionsNetwork:     TScreenOptionsNetwork = nil;
   ScreenOptionsWebcam:      TScreenOptionsWebcam = nil;
@@ -734,6 +736,7 @@ begin
   FreeAndNil(ScreenOptionsThemes);
   FreeAndNil(ScreenOptionsMicrophones);
   FreeAndNil(ScreenOptionsPlayers);
+  FreeAndNil(ScreenRandomSong);
   FreeAndNil(ScreenOptionsAdvanced);
   FreeAndNil(ScreenOptionsNetwork);
   FreeAndNil(ScreenOptionsWebcam);
