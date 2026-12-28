@@ -209,7 +209,7 @@ begin
         end;
       end;
     else //categories
-      UGraphic.ScreenSong.Refresh(Self.Playlist - 2, true);
+      UGraphic.ScreenSong.Refresh((Self.Playlist - 2) * 2, true); //skip the reversed types
       SetLength(Self.PlayListItemsStrings, 0);
       for I := 0 to High(USongs.CatSongs.Song) do
         if USongs.CatSongs.Song[I].Main then

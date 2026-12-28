@@ -302,6 +302,8 @@ type
       function GetDefaultPlayerColor(Player: integer): integer;
       { Return the first color not used by others from ColorIndex, going forward (Step = 1) or backward (Step = -1) }
       function GetFreePlayerColor(ColorIndex, Current, Step: integer; const UsedColors: array of integer): integer;
+      { Return the translated names of all sorting options }
+      function GetSortingNames(): TUTF8StringDynArray;
 
   end;
 var
@@ -320,11 +322,11 @@ var
 const
   IDifficulty: array[0..3] of UTF8String = ('Easy', 'Medium', 'Hard', 'Training');
   Switch:             array[0..1] of UTF8String = ('Off', 'On');
-  ISorting:           array[0..8] of UTF8String = ('Edition', 'Genre', 'Language', 'Folder', 'Title', 'Artist', 'Year', 'Decade', 'LastAdded');
+  ISorting:           array[0..16] of UTF8String = ('Edition', 'EditionDesc', 'Genre', 'GenreDesc', 'Language', 'LanguageDesc', 'Folder', 'FolderDesc', 'Title', 'TitleDesc', 'Artist', 'ArtistDesc', 'Year', 'YearDesc', 'Decade', 'DecadeDesc', 'LastAdded');
   ISongMenuMode: array[0..7] of UTF8String = ('Roulette', 'Chessboard', 'Carousel', 'Slot Machine', 'Slide', 'List', 'Compact list', 'Mosaic');
 
 type
-  TSortingType = (sEdition, sGenre, sLanguage, sFolder, sTitle, sArtist, sYear, sDecade, sLastAdded);
+  TSortingType = (sEdition, sEditionDesc, sGenre, sGenreDesc, sLanguage, sLanguageDesc, sFolder, sFolderDesc, sTitle, sTitleDesc, sArtist, sArtistDesc, sYear, sYearDesc, sDecade, sDecadeDesc, sLastAdded); //each reversed type (odd) is right after its normal one (even)
 
 const
   IShowDuets:         array[0..2] of UTF8String  = ('Off', 'On', 'Both versions');
@@ -458,6 +460,19 @@ uses
 
 const
   IGNORE_INDEX = -1;
+
+function TIni.GetSortingNames(): TUTF8StringDynArray;
+var
+  I: integer;
+begin
+  SetLength(Result, Length(ISorting));
+  for I := 0 to High(ISorting) do
+  begin
+    Result[I] := ULanguage.Language.Translate('OPTION_VALUE_'+ReplaceStr(ISorting[I], 'Desc', ''));
+    if Odd(I) then
+      Result[I] := Result[I]+IfThen(TSortingType(I) in [sYearDesc, sDecadeDesc], ' (9-0)', ' (Z-A)');
+  end;
+end;
 
 (**
  * Translate and set the values of options, which need translation.

@@ -32,6 +32,7 @@ interface
 {$I switches.inc}
 
 uses
+  UCommon,
   UMenu,
   sdl2,
   UDisplay,
@@ -89,7 +90,7 @@ var
   ISelections1: array of UTF8String;
   SelectValue1: integer;
 
-  ISelections2: array of UTF8String;
+  ISelections2: TUTF8StringDynArray;
   SelectValue2: integer;
 
   ISelections3: array of UTF8String;
@@ -100,7 +101,6 @@ var
 implementation
 
 uses
-  UCommon,
   UDatabase,
   UGraphic,
   UMain,
@@ -364,9 +364,9 @@ begin
         ISelections1[0] := ULanguage.Language.Translate('SING_OPTIONS_GENERAL_TABS')+': '+ULanguage.Language.Translate('C_NO');
         ISelections1[1] := ULanguage.Language.Translate('SING_OPTIONS_GENERAL_TABS')+': '+ULanguage.Language.Translate('C_YES');
 
-        SetLength(ISelections2, Length(UIni.ISorting));
-        For I := 0 to High(UIni.ISorting) do
-          ISelections2[I] := ULanguage.Language.Translate('SING_OPTIONS_GENERAL_SORTING')+': '+ULanguage.Language.Translate('OPTION_VALUE_'+UIni.ISorting[I]);
+        ISelections2 := UIni.Ini.GetSortingNames();
+        for I := 0 to High(ISelections2) do
+          ISelections2[I] := ULanguage.Language.Translate('SING_OPTIONS_GENERAL_SORTING')+': '+ISelections2[I];
 
         SetLength(ISelections3, Length(UIni.IShowDuets));
         ISelections3[0] := ULanguage.Language.Translate('SING_OPTIONS_GENERAL_DUETS')+': '+ULanguage.Language.Translate('C_NO');

@@ -107,7 +107,7 @@ type
       destructor Destroy(); override;
       function GetLoadProgress(): TProgressSong;
       procedure PreloadCovers(Preload: boolean);
-      procedure Sort(OrderType: TSortingType);
+      procedure Sort(OrderType: TSortingType; Reversed: boolean = false);
   end;
 
   TCatSongs = class
@@ -117,7 +117,7 @@ type
       Sorting: integer;
       VisibleSongs: integer;
       procedure ClearSongs();
-      procedure SortSongs();
+      procedure SortSongs(SortType: TSortingType; Reversed: boolean);
     public
       Song: array of TSong; //songs categorized
       Selected: integer; //selected song index
@@ -387,9 +387,18 @@ begin
   Result := CompareDateTime(TSong(Song2).FileDate, TSong(Song1).FileDate);
 end;
 
-procedure TSongs.Sort(OrderType: TSortingType);
+procedure TSongs.Sort(OrderType: TSortingType; Reversed: boolean = false);
 var
   CompareFunc: TListSortCompare;
+
+  procedure ReverseList();
+  var
+    I: integer;
+  begin
+    for I := 0 to (Self.SongList.Count div 2) - 1 do
+      Self.SongList.Exchange(I, Self.SongList.Count - 1 - I);
+  end;
+
 begin
   case OrderType of
     sEdition: // by edition
@@ -419,7 +428,12 @@ begin
   // For example, if a list is sorted by title first and
   // by artist afterwards, the songs of an artist will not be sorted by title anymore.
   // The stable MergeSort guarantees to maintain this order.
+  if Reversed then //reversing the list before and after keeps the previous order in the songs with the same value
+    ReverseList();
+
   MergeSort(Self.SongList, CompareFunc);
+  if Reversed then
+    ReverseList();
 end;
 
 constructor TCatSongs.Create();
@@ -448,59 +462,15 @@ begin
   SetLength(Self.Song, 0);
 end;
 
-procedure TCatSongs.SortSongs();
+procedure TCatSongs.SortSongs(SortType: TSortingType; Reversed: boolean);
 begin
-  case TSortingType(Self.Sorting) of
-    sEdition:
-      begin
-        Songs.Sort(sTitle);
-        Songs.Sort(sArtist);
-        Songs.Sort(sEdition);
-      end;
-    sGenre:
-      begin
-        Songs.Sort(sTitle);
-        Songs.Sort(sArtist);
-        Songs.Sort(sGenre);
-      end;
-    sLanguage:
-      begin
-        Songs.Sort(sTitle);
-        Songs.Sort(sArtist);
-        Songs.Sort(sLanguage);
-      end;
-    sFolder:
-      begin
-        Songs.Sort(sTitle);
-        Songs.Sort(sArtist);
-        Songs.Sort(sFolder);
-      end;
-    sTitle:
-        Songs.Sort(sTitle);
-    sArtist:
-      begin
-        Songs.Sort(sTitle);
-        Songs.Sort(sArtist);
-      end;
-    sYear:
-      begin
-        Songs.Sort(sTitle);
-        Songs.Sort(sArtist);
-        Songs.Sort(sYear);
-      end;
-    sDecade:
-      begin
-        Songs.Sort(sTitle);
-        Songs.Sort(sArtist);
-        Songs.Sort(sYear);
-      end;
-    sLastAdded:
-      begin
-        Songs.Sort(sTitle);
-        Songs.Sort(sArtist);
-        Songs.Sort(sLastAdded);
-      end;
-  end; // case
+  if SortType <> sTitle then
+    Songs.Sort(sTitle);
+
+  if not (SortType in [sTitle, sArtist]) then
+    Songs.Sort(sArtist);
+
+  Songs.Sort(SortType, Reversed);
 end;
 
 {* Find global index of all songs from a index of visible songs subgroup  *}
@@ -557,6 +527,7 @@ var
   DuetAudios: TStringList;
   NewSong, NewCategory: TSong;
   CurCategory, CategoryName, tmpCategory: UTF8String;
+  SortType: TSortingType;
 begin
   Result := false;
   if (Self.VisibleSongs = 0) or (Self.Sorting <> Sort) or (Self.ShowCategories <> Categories) or (Self.ShowDuets <> Duets) then
@@ -564,12 +535,13 @@ begin
     Result := true;
     Self.Selected := 0;
     Self.Sorting := Sort;
+    SortType := TSortingType(Sort - Ord(Odd(Sort))); //always the normal type, which is just before the reversed one (odd)
     Self.ShowCategories := Categories;
     Self.ShowDuets := Duets;
     Self.CatCount := 0;
     Self.CatNumShow := -1;
     Self.VisibleSongs := 0;
-    Self.SortSongs();
+    Self.SortSongs(SortType, Odd(Sort));
     CurCategory := '';
     Self.ClearSongs();
     NewCategory := nil;
@@ -593,7 +565,7 @@ begin
         if Self.ShowCategories then
         begin
           CategoryName := '';
-          case (TSortingType(Self.Sorting)) of
+          case SortType of
             sEdition:
               if (CompareText(CurCategory, NewSong.Edition) <> 0) then
                 CategoryName := NewSong.Edition;
@@ -644,7 +616,7 @@ begin
             NewCategory := TSong.Create();
             NewCategory.Artist := CategoryName;
             NewCategory.CatNumber := 0;
-            NewCategory.Cover := UCatCovers.CatCovers.GetCover(TSortingType(Self.Sorting), CategoryName);
+            NewCategory.Cover := UCatCovers.CatCovers.GetCover(SortType, CategoryName);
             NewCategory.Main := true;
             NewCategory.OrderNum := Self.CatCount;
             NewCategory.Visible := true;
