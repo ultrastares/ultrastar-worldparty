@@ -995,7 +995,7 @@ begin
     Name[I] := IniFile.ReadString('Name', 'P'+IntToStr(I+1), 'Player'+IntToStr(I+1));
     PlayerColor[I] := IniFile.ReadInteger('PlayerColor', 'P'+IntToStr(I+1), Self.GetDefaultPlayerColor(I));
     Self.SingColor[I] := Self.PlayerColor[I];
-    PlayerAvatar[I] := IniFile.ReadString('PlayerAvatar', 'P'+IntToStr(I+1), '');
+    PlayerAvatar[I] := LowerCase(IniFile.ReadString('PlayerAvatar', 'P'+IntToStr(I+1), ''));
     PlayerLevel[I] := IniFile.ReadInteger('PlayerLevel', 'P'+IntToStr(I+1), 0);
   end;
 
