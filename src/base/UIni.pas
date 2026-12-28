@@ -1108,7 +1108,7 @@ begin
   Self.JukeboxTimebarMode := ReadArrayIndex(IJukeboxTimebarMode, IniFile, 'Jukebox', 'JukeboxTimebarMode', IGNORE_INDEX, 'Current');
   Self.JukeboxRepeatSongList := ReadArrayIndex(Switch, IniFile, 'Jukebox', 'JukeboxRepeatSongList', IGNORE_INDEX, 'Off');
   Self.JukeboxRandomMode := ReadArrayIndex(Switch, IniFile, 'Jukebox', 'JukeboxRandomMode', IGNORE_INDEX, 'Off');
-  Self.JukeboxOrderMode := ReadArrayIndex(IJukeboxOrderMode, IniFile, 'Jukebox', 'JukeboxOrderMode', Ord(sTitle));
+  Self.JukeboxOrderMode := ReadArrayIndex(IJukeboxOrderMode, IniFile, 'Jukebox', 'JukeboxOrderMode', IGNORE_INDEX, 'Title');
   Self.JukeboxShowLyrics := ReadArrayIndex(Switch, IniFile, 'Jukebox', 'JukeboxShowLyrics', IGNORE_INDEX, 'On');
 
   // JukeboxLyrics
