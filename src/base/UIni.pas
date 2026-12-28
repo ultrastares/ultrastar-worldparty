@@ -256,7 +256,8 @@ type
         Colors: array of integer;
         Levels: array of integer;
         AvatarButtonsMd5: array of string;
-        Avatars: array of integer
+        Avatars: array of integer;
+        Microphones: array of integer
       );
       procedure SaveProfiles(
         Names: array of UTF8String;
@@ -691,7 +692,7 @@ begin
 
   // by default each player uses the microphone with the same number
   for I := 0 to High(Self.PlayersMicrophones) do
-    Self.PlayersMicrophones[I] := I + 1;
+    Self.PlayersMicrophones[I] := EnsureRange(IniFile.ReadInteger('PlayerMicrophone', 'P' + IntToStr(I + 1), I + 1), 0, MaxProfiles + 1);
 
   for I := 0 to MaxProfiles do
   begin
@@ -731,6 +732,9 @@ begin
       IniFile.WriteString('Microphones', Format('Boost%d', [I + 1]), IMicBoost[Self.MicrophonesBoosts[I]]);
       IniFile.WriteString('Microphones', Format('Threshold%d', [I + 1]), IThreshold[Self.MicrophonesThresholds[I]]);
     end;
+
+  for I := 0 to High(Self.PlayersMicrophones) do
+    IniFile.WriteInteger('PlayerMicrophone', 'P' + IntToStr(I + 1), Self.PlayersMicrophones[I]);
 end;
 
 procedure TIni.ApplyMicrophones();
@@ -1412,7 +1416,8 @@ procedure TIni.SavePlayers(
   Colors: array of integer;
   Levels: array of integer;
   AvatarButtonsMd5: array of string;
-  Avatars: array of integer
+  Avatars: array of integer;
+  Microphones: array of integer
 );
 var
   IniFile: TIniFile;
@@ -1427,6 +1432,8 @@ begin
     Self.PlayerColor[I] := Colors[I];
     Self.PlayerLevel[I] := Levels[I];
     Self.SingColor[I] := Colors[I];
+    if I < StrToInt(IPlayers[TotalNumber]) then //the other players keep their microphones for the next time
+      Self.PlayersMicrophones[I] := Microphones[I];
   end;
   if not Filename.IsReadOnly() then
   begin
@@ -1440,6 +1447,7 @@ begin
       IniFile.WriteString('PlayerAvatar', PlayerNumber, Self.PlayerAvatar[J]);
       IniFile.WriteString('PlayerColor', PlayerNumber, IntToStr(Self.PlayerColor[J]));
       IniFile.WriteInteger('PlayerLevel', PlayerNumber, Levels[J]);
+      IniFile.WriteInteger('PlayerMicrophone', PlayerNumber, Self.PlayersMicrophones[J]);
     end;
     IniFile.Free();
   end;

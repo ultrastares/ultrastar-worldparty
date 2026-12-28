@@ -60,6 +60,7 @@ uses
   SysUtils,
   UCommon,
   UGraphic,
+  UIni,
   ULanguage,
   UParty,
   URecord;
@@ -73,28 +74,21 @@ end;
 
 procedure TScreenPartyPlayerBase.AssignMicrophones(Count: integer);
 var
-  I, J: integer;
-  FreeMicrophones: TIntegerDynArray;
-  Found: boolean;
+  I: integer;
+  Assigned: TIntegerDynArray;
 begin
   Self.MicrophonesCount := Count;
-  for I := Count to High(Self.Microphones) do
-    Self.Microphones[I] := 0;
+  for I := 0 to High(Self.Microphones) do
+    if Self.Microphones[I] = 0 then //by default the ones assigned to the players in the options
+      Self.Microphones[I] := UIni.Ini.PlayersMicrophones[I];
 
-  for I := 0 to Count - 1 do
-  begin
-    FreeMicrophones := URecord.AudioInputProcessor.GetFreeMicrophones(Self.Microphones, I);
-    Found := false;
-    for J := 0 to High(FreeMicrophones) do
-      Found := Found or (FreeMicrophones[J] = Self.Microphones[I]);
-
-    if not Found then
-    begin
+  Assigned := URecord.AudioInputProcessor.AssignMicrophones(Self.Microphones, Count);
+  for I := 0 to High(Self.Microphones) do
+    if I < Count then
+      Self.Microphones[I] := Assigned[I]
+    else
       Self.Microphones[I] := 0;
-      if Length(FreeMicrophones) > 0 then
-        Self.Microphones[I] := FreeMicrophones[0];
-    end;
-  end;
+
   Self.UpdateMicrophones();
 end;
 

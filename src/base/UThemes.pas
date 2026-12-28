@@ -918,6 +918,14 @@ type
     MicBoostDesc:          TThemeText;
   end;
 
+  TThemeOptionsPlayers = class(TThemeBasic)
+    SelectCount: TThemeSelectSlide;
+    SelectMicrophones: array[0..UIni.IMaxPlayerCount - 1] of TThemeSelectSlide;
+    StatusTexts: array[0..UIni.IMaxPlayerCount - 1] of TThemeText;
+    ButtonProfiles: TThemeButton;
+    ButtonExit: TThemeButton;
+  end;
+
   TThemeOptionsAdvanced = class(TThemeBasic)
     SelectDebug:           TThemeSelectSlide;
     SelectOscilloscope:    TThemeSelectSlide;
@@ -1359,6 +1367,7 @@ type
     OptionsLyrics:          TThemeOptionsLyrics;
     OptionsThemes:          TThemeOptionsThemes;
     OptionsMicrophones:     TThemeOptionsMicrophones;
+    OptionsPlayers:         TThemeOptionsPlayers;
     OptionsAdvanced:        TThemeOptionsAdvanced;
     OptionsNetwork:         TThemeOptionsNetwork;
     OptionsWebcam:          TThemeOptionsWebcam;
@@ -2257,6 +2266,17 @@ begin
       ThemeLoadText(OptionsMicrophones.ChannelDesc,                'OptionsMicrophonesChannelDesc');
       ThemeLoadText(OptionsMicrophones.ThresholdDesc,              'OptionsMicrophonesThresholdDesc');
       ThemeLoadText(OptionsMicrophones.MicBoostDesc,               'OptionsMicrophonesMicBoostDesc');
+
+      //Options Players
+      Self.ThemeLoadBasic(Self.OptionsPlayers, 'OptionsPlayers');
+      Self.ThemeLoadSelectSlide(Self.OptionsPlayers.SelectCount, 'OptionsPlayersSelectCount');
+      for I := 0 to UIni.IMaxPlayerCount - 1 do
+      begin
+        Self.ThemeLoadSelectSlide(Self.OptionsPlayers.SelectMicrophones[I], 'OptionsPlayersSelectMicrophone' + IntToStr(I + 1));
+        Self.ThemeLoadText(Self.OptionsPlayers.StatusTexts[I], 'OptionsPlayersStatusText' + IntToStr(I + 1));
+      end;
+      Self.ThemeLoadButton(Self.OptionsPlayers.ButtonProfiles, 'OptionsPlayersButtonProfiles');
+      Self.ThemeLoadButton(Self.OptionsPlayers.ButtonExit, 'OptionsPlayersButtonExit');
 
       //Options Advanced
       ThemeLoadBasic(OptionsAdvanced, 'OptionsAdvanced');
@@ -3428,6 +3448,7 @@ begin
   FreeAndNil(Self.OptionsLyrics);
   FreeAndNil(Self.OptionsThemes);
   FreeAndNil(Self.OptionsMicrophones);
+  FreeAndNil(Self.OptionsPlayers);
   FreeAndNil(Self.OptionsAdvanced);
   FreeAndNil(Self.OptionsNetwork);
   FreeAndNil(Self.OptionsWebcam);
@@ -3473,6 +3494,7 @@ begin
   Self.OptionsLyrics := TThemeOptionsLyrics.Create();
   Self.OptionsThemes := TThemeOptionsThemes.Create();
   Self.OptionsMicrophones := TThemeOptionsMicrophones.Create();
+  Self.OptionsPlayers := TThemeOptionsPlayers.Create();
   Self.OptionsAdvanced := TThemeOptionsAdvanced.Create();
   Self.OptionsNetwork := TThemeOptionsNetwork.Create();
   Self.OptionsWebcam := TThemeOptionsWebcam.Create();

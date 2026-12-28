@@ -155,6 +155,13 @@ type
       function GetFreeMicrophones(const Microphones: array of integer; Singer: integer): TIntegerDynArray;
 
       {**
+       * Returns the microphone profile of each singer. The wanted ones are kept
+       * if they can be used, the other singers get the free ones in order or 0
+       * if there are no more.
+       *}
+      function AssignMicrophones(const Wanted: array of integer; Singers: integer): TIntegerDynArray;
+
+      {**
        * Returns the channel and the device of a microphone profile or an empty
        * string if there is no microphone (0).
        *}
@@ -709,6 +716,29 @@ begin
       Result[High(Result)] := I + 1;
     end;
   end;
+end;
+
+function TAudioInputProcessor.AssignMicrophones(const Wanted: array of integer; Singers: integer): TIntegerDynArray;
+var
+  I, Microphone: integer;
+  FreeMicrophones: TIntegerDynArray;
+begin
+  SetLength(Result, Singers);
+  for I := 0 to High(Result) do
+    Result[I] := 0;
+
+  for I := 0 to Min(High(Result), High(Wanted)) do // before the free ones to not give the microphone of a singer to another
+    for Microphone in Self.GetFreeMicrophones(Result, I) do
+      if Microphone = Wanted[I] then
+        Result[I] := Microphone;
+
+  for I := 0 to High(Result) do
+    if Result[I] = 0 then
+    begin
+      FreeMicrophones := Self.GetFreeMicrophones(Result, I);
+      if Length(FreeMicrophones) > 0 then
+        Result[I] := FreeMicrophones[0];
+    end;
 end;
 
 function TAudioInputProcessor.GetMicrophoneDescription(Microphone: integer): UTF8String;

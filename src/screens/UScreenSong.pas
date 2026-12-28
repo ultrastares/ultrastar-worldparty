@@ -203,6 +203,7 @@ type
       //procedures for Menu
       procedure StartSong;
       procedure SelectPlayers;
+      function CheckMicrophones(): boolean;
       //Medley
       procedure StartMedley(NumSongs: integer; MinSource: TMedleySource);
       function  getVisibleMedleyArr(MinSource: TMedleySource): TVisArr;
@@ -228,6 +229,7 @@ uses
   UNote,
   UPath,
   UPlaylist,
+  UScreenOptionsPlayers,
   UScreenPlayerSelector,
   UScreenPopup,
   UScreenScore,
@@ -1734,8 +1736,35 @@ begin
 end;
 
 //Procedures for Menu
+{ Go to the players options if some of them can't sing because it doesn't have a microphone }
+function TScreenSong.CheckMicrophones(): boolean;
+var
+  Player: integer;
+begin
+  Player := 0;
+  if (Self.Mode in [smNormal, smMedley]) and not UParty.Party.bPartyGame then //party modes have their own microphones
+    Player := TScreenOptionsPlayers.GetPlayerWithoutMicrophone();
+
+  Result := Player = 0;
+  if Result then
+    Exit;
+
+  if not Assigned(UGraphic.ScreenOptionsPlayers) then
+    UGraphic.ScreenOptionsPlayers := TScreenOptionsPlayers.Create();
+
+  UGraphic.ScreenPopupError.ShowPopup(Format(
+    ULanguage.Language.Translate('ERROR_PLAYER_WITHOUT_MICROPHONE'),
+    [TScreenOptionsPlayers.GetPlayerName(Player - 1)]
+  ));
+  Self.StopPreview();
+  UGraphic.ScreenOptionsPlayers.ShowFrom(@UGraphic.ScreenSong);
+end;
+
 procedure TScreenSong.StartSong;
 begin
+  if not Self.CheckMicrophones() then
+    Exit;
+
   CatSongs.Selected := Interaction;
 
   if (Mode = smPartyClassic) then
@@ -2125,6 +2154,9 @@ var
   I: integer;
   VS: integer;
 begin
+  if not Self.CheckMicrophones() then
+    Exit;
+
   //Sel3 := 0;
   if (NumSongs > 0) then
   begin
