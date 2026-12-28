@@ -175,7 +175,6 @@ begin
     ULanguage.Language.Translate('OPTION_VALUE_FOLDER'),
     ULanguage.Language.Translate('OPTION_VALUE_TITLE'),
     ULanguage.Language.Translate('OPTION_VALUE_ARTIST'),
-    ULanguage.Language.Translate('OPTION_VALUE_ARTIST2'),
     ULanguage.Language.Translate('OPTION_VALUE_YEAR'),
     ULanguage.Language.Translate('OPTION_VALUE_DECADE')
   ]);
