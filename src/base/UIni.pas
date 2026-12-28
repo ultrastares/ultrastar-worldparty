@@ -320,11 +320,11 @@ var
 const
   IDifficulty: array[0..3] of UTF8String = ('Easy', 'Medium', 'Hard', 'Training');
   Switch:             array[0..1] of UTF8String = ('Off', 'On');
-  ISorting:           array[0..9] of UTF8String = ('Edition', 'Genre', 'Language', 'Folder', 'Title', 'Artist', 'Year', 'Decade', 'Recents', 'LastAdded');
+  ISorting:           array[0..8] of UTF8String = ('Edition', 'Genre', 'Language', 'Folder', 'Title', 'Artist', 'Year', 'Decade', 'LastAdded');
   ISongMenuMode: array[0..7] of UTF8String = ('Roulette', 'Chessboard', 'Carousel', 'Slot Machine', 'Slide', 'List', 'Compact list', 'Mosaic');
 
 type
-  TSortingType = (sEdition, sGenre, sLanguage, sFolder, sTitle, sArtist, sYear, sDecade, sRecents, sLastAdded);
+  TSortingType = (sEdition, sGenre, sLanguage, sFolder, sTitle, sArtist, sYear, sDecade, sLastAdded);
 
 const
   IShowDuets:         array[0..2] of UTF8String  = ('Off', 'On', 'Both versions');

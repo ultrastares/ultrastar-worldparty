@@ -382,14 +382,6 @@ begin
     Result := 0;
 end;
 
-function CompareByRecents(Song1, Song2: Pointer): integer;
-begin
-  if (TSong(Song1).Year < TSong(Song2).Year) then
-    Result := 1
-  else
-    Result := 0;
-end;
-
 function CompareByLastAdded(Song1, Song2: Pointer): integer;
 begin
   Result := CompareDateTime(TSong(Song2).FileDate, TSong(Song1).FileDate);
@@ -416,9 +408,7 @@ begin
       CompareFunc := @CompareByYear;
     sDecade: // by Decade
       CompareFunc := @CompareByYear;
-    sRecents: // by Recents
-      CompareFunc := @CompareByRecents;
-    sLastAdded: // by Recents
+    sLastAdded: // by file date, newest first
       CompareFunc := @CompareByLastAdded;
     else
       Log.LogCritical('Unsupported comparison', 'TSongs.Sort');
@@ -503,12 +493,6 @@ begin
         Songs.Sort(sTitle);
         Songs.Sort(sArtist);
         Songs.Sort(sYear);
-      end;
-    sRecents:
-      begin
-        Songs.Sort(sTitle);
-        Songs.Sort(sArtist);
-        Songs.Sort(sRecents);
       end;
     sLastAdded:
       begin
@@ -620,11 +604,17 @@ begin
               if (CompareText(CurCategory, NewSong.Language) <> 0) then
                 CategoryName := NewSong.Language;
             sTitle:
-              if (Length(NewSong.TitleNoAccent) > 0) and (UTF8CompareText(CurCategory, NewSong.TitleNoAccent[1]) <> 0) then
-                CategoryName := UTF8UpperCase(NewSong.TitleNoAccent[1]);
+            begin
+              tmpCategory := IfThen(NewSong.TitleNoAccent <> '', UTF8UpperCase(UTF8Copy(NewSong.TitleNoAccent, 1, 1)), '-'); //empty without latin letters or numbers
+              if (tmpCategory <> CurCategory) then
+                CategoryName := tmpCategory;
+            end;
             sArtist:
-              if (Length(NewSong.ArtistNoAccent) > 0) and (UTF8CompareText(CurCategory, NewSong.ArtistNoAccent[1]) <> 0) then
-                CategoryName := UTF8UpperCase(NewSong.ArtistNoAccent[1]);
+            begin
+              tmpCategory := IfThen(NewSong.ArtistNoAccent <> '', UTF8UpperCase(UTF8Copy(NewSong.ArtistNoAccent, 1, 1)), '-'); //empty without latin letters or numbers
+              if (tmpCategory <> CurCategory) then
+                CategoryName := tmpCategory;
+            end;
             sFolder:
               if (UTF8CompareText(CurCategory, NewSong.Folder) <> 0) then
                 CategoryName := NewSong.Folder;
@@ -637,6 +627,12 @@ begin
             sDecade:
             begin
               tmpCategory := IfThen(Length(IntToStr(NewSong.Year)) = 4, UTF8Copy(IntToStr(NewSong.Year), 1, 3)+'0', '-');
+              if (tmpCategory <> CurCategory) then
+                CategoryName := tmpCategory;
+            end;
+            sLastAdded: //one category by day
+            begin
+              tmpCategory := IfThen(NewSong.FileDate > 0, FormatDateTime('yyyy"-"mm"-"dd', NewSong.FileDate), '-');
               if (tmpCategory <> CurCategory) then
                 CategoryName := tmpCategory;
             end;
