@@ -51,6 +51,7 @@ type
       PreviewOpened: Integer; //interaction of the song that is loaded for preview music -1 if nothing is opened
       IsScrolling: boolean; //true if song flow is about to move
       CurrentVideo: IVideo;
+      PreviewTime: real; //smoothed position of the preview music, used to draw the video
       MinLine: integer; //current chessboard line
       LastMinLine: integer; //used on list mode
       ListFirstVisibleSongIndex: integer;
@@ -1476,6 +1477,7 @@ end;
 
 function TScreenSong.Draw: boolean;
 var
+  Difference: real;
   dx:         real;
   dt:         real;
   I:       integer;
@@ -1588,8 +1590,13 @@ begin
 
   if Assigned(CurrentVideo) then
   begin
-    if UGraphic.ScreenAct = 1 then
-      CurrentVideo.GetFrame(USongs.CatSongs.Song[Self.Interaction].VideoGAP + UMusic.AudioPlayback.Position);
+    if UGraphic.ScreenAct = 1 then //the audio position does not advance evenly, so advance with the real time and correct the difference slowly
+    begin
+      Self.PreviewTime += UTime.TimeSkip;
+      Difference := UMusic.AudioPlayback.Position - Self.PreviewTime;
+      Self.PreviewTime += IfThen(Abs(Difference) > 0.25, Difference, Difference * 0.05);
+      CurrentVideo.GetFrame(USongs.CatSongs.Song[Self.Interaction].VideoGAP + Self.PreviewTime);
+    end;
 
     if UThemes.Theme.Song.MainCover.Reflection then
       CurrentVideo.DrawReflection();
@@ -1676,7 +1683,8 @@ begin
           CurrentVideo.SetScreenPosition(X, Y, Self.Button[Self.Interaction].Texture.Z);
           CurrentVideo.SetScreen(UGraphic.ScreenAct);
           CurrentVideo.AspectCorrection := UMusic.acoCrop;
-          CurrentVideo.Position := Song.VideoGAP + UMusic.AudioPlayback.Position;
+          Self.PreviewTime := UMusic.AudioPlayback.Position;
+          CurrentVideo.Position := Song.VideoGAP + Self.PreviewTime;
           CurrentVideo.Play();
         end;
     end;

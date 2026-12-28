@@ -424,11 +424,16 @@ var
 begin
   if assigned(SourceStream) then
   begin
-    BufferPosByte := BASS_ChannelGetData(Handle, nil, BASS_DATA_AVAILABLE);
-    BufferPosSec := BASS_ChannelBytes2Seconds(Handle, BufferPosByte);
-    // decrease the decoding position by the amount buffered (and hence not played)
-    // in the BASS playback stream.
-    Result := SourceStream.Position - BufferPosSec;
+    BASS_ChannelLock(Handle, true); //avoid a buffer update between both reads, it returned a position around 100 ms ahead
+    try
+      BufferPosByte := BASS_ChannelGetData(Handle, nil, BASS_DATA_AVAILABLE);
+      BufferPosSec := BASS_ChannelBytes2Seconds(Handle, BufferPosByte);
+      // decrease the decoding position by the amount buffered (and hence not played)
+      // in the BASS playback stream.
+      Result := SourceStream.Position - BufferPosSec;
+    finally
+      BASS_ChannelLock(Handle, false);
+    end;
   end
   else
   begin
