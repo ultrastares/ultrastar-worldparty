@@ -340,8 +340,6 @@ const
   IThreshold:         array[0..3] of UTF8String  = ('5%', '10%', '15%', '20%');
   IThresholdVals:     array[0..3] of single  = (0.05, 0.10,  0.15,  0.20);
   THRESHOLD_DEFAULT = 1;
-  IMusicAutoGain:     array[0..3] of UTF8String  = ('Off', 'Soft', 'Medium', 'Hard');
-  IMusicAutoGainVals: array[0..3] of integer  = (-1, 0, 1, 2);
   ISyncTo: array[0..2] of UTF8String  = ('Music', 'Lyrics', 'Off');
 type
   TSyncToType = (stMusic, stLyrics, stOff);
@@ -1101,8 +1099,8 @@ begin
   //AudioRepeat aka VoicePassthrough
   VoicePassthrough := ReadArrayIndex(Switch, IniFile, 'Sound', 'VoicePassthrough', 0);
 
-  // ReplayGain aka MusicAutoGain
-  MusicAutoGain := ReadArrayIndex(Switch, IniFile, 'Sound', 'MusicAutoGain', 2);
+  // volume normalization
+  MusicAutoGain := ReadArrayIndex(Switch, IniFile, 'Sound', 'MusicAutoGain', 1);
 
   SoundFont := IniFile.ReadString('Sound', 'SoundFont', '');
 

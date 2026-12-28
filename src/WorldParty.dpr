@@ -197,6 +197,7 @@ uses
   //------------------------------
 
   UMusic                     in 'base\UMusic.pas',
+  UMusicAutoGain             in 'media\UMusicAutoGain.pas',
   UAudioPlaybackBase         in 'media\UAudioPlaybackBase.pas',
   UFFT                       in 'lib\fft\UFFT.pas',
   UAudioPlayback_SoftMixer   in 'media\UAudioPlayback_SoftMixer.pas',
@@ -216,7 +217,6 @@ UVideo                       in 'media\UVideo.pas',
 
 
   BASS                       in 'lib\bass\bass.pas',
-  BASS_FX                    in 'lib\bass_fx\bass_fx.pas',
   UAudioCore_Bass            in 'media\UAudioCore_Bass.pas',
   UAudioInput_Bass           in 'media\UAudioInput_Bass.pas',
   UAudioPlayback_Bass        in 'media\UAudioPlayback_Bass.pas',

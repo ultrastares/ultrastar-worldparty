@@ -110,8 +110,6 @@ type
 
       procedure AddSoundEffect(Effect: TSoundEffect);    override;
       procedure RemoveSoundEffect(Effect: TSoundEffect); override;
-      procedure AddSoundFX(FX: TSoundFX); override;
-      procedure RemoveSoundFX(FX: TSoundFX); override;
   end;
 
   TAudioMixerStream = class
@@ -743,13 +741,13 @@ begin
         Exit;
       end;
 
+      // apply effects only to the new data, the rest of the buffer already has them
+      ApplySoundEffects(@SampleBuffer[SampleBufferCount], ConversionOutputCount);
+
       // adjust sample- and source-buffer count by the number of converted bytes
       SampleBufferCount := SampleBufferCount + ConversionOutputCount;
       SourceBufferCount := SourceBufferCount - ConversionInputCount;
     end;
-
-    // apply effects
-    ApplySoundEffects(SampleBuffer, SampleBufferCount);
 
     // copy data to result buffer
     CopyCount := Min(BytesNeeded, SampleBufferCount);
@@ -987,14 +985,6 @@ begin
   else
     fVolume := Volume;
   UnlockSampleBuffer();
-end;
-
-procedure TGenericPlaybackStream.AddSoundFX(FX: TSoundFX);
-begin
-end;
-
-procedure TGenericPlaybackStream.RemoveSoundFX(FX: TSoundFX);
-begin
 end;
 
 { TGenericVoiceStream }
