@@ -599,8 +599,6 @@ var
 begin
   Result := -1;
 
-  LastReadSize := 0;
-
   // sanity check for the source-stream
   if (not assigned(SourceStream)) then
     Exit;
@@ -629,6 +627,7 @@ begin
   // lock access to sample-buffer
   LockSampleBuffer();
   try
+    LastReadSize := 0;
 
     // skip sample-buffer data
     SampleBufferPos := SampleBufferPos + SkipOutputCount;
@@ -755,6 +754,12 @@ begin
     Dec(BytesNeeded, CopyCount);
     SampleBufferPos := CopyCount;
 
+    // BytesNeeded now contains the number of remaining bytes we were not able to fetch.
+    // Update this before releasing the lock, otherwise GetPosition() could return a wrong position
+    LastReadTime := SDL_GetTicks;
+    LastReadSize := BufferSize - BytesNeeded;
+    Result := LastReadSize;
+
   // release buffer lock
   finally
     UnlockSampleBuffer();
@@ -770,11 +775,6 @@ begin
     FillBufferWithFrame(@Buffer[CopyCount], FillCount,
                         PadFrame, OutputFrameSize);
   end;
-
-  // BytesNeeded now contains the number of remaining bytes we were not able to fetch
-  LastReadTime := SDL_GetTicks;
-  LastReadSize := BufferSize - BytesNeeded;
-  Result := LastReadSize;
 end;
 
 function TGenericPlaybackStream.GetPCMData(var Data: TPCMData): cardinal;

@@ -45,6 +45,7 @@ uses
 type
   TAudioPlayback_SDL = class(TAudioPlayback_SoftMixer)
     private
+      DeviceID: TSDL_AudioDeviceID;
       Latency: double;
       function EnumDevices(): boolean;
     protected
@@ -88,6 +89,7 @@ function TAudioPlayback_SDL.InitializeAudioPlaybackEngine(): boolean;
 var
   DesiredAudioSpec, ObtainedAudioSpec: TSDL_AudioSpec;
   SampleBufferSize: integer;
+  AllowedChanges: integer;
 begin
   Result := false;
 
@@ -99,9 +101,12 @@ begin
     Exit;
   end;
 
+  AllowedChanges := SDL_AUDIO_ALLOW_FREQUENCY_CHANGE;
   SampleBufferSize := IAudioOutputBufferSizeVals[Ini.AudioOutputBufferSizeIndex];
   if (SampleBufferSize <= 0) then
   begin
+    // let the device use its own size
+    AllowedChanges := AllowedChanges or SDL_AUDIO_ALLOW_SAMPLES_CHANGE;
     // Automatic setting default
     // FIXME: too much glitches with 1024 samples
     SampleBufferSize := 2048; //1024;
@@ -118,14 +123,13 @@ begin
     userdata := Self;
   end;
 
-  // Note: always use the "obtained" parameter, otherwise SDL might try to convert
-  // the samples itself if the desired format is not available. This might lead
-  // to problems if for example ALSA does not support 44100Hz and proposes 48000Hz.
-  // Without the obtained parameter, SDL would try to convert 44.1kHz to 48kHz with
-  // its crappy (non working) converter resulting in a wrong (too high) pitch.
-  if(SDL_OpenAudio(@DesiredAudioSpec, @ObtainedAudioSpec) = -1) then
+  // Note: the mixer works with 16 bit stereo samples, so SDL must convert them if the
+  // device uses another format (WASAPI always uses float). The frequency can change
+  // because our converter handles it.
+  Self.DeviceID := SDL_OpenAudioDevice(nil, 0, @DesiredAudioSpec, @ObtainedAudioSpec, AllowedChanges);
+  if Self.DeviceID = 0 then
   begin
-    Log.LogStatus('SDL_OpenAudio: ' + SDL_GetError(), 'TAudioPlayback_SDL.InitializeAudioPlaybackEngine');
+    Log.LogError('SDL_OpenAudioDevice: ' + SDL_GetError(), 'TAudioPlayback_SDL.InitializeAudioPlaybackEngine');
     Exit;
   end;
 
@@ -139,25 +143,25 @@ begin
   // So we use the average buffer-size.
   Latency := (ObtainedAudioSpec.samples/2) / FormatInfo.SampleRate;
 
-  Log.LogStatus('Opened audio device', 'TAudioPlayback_SDL.InitializeAudioPlaybackEngine');
+  Log.LogStatus(Format('Opened audio device (%s) at %d Hz with a buffer of %d samples', [SDL_GetCurrentAudioDriver(), ObtainedAudioSpec.freq, ObtainedAudioSpec.samples]), 'TAudioPlayback_SDL.InitializeAudioPlaybackEngine');
 
   Result := true;
 end;
 
 function TAudioPlayback_SDL.StartAudioPlaybackEngine(): boolean;
 begin
-  SDL_PauseAudio(0);
+  SDL_PauseAudioDevice(Self.DeviceID, 0);
   Result := true;
 end;
 
 procedure TAudioPlayback_SDL.StopAudioPlaybackEngine();
 begin
-  SDL_PauseAudio(1);
+  SDL_PauseAudioDevice(Self.DeviceID, 1);
 end;
 
 function TAudioPlayback_SDL.FinalizeAudioPlaybackEngine(): boolean;
 begin
-  SDL_CloseAudio();
+  SDL_CloseAudioDevice(Self.DeviceID);
   SDL_QuitSubSystem(SDL_INIT_AUDIO);
   Result := true;
 end;
@@ -169,7 +173,7 @@ end;
 
 procedure TAudioPlayback_SDL.MixBuffers(dst, src: PByteArray; size: Cardinal; volume: Single);
 begin
-  SDL_MixAudio(PUInt8(dst), PUInt8(src), size, Round(volume * SDL_MIX_MAXVOLUME));
+  SDL_MixAudioFormat(PUInt8(dst), PUInt8(src), AUDIO_S16SYS, size, Round(volume * SDL_MIX_MAXVOLUME));
 end;
 
 

@@ -215,12 +215,12 @@ UVideo                       in 'media\UVideo.pas',
   UVisualizer                in 'media\UVisualizer.pas',
   {$ENDIF}
 
-
+{$IFDEF UseBASS}
   BASS                       in 'lib\bass\bass.pas',
   UAudioCore_Bass            in 'media\UAudioCore_Bass.pas',
   UAudioInput_Bass           in 'media\UAudioInput_Bass.pas',
   UAudioPlayback_Bass        in 'media\UAudioPlayback_Bass.pas',
-
+{$ENDIF}
 
   UAudioInput_SDL            in 'media\UAudioInput_SDL.pas',
   UAudioPlayback_SDL         in 'media\UAudioPlayback_SDL.pas',
