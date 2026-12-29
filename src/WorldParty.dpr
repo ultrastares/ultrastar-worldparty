@@ -123,7 +123,6 @@ uses
   UMenuSelectSlide       in 'menu\UMenuSelectSlide.pas',
   UMenuEqualizer         in 'menu\UMenuEqualizer.pas',
   UDrawTexture           in 'menu\UDrawTexture.pas',
-  UMenuButtonCollection  in 'menu\UMenuButtonCollection.pas',
 
   UMenuBackground        in 'menu\UMenuBackground.pas',
   UMenuBackgroundNone    in 'menu\UMenuBackgroundNone.pas',

@@ -39,7 +39,6 @@ uses
   UPath,
   UMenuBackground,
   UMenuButton,
-  UMenuButtonCollection,
   UMenuInteract,
   UMenuSelectSlide,
   UMenuStatic,
@@ -61,7 +60,6 @@ type
       Button:           array of TButton;
 
       SelectsS:         array of TSelectSlide;
-      ButtonCollection: array of TButtonCollection;
       procedure SetRangeVisibility(const Visibility: boolean; const StaticRange: array of integer; const TextRange: array of integer);
       procedure SetRangeVisibilityStatic(const Visibility: boolean; const StaticRange: array of integer);
       procedure SetRangeVisibilityText(const Visibility: boolean; const TextRange: array of integer);
@@ -91,11 +89,8 @@ type
       procedure DelInteraction(Num: integer);
       property Interaction: integer read SelInteraction write SetInteraction;
 
-      // procedure load bg, texts, statics and button collections from themebasic
+      // procedure load bg, texts and statics from themebasic
       procedure LoadFromTheme(const ThemeBasic: TThemeBasic);
-
-      procedure PrepareButtonCollections(const Collections: AThemeButtonCollection);
-      procedure AddButtonCollection(const ThemeCollection: TThemeButtonCollection; const Num: byte);
 
       // background
       procedure AddBackground(ThemedSettings: TThemeBackground);
@@ -161,7 +156,6 @@ type
       function InRegionX(X: real; A: TMouseOverRect): boolean;
       function InRegionY(Y: real; A: TMouseOverRect): boolean;
       function InteractAt(X, Y: real): integer;
-      function CollectionAt(X, Y: real): integer;
       procedure OnShow; virtual;
       procedure OnShowFinish; virtual;
       procedure OnHide; virtual;
@@ -195,10 +189,9 @@ const
   pmClick   = 2;
   pmUnClick = 3;
 
-  iButton           = 0; // interaction type
-  iText             = 2;
-  iSelectS          = 3;
-  iBCollectionChild = 5;
+  iButton  = 0; // interaction type
+  iText    = 2;
+  iSelectS = 3;
 
 //  fBlack = 0; // fade type
 //  fWhite = 1;
@@ -261,8 +254,6 @@ var
 begin
   for I := 0 to High(Button) do
     Button[I].Free;
-  for I := 0 to High(ButtonCollection) do
-    ButtonCollection[I].Free;
   for I := 0 to High(SelectsS) do
     SelectsS[I].Free;
   for I := 0 to High(Text) do
@@ -273,7 +264,6 @@ begin
     StaticsList[I].Free;
 
   SetLength(Button, 0);
-  SetLength(ButtonCollection, 0);
   SetLength(SelectsS, 0);
   SetLength(Text, 0);
   SetLength(Statics, 0);
@@ -364,77 +354,33 @@ begin
 end;
 
 procedure TMenu.SetInteraction(Num: integer);
-var
-  OldNum, OldTyp: integer;
-  NewNum, NewTyp: integer;
-begin
-  // set inactive
-  if(Interaction > -1) then
-  begin
-    OldNum := Interactions[Interaction].Num;
-    OldTyp := Interactions[Interaction].Typ;
-  end
-  else
-  begin
-    OldNum := 0;
-    OldTyp := 0;
-  end;
-  if(Num > -1) then
-  begin
-    NewNum := Interactions[Num].Num;
-    NewTyp := Interactions[Num].Typ;
-  end
-  else
-  begin
-    NewNum := 0;
-    NewTyp := 0;
-  end;
-  if(Interaction > -1) then
-  begin
-    case OldTyp of
-      iButton:  Button[OldNum].Selected := false;
-      iText:    Text[OldNum].Selected := false;
-      iSelectS: SelectsS[OldNum].Selected := false;
-      //Button Collection Mod
-      iBCollectionChild:
-        begin
-          Button[OldNum].Selected := false;
 
-          // deselect collection if next button is not from collection
-          if (NewTyp <> iButton) or (Button[NewNum].Parent <> Button[OldNum].Parent) then
-            ButtonCollection[Button[OldNum].Parent-1].Selected := false;
-        end;
+  procedure Select(const Value: boolean);
+  var
+    Element: integer;
+  begin
+    if SelInteraction < 0 then
+      Exit;
+
+    Element := Interactions[SelInteraction].Num;
+    case Interactions[SelInteraction].Typ of
+      iButton:  Button[Element].Selected := Value;
+      iText:    Text[Element].Selected := Value;
+      iSelectS: SelectsS[Element].Selected := Value;
     end;
   end;
-  SelInteraction := Num;
-  if(Num = -1) then exit;
-  // set active
-  case NewTyp of
-    iButton:  Button[NewNum].Selected := true;
-    iText:    Text[NewNum].Selected := true;
-    iSelectS: SelectsS[NewNum].Selected := true;
 
-    //Button Collection Mod
-    iBCollectionChild:
-      begin
-        Button[NewNum].Selected := true;
-        ButtonCollection[Button[NewNum].Parent-1].Selected := true;
-      end;
-  end;
+begin
+  Select(false);
+  SelInteraction := Num;
+  Select(true);
 end;
 
-//----------------------
-//LoadFromTheme - Load BG, Texts, Statics and
-//Button Collections from ThemeBasic
-//----------------------
+{ Load background, statics and texts from ThemeBasic }
 procedure TMenu.LoadFromTheme(const ThemeBasic: TThemeBasic);
 var
   I: integer;
 begin
-  //Add Button Collections (Set Button CollectionsLength)
-  //Button Collections are Created when the first ChildButton is Created
-  PrepareButtonCollections(ThemeBasic.ButtonCollection);
-
   //Add Background
   AddBackground(ThemeBasic.Background);
 
@@ -579,114 +525,6 @@ begin
       Background := TMenuBackgroundNone.Create(ThemedSettings)
     else
       Background := TMenuBackgroundColor.Create(ThemedSettings)
-  end;
-end;
-
-//----------------------
-//PrepareButtonCollections:
-//Add Button Collections (Set Button CollectionsLength)
-//----------------------
-procedure TMenu.PrepareButtonCollections(const Collections: AThemeButtonCollection);
-var
-  I: integer;
-begin
-  SetLength(ButtonCollection, Length(Collections));
-  for I := 0 to High(ButtonCollection) do
-    AddButtonCollection(Collections[I], I);
-end;
-
-//----------------------
-//AddButtonCollection:
-//Create a Button Collection;
-//----------------------
-procedure TMenu.AddButtonCollection(const ThemeCollection: TThemeButtonCollection; const Num: byte);
-var
-  BT, BTLen:         integer;
-  TempCol, TempDCol: cardinal;
-
-begin
-  if (Num > High(ButtonCollection)) then
-    exit;
-
-  TempCol := 0;
-
-  // colorize hack
-  if (ThemeCollection.Style.Typ = TEXTURE_TYPE_COLORIZED) then
-  begin
-    TempCol  := RGBFloatToInt(ThemeCollection.Style.ColR, ThemeCollection.Style.ColG, ThemeCollection.Style.ColB);
-    TempDCol := RGBFloatToInt(ThemeCollection.Style.DColR, ThemeCollection.Style.DColG, ThemeCollection.Style.DColB);
-    // give encoded color to LoadTexture()
-    ButtonCollection[Num] := TButtonCollection.Create(
-      Texture.LoadTexture(Skin.GetTextureFileName(ThemeCollection.Style.Tex), TEXTURE_TYPE_COLORIZED, TempCol),
-      Texture.LoadTexture(Skin.GetTextureFileName(ThemeCollection.Style.Tex), TEXTURE_TYPE_COLORIZED, TempDCol));
-  end
-  else
-  begin
-    ButtonCollection[Num] := TButtonCollection.Create(Texture.LoadTexture(
-      Skin.GetTextureFileName(ThemeCollection.Style.Tex), ThemeCollection.Style.Typ));
-  end;
-
-  //Set Parent menu
-  ButtonCollection[Num].ScreenButton := @Self.Button;
-
-  //Set Attributes
-  ButtonCollection[Num].FirstChild := ThemeCollection.FirstChild;
-  ButtonCollection[Num].CountChilds := ThemeCollection.ChildCount;
-  ButtonCollection[Num].Parent := Num + 1;
-
-  //Set Style
-  ButtonCollection[Num].X := ThemeCollection.Style.X;
-  ButtonCollection[Num].Y := ThemeCollection.Style.Y;
-  ButtonCollection[Num].W := ThemeCollection.Style.W;
-  ButtonCollection[Num].H := ThemeCollection.Style.H;
-  if (ThemeCollection.Style.Typ <> TEXTURE_TYPE_COLORIZED) then
-  begin
-    ButtonCollection[Num].SelectColR := ThemeCollection.Style.ColR;
-    ButtonCollection[Num].SelectColG := ThemeCollection.Style.ColG;
-    ButtonCollection[Num].SelectColB := ThemeCollection.Style.ColB;
-    ButtonCollection[Num].DeselectColR := ThemeCollection.Style.DColR;
-    ButtonCollection[Num].DeselectColG := ThemeCollection.Style.DColG;
-    ButtonCollection[Num].DeselectColB := ThemeCollection.Style.DColB;
-  end;
-  ButtonCollection[Num].SelectInt := ThemeCollection.Style.Int;
-  ButtonCollection[Num].DeselectInt := ThemeCollection.Style.DInt;
-  ButtonCollection[Num].Texture.TexX1 := 0;
-  ButtonCollection[Num].Texture.TexY1 := 0;
-  ButtonCollection[Num].Texture.TexX2 := 1;
-  ButtonCollection[Num].Texture.TexY2 := 1;
-  ButtonCollection[Num].SetSelect(false);
-
-  ButtonCollection[Num].Reflection := ThemeCollection.Style.Reflection;
-  ButtonCollection[Num].Reflectionspacing := ThemeCollection.Style.ReflectionSpacing;
-  ButtonCollection[Num].DeSelectReflectionspacing := ThemeCollection.Style.DeSelectReflectionSpacing;
-
-  ButtonCollection[Num].Z := ThemeCollection.Style.Z;
-
-  //Some Things from ButtonFading
-  ButtonCollection[Num].SelectH := ThemeCollection.Style.SelectH;
-  ButtonCollection[Num].SelectW := ThemeCollection.Style.SelectW;
-
-  ButtonCollection[Num].Fade := ThemeCollection.Style.Fade;
-  ButtonCollection[Num].FadeText := ThemeCollection.Style.FadeText;
-  if (ThemeCollection.Style.Typ = TEXTURE_TYPE_COLORIZED) then
-  begin
-    ButtonCollection[Num].FadeTex := Texture.LoadTexture(
-      Skin.GetTextureFileName(ThemeCollection.Style.FadeTex), TEXTURE_TYPE_COLORIZED, TempCol)
-  end
-  else
-  begin
-    ButtonCollection[Num].FadeTex := Texture.LoadTexture(
-      Skin.GetTextureFileName(ThemeCollection.Style.FadeTex), ThemeCollection.Style.Typ);
-  end;
-  ButtonCollection[Num].FadeTexPos := ThemeCollection.Style.FadeTexPos;
-
-  BTLen := Length(ThemeCollection.Style.Text);
-  for BT := 0 to BTLen-1 do
-  begin
-      AddButtonText(ButtonCollection[Num], ThemeCollection.Style.Text[BT].X, ThemeCollection.Style.Text[BT].Y,
-        ThemeCollection.Style.Text[BT].ColR, ThemeCollection.Style.Text[BT].ColG, ThemeCollection.Style.Text[BT].ColB,
-        ThemeCollection.Style.Text[BT].Font, ThemeCollection.Style.Text[BT].Size, ThemeCollection.Style.Text[BT].Align,
-        ThemeCollection.Style.Text[BT].Text);
   end;
 end;
 
@@ -968,24 +806,6 @@ begin
       Button[Result].Text[BT].SetSelect(Button[Result].Selected);
     end;
   end;
-
-  // bautton collection mod
-  if (ThemeButton.Parent <> 0) then
-  begin
-    // if collection exists then change interaction to child button
-    if (@ButtonCollection[ThemeButton.Parent-1] <> nil) then
-    begin
-      Interactions[High(Interactions)].Typ := iBCollectionChild;
-      Button[Result].Visible := false;
-
-      for BT := 0 to BTLen-1 do
-        Button[Result].Text[BT].Alpha := 0;
-
-      Button[Result].Parent := ThemeButton.Parent;
-      if (ButtonCollection[ThemeButton.Parent-1].Fade) then
-        Button[Result].Texture.Alpha := 0;
-    end;
-  end;
 end;
 
 function TMenu.AddButton(X, Y, W, H: real; const TexName: IPath): integer;
@@ -1041,8 +861,6 @@ begin
   Button[Result].Reflectionspacing := ReflectionSpacing;
   Button[Result].DeSelectReflectionspacing := DeSelectReflectionSpacing;
 
-  // button collection mod
-  Button[Result].Parent := 0;
   Self.AddInteraction(iButton, Result);
 end;
 
@@ -1120,10 +938,6 @@ begin
   // ... and slightly implemented menutext unit
   for J := 0 to High(Text) do
     Text[J].Draw;
-
-  //  Draw all ButtonCollections
-  for J := 0 to High(ButtonCollection) do
-    ButtonCollection[J].Draw;
 
   // Second, we draw all of our buttons
   for J := 0 to High(Button) do
@@ -1203,10 +1017,6 @@ begin
 
     //Select Slide
     iSelectS: Result := SelectsS[Interactions[Int].Num].Visible;
-
-    //ButtonCollection Child
-    iBCollectionChild:
-      Result := (ButtonCollection[Button[Interactions[Int].Num].Parent - 1].FirstChild - 1 = Int) and ((Interactions[Interaction].Typ <> iBCollectionChild) or (Button[Interactions[Interaction].Num].Parent <> Button[Interactions[Int].Num].Parent));
   end;
 end;
 
@@ -1325,7 +1135,6 @@ var
 }
 begin
   //Code Commented atm, because it needs to be Rewritten
-  //it doesn't work with Button Collections
   {then
   begin
     CustomSwitch:= CustomSwitch*(-1);
@@ -1438,22 +1247,8 @@ begin
 end;
 
 procedure TMenu.AddButtonText(AddX, AddY: real; ColR, ColG, ColB: real; Font: integer; Size: integer; Align: integer; const AddText: UTF8String);
-var
-  Il: integer;
 begin
-  with Button[High(Button)] do
-  begin
-    Il := Length(Text);
-    SetLength(Text, Il+1);
-    Text[Il] := TText.Create(X + AddX, Y + AddY, AddText);
-    Text[Il].ColR := ColR;
-    Text[Il].ColG := ColG;
-    Text[Il].ColB := ColB;
-    Text[Il].Int := 1;//0.5;
-    Text[Il].Style := Font;
-    Text[Il].Size := Size;
-    Text[Il].Align := Align;
-  end;
+  Self.AddButtonText(Button[High(Button)], AddX, AddY, ColR, ColG, ColB, Font, Size, Align, AddText);
 end;
 
 procedure TMenu.AddButtonText(CustomButton: TButton; AddX, AddY: real; ColR, ColG, ColB: real; Font: integer; Size: integer; Align: integer; const AddText: UTF8String);
@@ -1718,26 +1513,6 @@ begin
         if Value <= High(SelectsS[Num].TextOptT) then
           SelectsS[Num].SelectedOption := Value;
       end;
-    //Button Collection Mod
-    iBCollectionChild:
-      begin
-
-        //Select Next Button in Collection
-        for Num := 1 to High(Button) do
-        begin
-          Value := (Interaction + Num) Mod Length(Button);
-          if Value = 0 then
-          begin
-            InteractNext;
-            Break;
-          end;
-          if (Button[Value].Parent = Button[Interaction].Parent) then
-          begin
-            Interaction := Value;
-            Break;
-          end;
-        end;
-      end;
     //interact Next if there is Nothing to Change
     else InteractNext;
   end;
@@ -1759,44 +1534,8 @@ begin
         if Value >= 0 then
           SelectsS[Num].SelectedOption := Value;
       end;
-    //Button Collection Mod
-    iBCollectionChild:
-      begin
-        //Select Prev Button in Collection
-        for Num := High(Button) downto 1 do
-        begin
-          Value := (Interaction + Num) Mod Length(Button);
-          if Value = High(Button) then
-          begin
-            InteractPrev;
-            Break;
-          end;
-          if (Button[Value].Parent = Button[Interaction].Parent) then
-          begin
-            Interaction := Value;
-            Break;
-          end;
-        end;
-      end;
     // interact prev if there is nothing to change
-    else
-      begin
-        InteractPrev;
-        // if buttoncollection with more than 1 entry then select last entry
-        if (Button[Interactions[Interaction].Num].Parent <> 0) and (ButtonCollection[Button[Interactions[Interaction].Num].Parent-1].CountChilds > 1) then
-        begin
-          //Select Last Child
-          for Num := High(Button) downto 1 do
-          begin
-            Value := (Interaction + Num) Mod Length(Button);
-            if (Button[Value].Parent = Button[Interaction].Parent) then
-            begin
-              Interaction := Value;
-              Break;
-            end;
-          end;
-        end;
-      end;
+    else InteractPrev;
   end;
 end;
 
@@ -1926,18 +1665,6 @@ begin
         maLeft:   Result := ParseInput(SDLK_LEFT, 0, true);
         maRight:  Result := ParseInput(SDLK_RIGHT, 0, true);
       end;
-    end
-    else
-    begin
-      nBut := CollectionAt(X, Y);
-      if (nBut >= 0) and (not ButtonCollection[nBut].Selected) then
-      begin
-        // if over button collection, that is not already selected
-        // -> select first child but don't allow click
-        nBut := ButtonCollection[nBut].FirstChild - 1;
-        if nBut <> Interaction then
-          SetInteraction(nBut);
-      end;
     end;
   end;
 end;
@@ -1977,35 +1704,12 @@ begin
           Result:=i;
           exit;
         end;
-      iBCollectionChild:
-        if InRegion(X, Y, Button[Interactions[i].Num].GetMouseOverArea) then
-        begin
-          Result:=i;
-          exit;
-        end;
       iSelectS:
         if InRegion(X, Y, SelectsS[Interactions[i].Num].GetMouseOverArea) and SelectsS[Interactions[i].Num].Visible then
       	begin
           Result:=i;
           exit;
         end;
-    end;
-  end;
-end;
-
-//takes x,y coordinates and returns the button collection id
-function TMenu.CollectionAt(X, Y: real): integer;
-var
-  i: integer;
-begin
-  Result := -1;
-  for i:= Low(ButtonCollection) to High(ButtonCollection) do
-  begin
-    if InRegion(X, Y, ButtonCollection[i].GetMouseOverArea) and
-        ButtonCollection[i].Visible then
-    begin
-      Result:=i;
-      exit;
     end;
   end;
 end;

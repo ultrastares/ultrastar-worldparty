@@ -188,7 +188,6 @@ begin
 {**
  * Attention ^^:
  * New Creation Order needed because of LoadFromTheme
- * and Button Collections.
  * At First Custom Texts and Statics
  * Then LoadFromTheme
  * after LoadFromTheme the Buttons and Selects

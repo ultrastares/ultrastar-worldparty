@@ -77,9 +77,6 @@ type
 
       Selectable:                boolean;
 
-      //Number of the Parent Collection, 0 if in no Collection
-      Parent:  byte;
-
       SelectColR,
       SelectColG,
       SelectColB,
@@ -673,8 +670,6 @@ begin
 
   PosX           := 0;
   PosY           := 0;
-
-  Parent         := 0;
 end;
 
 constructor TButton.Create(Textura: TTexture);

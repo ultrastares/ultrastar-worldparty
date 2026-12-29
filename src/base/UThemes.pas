@@ -155,20 +155,7 @@ type
     DeSelectReflectionspacing : real;
     FadeTex:    string;
     FadeTexPos: integer;
-
-    //Button Collection Mod
-    Parent: byte; //Number of the Button Collection this Button is assigned to. IF 0: No Assignement
   end;
-
-  //Button Collection Mod
-  TThemeButtonCollection = record
-    Style: TThemeButton;
-    ChildCount: byte; //No of assigned Childs
-    FirstChild: byte; //No of Child on whose Interaction Position the Button should be
-  end;
-
-  AThemeButtonCollection = array of TThemeButtonCollection;
-  PAThemeButtonCollection = ^AThemeButtonCollection;
 
   TThemeSelectSlide = record
     Tex:    string;
@@ -221,9 +208,6 @@ type
     Background:       TThemeBackground;
     Text:             AThemeText;
     Statics:           AThemeStatic;
-
-    //Button Collection Mod
-    ButtonCollection: AThemeButtonCollection;
   end;
 
   TThemeLoading = class(TThemeBasic)
@@ -1328,7 +1312,6 @@ type
     Inheritance: array of TInheritance;
     ThemeBase: TMemIniFile;
     ThemeIni: TMemIniFile;
-    LastThemeBasic:   TThemeBasic;
     procedure CreateThemeObjects();
     procedure FreeThemeObjects();
     function SectionExists(const Section: string): boolean;
@@ -1414,9 +1397,7 @@ type
     procedure ThemeLoadTexts(var ThemeText: AThemeText; const Name: string);
     procedure ThemeLoadStatic(var ThemeStatic: TThemeStatic; const Name: string);
     procedure ThemeLoadStatics(var ThemeStatic: AThemeStatic; const Name: string);
-    procedure ThemeLoadButton(var ThemeButton: TThemeButton; const Name: string; Collections: PAThemeButtonCollection = nil);
-    procedure ThemeLoadButtonCollection(var Collection: TThemeButtonCollection; const Name: string);
-    procedure ThemeLoadButtonCollections(var Collections: AThemeButtonCollection; const Name: string);
+    procedure ThemeLoadButton(var ThemeButton: TThemeButton; const Name: string);
     procedure ThemeLoadSelectSlide(var ThemeSelectS: TThemeSelectSlide; const Name: string);
     procedure ThemeLoadEqualizer(var ThemeEqualizer: TThemeEqualizer; const Name: string);
     procedure ThemeLoadLyricBar(var ThemeLyricBar: TThemeLyricBar; Name: string);
@@ -2606,9 +2587,6 @@ begin
   ThemeLoadBackground(Theme.Background, Name);
   ThemeLoadTexts(Theme.Text, Name + 'Text');
   ThemeLoadStatics(Theme.Statics, Name + 'Static');
-  ThemeLoadButtonCollections(Theme.ButtonCollection, Name + 'ButtonCollection');
-
-  LastThemeBasic := Theme;
 end;
 
 procedure TTheme.ThemeLoadBackground(var ThemeBackground: TThemeBackground; const Name: string);
@@ -2745,41 +2723,10 @@ begin
   end;
 end;
 
-//Button Collection Mod
-procedure TTheme.ThemeLoadButtonCollection(var Collection: TThemeButtonCollection; const Name: string);
-var T: integer;
-begin
-  //Load Collection Style
-  ThemeLoadButton(Collection.Style, Name);
-
-  //Load Other Attributes
-  Self.SetInheritance(Name);
-  Self.ReadProperty(Name, 'FirstChild', 0, T);
-  if (T > 0) And (T < 256) then
-    Collection.FirstChild := T
-  else
-    Collection.FirstChild := 0;
-end;
-
-procedure TTheme.ThemeLoadButtonCollections(var Collections: AThemeButtonCollection; const Name: string);
-var
-  I: integer;
-begin
-  I := 1;
-  while Self.SectionExists(Name + IntToStr(I)) do
-  begin
-    SetLength(Collections, I);
-    ThemeLoadButtonCollection(Collections[I-1], Name + IntToStr(I));
-    Inc(I);
-  end;
-end;
-//End Button Collection Mod
-
-procedure TTheme.ThemeLoadButton(var ThemeButton: TThemeButton; const Name: string; Collections: PAThemeButtonCollection);
+procedure TTheme.ThemeLoadButton(var ThemeButton: TThemeButton; const Name: string);
 var
   C, T, TLen: integer;
   TempString: string;
-  Collections2: PAThemeButtonCollection;
 begin
   if not Self.SectionExists(Name) then
   begin
@@ -2835,23 +2782,6 @@ begin
   Self.ReadProperty(Name, 'FadeTexPos', 0, ThemeButton.FadeTexPos);
   if (ThemeButton.FadeTexPos > 4) or (ThemeButton.FadeTexPos < 0) then
     ThemeButton.FadeTexPos := 0;
-
-  //Button Collection Mod
-  Self.ReadProperty(Name, 'Parent', 0, T);
-
-  //Set Collections to Last Basic Collections if no valid Value
-  if (Collections = nil) then
-    Collections2 := @LastThemeBasic.ButtonCollection
-  else
-    Collections2 := Collections;
-  //Test for valid Value
-  if (Collections2 <> nil) AND (T > 0) AND (T <= Length(Collections2^)) then
-  begin
-    Inc(Collections2^[T-1].ChildCount);
-    ThemeButton.Parent := T;
-  end
-  else
-    ThemeButton.Parent := 0;
 
   //Read ButtonTexts
   Self.ReadProperty(Name, 'Texts', 0, TLen);
@@ -3417,7 +3347,6 @@ end;
 { Free the objects of the previous theme, if any }
 procedure TTheme.FreeThemeObjects();
 begin
-  Self.LastThemeBasic := nil;
   FreeAndNil(Self.Loading);
   FreeAndNil(Self.Main);
   FreeAndNil(Self.PlayerSelector);
