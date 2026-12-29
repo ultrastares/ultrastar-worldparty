@@ -1654,6 +1654,7 @@ end;
 function TTheme.LoadTheme(ThemeNum: integer; sColor: integer): boolean;
 var
   I, J:    integer;
+  BaseFile: string;
 begin
   Result := false;
 
@@ -1669,6 +1670,12 @@ begin
   if Themes[ThemeNum].FileName.IsFile() then
   begin
     Result := true;
+    if Assigned(Self.ThemeIni) then //the base theme may have been edited since it was loaded at startup
+    begin
+      BaseFile := Self.ThemeBase.FileName;
+      FreeAndNil(Self.ThemeBase);
+      Self.ThemeBase := TMemIniFile.Create(BaseFile);
+    end;
     FreeAndNil(Self.ThemeIni);
     Self.ThemeIni := TMemIniFile.Create(Self.Themes[ThemeNum].FileName.ToNative());
     begin //deleted previous if asking for theme name because don't have sense now

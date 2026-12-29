@@ -1436,6 +1436,9 @@ begin
   end
   else
   begin
+    if Length(Self.Button) = 0 then //only happens after reload the theme in debug mode
+      Self.Refresh(UIni.Ini.Sorting, false);
+
     Self.SelectRandomSong();
     if UIni.Ini.PartyPopup = 1 then
       UGraphic.ScreenSongMenu.MenuShow(SM_Party_Main);

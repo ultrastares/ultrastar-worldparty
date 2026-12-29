@@ -80,6 +80,8 @@ type
 
       destructor Destroy; override;
       constructor Create; overload; virtual;
+      procedure AfterConstruction; override;
+      procedure Clear();
       //constructor Create(Back: string); overload; virtual; // Back is a JPG resource name for background
       //constructor Create(Back: string; W, H: integer); overload; virtual; // W and H are the number of overlaps
 
@@ -183,6 +185,7 @@ type
   end;
 
 function RGBFloatToInt(R, G, B: double): cardinal;
+procedure ReloadMenus();
 
 const
   MENU_MDOWN = 8;
@@ -203,6 +206,7 @@ const
 implementation
 
 uses
+  Classes,
   StrUtils,
   UCommon,
   UDisplay,
@@ -219,7 +223,39 @@ uses
   UMenuBackgroundVideo,
   UMenuBackgroundFade;
 
+var
+  Menus: TFPList; //all existing menus in creation order, they are added and removed by themselves
+
+{ Create again the elements of all existing menus with the current theme }
+procedure ReloadMenus();
+var
+  I: integer;
+  Menu: TMenu;
+begin
+  for I := 0 to Menus.Count - 1 do
+  begin
+    Menu := TMenu(Menus[I]);
+    Menu.Clear();
+    Menu.Create(); //on an existing instance only runs the code of the constructor, it doesn't create a new object
+  end;
+end;
+
+{ Called automatically after create a menu, but not when its constructor is run again in ReloadMenus }
+procedure TMenu.AfterConstruction;
+begin
+  inherited;
+  Menus.Add(Self);
+end;
+
 destructor TMenu.Destroy;
+begin
+  Menus.Remove(Self);
+  Self.Clear();
+  inherited;
+end;
+
+{ Free all elements }
+procedure TMenu.Clear();
 var
   I: integer;
 begin
@@ -236,10 +272,15 @@ begin
   for I := 0 to High(StaticsList) do
     StaticsList[I].Free;
 
-  Background.Free;
-
-  //Log.LogError('Unloaded Succesful: ' + ClassName);
-  inherited;
+  SetLength(Button, 0);
+  SetLength(ButtonCollection, 0);
+  SetLength(SelectsS, 0);
+  SetLength(Text, 0);
+  SetLength(Statics, 0);
+  SetLength(StaticsList, 0);
+  SetLength(Interactions, 0);
+  SelInteraction := 0;
+  FreeAndNil(Background);
 end;
 
 constructor TMenu.Create;
@@ -2007,5 +2048,11 @@ begin
   if (X > UGraphic.RenderW) then
     X := X - UGraphic.RenderW;
 end;
+
+initialization
+  Menus := TFPList.Create();
+
+finalization
+  FreeAndNil(Menus);
 
 end.
