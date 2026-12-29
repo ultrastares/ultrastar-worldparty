@@ -295,12 +295,12 @@ begin
       1: //upper
         begin
           Self.SelectColor := Self.GetColorPosition(UIni.IHexGrayColor, Self.CurrentColor, High(UIni.IHexGrayColor));
-          Self.UpdateSelectSlideOptions(UThemes.Theme.OptionsLyrics.SelectColor, 6, UIni.GreyScaleColor, Self.SelectColor);
+          Self.UpdateSelectSlideOptions(UThemes.Theme.OptionsLyrics.SelectColor, 6, UIni.Ini.GetGreyScaleNames(), Self.SelectColor);
         end;
       2: //lower
         begin
           Self.SelectColor := Self.GetColorPosition(UIni.IHexGrayColor, Self.NextColor, High(UIni.IHexGrayColor));
-          Self.UpdateSelectSlideOptions(UThemes.Theme.OptionsLyrics.SelectColor, 6, UIni.GreyScaleColor, Self.SelectColor);
+          Self.UpdateSelectSlideOptions(UThemes.Theme.OptionsLyrics.SelectColor, 6, UIni.Ini.GetGreyScaleNames(), Self.SelectColor);
         end;
     end
   else //outline

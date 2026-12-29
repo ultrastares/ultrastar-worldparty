@@ -304,6 +304,7 @@ type
       function GetFreePlayerColor(ColorIndex, Current, Step: integer; const UsedColors: array of integer): integer;
       { Return the translated names of all sorting options }
       function GetSortingNames(): TUTF8StringDynArray;
+      function GetGreyScaleNames(): TUTF8StringDynArray;
 
   end;
 var
@@ -425,7 +426,6 @@ var
   PlayerColorHex: array[0..High(Palette)] of UTF8String;
   PlayerColorRGB: array[1..High(Palette) + 1] of TRGB;
   LineColor: array[0..High(Palette) + 1] of UTF8String;
-  GreyScaleColor:             array[0..9] of UTF8String;
   IWebcamBrightness: array [0..200] of UTF8String;
   IRed:       array[0..255] of UTF8String;
   IGreen:     array[0..255] of UTF8String;
@@ -472,6 +472,22 @@ begin
   end;
 end;
 
+{ Get the translated names of the colors in IHexGrayColor }
+function TIni.GetGreyScaleNames(): TUTF8StringDynArray;
+const
+  GRAYS: array[1..7] of UTF8String = (' +3', ' +2', ' +1', '', ' -1', ' -2', ' -3');
+var
+  I: integer;
+begin
+  SetLength(Result, Length(IHexGrayColor));
+  Result[0] := ULanguage.Language.Translate('C_COLOR_BLACK');
+  for I := 1 to High(GRAYS) do
+    Result[I] := ULanguage.Language.Translate('C_COLOR_GRAY') + GRAYS[I];
+
+  Result[8] := ULanguage.Language.Translate('C_COLOR_WHITE');
+  Result[9] := ULanguage.Language.Translate('C_COLOR_OTHER');
+end;
+
 (**
  * Translate and set the values of options, which need translation.
  *)
@@ -491,17 +507,6 @@ begin
     IGreen[I] := IntToStr(I);
     IBlue[I]  := IntToStr(I);
   end;
-
-  GreyScaleColor[0] := ULanguage.Language.Translate('C_COLOR_BLACK');
-  GreyScaleColor[1] := ULanguage.Language.Translate('C_COLOR_GRAY') + ' +3';
-  GreyScaleColor[2] := ULanguage.Language.Translate('C_COLOR_GRAY') + ' +2';
-  GreyScaleColor[3] := ULanguage.Language.Translate('C_COLOR_GRAY') + ' +1';
-  GreyScaleColor[4] := ULanguage.Language.Translate('C_COLOR_GRAY');
-  GreyScaleColor[5] := ULanguage.Language.Translate('C_COLOR_GRAY') + ' -1';
-  GreyScaleColor[6] := ULanguage.Language.Translate('C_COLOR_GRAY') + ' -2';
-  GreyScaleColor[7] := ULanguage.Language.Translate('C_COLOR_GRAY') + ' -3';
-  GreyScaleColor[8] := ULanguage.Language.Translate('C_COLOR_WHITE');
-  GreyScaleColor[9] := ULanguage.Language.Translate('C_COLOR_OTHER');
 end;
 
 procedure TIni.LoadNumericSettings(
