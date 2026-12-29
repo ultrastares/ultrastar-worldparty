@@ -710,11 +710,6 @@ begin
   ScreenMain := TScreenMain.Create;
 end;
 
-procedure ShowStatus(Status: string);
-begin
-  ScreenMain.Text[3].Text := Status;
-end;
-
 { Free screen variables in all cases, with an instance or not }
 procedure UnloadScreens;
 begin
