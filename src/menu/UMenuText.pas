@@ -52,6 +52,7 @@ type
       SelectColR, SelectColG, SelectColB: real;
       DeselectColR, DeselectColG, DeselectColB: real;
     public
+      Name:   string; // name of the element in the theme, without the screen name
       X:      real;
       Y:      real;
       Z:      real;

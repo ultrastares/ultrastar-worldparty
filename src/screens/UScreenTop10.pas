@@ -39,18 +39,11 @@ uses
   ULog,
   UMenu,
   UMusic,
-  USongs,
-  UThemes;
+  USongs;
 
 type
   TScreenTop10 = class(TMenu)
     public
-      TextArtistTitle: integer;
-
-      TextDate:        array[1..3,1..10] of integer;
-      TextName:        array[1..3,1..10] of integer;
-      TextScore:       array[1..3,1..10] of integer;
-
       Fadeout:         boolean;
 
       constructor Create; override;
@@ -96,45 +89,16 @@ begin
 end;
 
 constructor TScreenTop10.Create;
-var
-  I: integer;
 begin
   inherited Create;
-
-  LoadFromTheme(Theme.Top10);
-
-  TextArtistTitle := AddText(Theme.Top10.TextArtistTitle);
-
-  // Easy
-  for I := 0 to 9 do
-  begin
-    TextDate[1,I+1]     := AddText  (Theme.Top10.TextDate[I]);
-    TextName[1,I+1]     := AddText  (Theme.Top10.TextName[I]);
-    TextScore[1,I+1]    := AddText  (Theme.Top10.TextScore[I]);
-  end;
-
-  // Medium
-  for I := 10 to 19 do
-  begin
-    TextDate[2,I-9]     := AddText  (Theme.Top10.TextDate[I]);
-    TextName[2,I-9]     := AddText  (Theme.Top10.TextName[I]);
-    TextScore[2,I-9]    := AddText  (Theme.Top10.TextScore[I]);
-  end;
-
-  // Hard
-  for I := 20 to 29 do
-  begin
-    TextDate[3,I-19]     := AddText  (Theme.Top10.TextDate[I]);
-    TextName[3,I-19]     := AddText  (Theme.Top10.TextName[I]);
-    TextScore[3,I-19]    := AddText  (Theme.Top10.TextScore[I]);
-  end;
-
-  AddButton(Theme.Top10.ButtonContinue);
+  Self.LoadScreen('Top10');
 end;
 
 procedure TScreenTop10.OnShow;
 var
   I, J:		integer;
+  Line: string;
+  HasScore: boolean;
   data:   boolean;
   PMax:		integer;
   sung:		boolean; //score added? otherwise in wasn't sung!
@@ -183,29 +147,24 @@ begin
     end;
   end;
 
-  Text[TextArtistTitle].Text := CurrentSong.Artist + ' - ' + CurrentSong.Title;
+  Self.TextByName('TextArtistTitle').Text := CurrentSong.Artist + ' - ' + CurrentSong.Title;
 
-  for J := 0 to 2 do
+  for J := 0 to 2 do //10 lines for each difficulty level
   begin
-    for I := 1 to Length(CurrentSong.Score[J]) do
+    for I := 1 to 10 do
     begin
-      Text[TextDate[J+1,I]].Visible := true;
-      Text[TextName[J+1,I]].Visible := true;
-      Text[TextScore[J+1,I]].Visible := true;
-
-      Text[TextDate[J+1,I]].Text := CurrentSong.Score[J, I-1].Date;
-      Text[TextName[J+1,I]].Text := CurrentSong.Score[J, I-1].Name;
-      Text[TextScore[J+1,I]].Text := IntToStr(CurrentSong.Score[J, I-1].Score);
-    end;
-
-    If Length(CurrentSong.Score[J])>0 then
-      data := true;
-    // Hide no value
-    for I := Length(CurrentSong.Score[J]) + 1 to 10 do
-    begin
-      Text[TextName[J+1,I]].Visible := false;
-      Text[TextScore[J+1,I]].Visible := false;
-      Text[TextDate[J+1,I]].Visible := false;
+      Line := IntToStr(J * 10 + I);
+      HasScore := I <= Length(CurrentSong.Score[J]);
+      Self.TextByName('TextDate'+Line).Visible := HasScore;
+      Self.TextByName('TextName'+Line).Visible := HasScore;
+      Self.TextByName('TextScore'+Line).Visible := HasScore;
+      if HasScore then
+      begin
+        data := true;
+        Self.TextByName('TextDate'+Line).Text := CurrentSong.Score[J, I-1].Date;
+        Self.TextByName('TextName'+Line).Text := CurrentSong.Score[J, I-1].Name;
+        Self.TextByName('TextScore'+Line).Text := IntToStr(CurrentSong.Score[J, I-1].Score);
+      end;
     end;
   end;
   // If there are no scores to show, go to next screen

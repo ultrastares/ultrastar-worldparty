@@ -38,6 +38,7 @@ uses
   UDLLManager,
   ULog,
   UMenu,
+  UMenuButton,
   UMusic,
   md5,
   USkins,
@@ -62,10 +63,8 @@ type
 
       constructor Create; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean; override;
-      procedure OnShow; override;
       procedure ShowPopup(const Msg: UTF8String; Handler: TPopupCheckHandler;
           HandlerData: Pointer; DefaultValue: boolean = false);
-      function Draw: boolean; override;
   end;
 
 type
@@ -84,10 +83,8 @@ type
 
       constructor Create; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean; override;
-      procedure OnShow; override;
       procedure ShowPopup(const Title: UTF8String; Msg: UTF8String; Handler: TPopupInsertUserHandler;
           HandlerData: Pointer);
-      function Draw: boolean; override;
   end;
 
 type
@@ -98,13 +95,8 @@ type
       fHandler: TPopupSendScoreHandler;
       fHandlerData: Pointer;
 
-      TColorR: real;
-      TColorG: real;
-      TColorB: real;
-
-      TDColorR: real;
-      TDColorG: real;
-      TDColorB: real;
+      procedure UpdateUsernames;
+      procedure UpdateLogin;
 
     public
       Visible: boolean; // whether the menu should be drawn
@@ -120,10 +112,8 @@ type
 
       constructor Create; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean; override;
-      procedure OnShow; override;
       procedure ShowPopup(const Title: UTF8String; Handler: TPopupSendScoreHandler;
           HandlerData: Pointer);
-      function Draw: boolean; override;
   end;
 
 type
@@ -137,16 +127,11 @@ type
 
       constructor Create; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean; override;
-      procedure OnShow; override;
       procedure OnHide; override;
       procedure ShowPopup(const Msg: UTF8String);
-      function Draw: boolean; override;
   end;
 
-  TScreenPopupError = class(TScreenPopup)
-    public
-      constructor Create; override;
-  end;
+  TScreenPopupError = class(TScreenPopup);
 
   TScreenPopupInfo = class(TScreenPopup)
     public
@@ -155,6 +140,10 @@ type
 
 type
   TScreenPopupScoreDownload = class(TMenu)
+    private
+      ProgressSong: TThemeStatic;
+      ProgressWeb: TThemeStatic;
+      procedure DrawProgress(const Bar: TThemeStatic; Current: integer; Total: integer);
     public
       Visible: boolean; // whether the menu should be drawn
       Actual_Song: integer;
@@ -181,10 +170,7 @@ type
 
       constructor Create; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean; override;
-      procedure OnShow; override;
       procedure ShowPopup(optmode: integer; optsong: integer; optweb: integer);
-      procedure DownloadTimeBarSong();
-      procedure DownloadTimeBarWeb();
       function Draw: boolean; override;
       procedure ReadMD5FileSong();
       procedure ReceiveListScore();
@@ -193,10 +179,6 @@ type
       procedure LogSongUpdate(Artist, Title, WebName: UTF8String);
       procedure OpenFile();
   end;
-
-var
-  //ISelections: array of string;
-  SelectValue: integer;
 
 implementation
 
@@ -235,7 +217,7 @@ begin
 
       SDLK_RETURN:
         begin
-          Value := (Interaction = 0);
+          Value := Self.IsSelected('ButtonYes');
           Visible := false;
           Result := false;
         end;
@@ -262,49 +244,23 @@ begin
   fHandler := nil;
   fHandlerData := nil;
 
-  AddText(Theme.CheckPopup.TextCheck);
-
-  LoadFromTheme(Theme.CheckPopup);
-
-  AddButton(Theme.CheckPopup.Button1);
-  if (Length(Button[0].Text) = 0) then
-    AddButtonText(14, 20, 'Button 1');
-
-  AddButton(Theme.CheckPopup.Button2);
-  if (Length(Button[1].Text) = 0) then
-    AddButtonText(14, 20, 'Button 2');
-
-  Interaction := 0;
-end;
-
-function TScreenPopupCheck.Draw: boolean;
-begin
-  Result := inherited Draw;
-end;
-
-procedure TScreenPopupCheck.OnShow;
-begin
-  inherited;
+  Self.LoadScreen('CheckPopup');
 end;
 
 procedure TScreenPopupCheck.ShowPopup(const Msg: UTF8String; Handler: TPopupCheckHandler;
     HandlerData: Pointer; DefaultValue: boolean);
 begin
   if (DefaultValue) then
-    Interaction := 0
+    Self.InteractionName := 'ButtonYes'
   else
-    Interaction := 1;
+    Self.InteractionName := 'ButtonNo';
   Visible := true;  //Set Visible
   fHandler := Handler;
   fHandlerData := HandlerData;
 
-  Text[0].Text := Language.Translate(msg);
-
-  Button[0].Visible := true;
-  Button[1].Visible := true;
-
-  Button[0].Text[0].Text := Language.Translate('SONG_MENU_YES');
-  Button[1].Text[0].Text := Language.Translate('SONG_MENU_NO');
+  Self.TextByName('TextMessage').Text := Language.Translate(Msg);
+  Self.ButtonByName('ButtonYes').Text[0].Text := Language.Translate('SONG_MENU_YES');
+  Self.ButtonByName('ButtonNo').Text[0].Text := Language.Translate('SONG_MENU_NO');
 
   Background.OnShow
 end;
@@ -314,8 +270,6 @@ end;
 function TScreenPopupInsertUser.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean;
 var
   Value: boolean;
-  I: integer;
-  Password_TMP: UTF8String;
 begin
   Result := true;
   Value := false;
@@ -324,18 +278,16 @@ begin
     // check normal keys
     if (IsPrintableChar(CharCode)) then
     begin
-      if (Interaction = 0) or (Interaction = 1) then
+      if Self.IsSelected('ButtonUsername') then
       begin
-        if (Interaction = 0) then
-        begin
-          Button[0].Text[0].Text := Button[0].Text[0].Text + UCS4ToUTF8String(CharCode);
-          Username := Username + UCS4ToUTF8String(CharCode);
-        end
-        else
-        begin
-          Password := Password + UCS4ToUTF8String(CharCode);
-          Button[1].Text[0].Text := Button[1].Text[0].Text + '*';
-        end;
+        Username := Username + UCS4ToUTF8String(CharCode);
+        Self.ButtonByName('ButtonUsername').Text[0].Text := Username;
+      end
+      else if Self.IsSelected('ButtonPassword') then
+      begin
+        Password := Password + UCS4ToUTF8String(CharCode);
+        with Self.ButtonByName('ButtonPassword').Text[0] do
+          Text := Text + '*';
       end;
     end;
 
@@ -349,34 +301,29 @@ begin
         end;
 
       SDLK_BACKSPACE :
-      begin
-        if (Interaction = 0) or (Interaction = 1) then
         begin
-          Button[Interaction].Text[0].DeleteLastLetter();
-
-          if (Interaction = 0) then
-            Username := Button[Interaction].Text[0].Text;
-
-          if (Interaction = 1) then
+          if Self.IsSelected('ButtonUsername') then
           begin
-            Password_TMP := '';
-            for I := 1 to Length(Password)-1 do
-              Password_TMP := Password_TMP + Password[I];
-            Password := Password_TMP;
+            Self.ButtonByName('ButtonUsername').Text[0].DeleteLastLetter;
+            Username := Self.ButtonByName('ButtonUsername').Text[0].Text;
+          end
+          else if Self.IsSelected('ButtonPassword') then
+          begin
+            Self.ButtonByName('ButtonPassword').Text[0].DeleteLastLetter;
+            Password := UTF8Copy(Password, 1, Length(Self.ButtonByName('ButtonPassword').Text[0].Text)); //an asterisk for each letter
           end;
         end;
-      end;
 
       SDLK_RETURN:
         begin
           InteractionTmp := Interaction;
 
-          if (Interaction <> 3) then
-            Interaction := 2;
-
-          Value := (Interaction = 2);
-          if (Interaction = 3) then
+          Value := not Self.IsSelected('ButtonCancel');
+          if Value then
+            Self.InteractionName := 'ButtonAdd'
+          else
             Visible := false;
+
           Result := false;
         end;
 
@@ -404,40 +351,9 @@ begin
   fHandler := nil;
   fHandlerData := nil;
 
-  AddText(Theme.InsertUserPopup.TextInsertUser);
-
-  LoadFromTheme(Theme.InsertUserPopup);
-
-  AddButton(Theme.InsertUserPopup.ButtonUsername);
-  if (Length(Button[0].Text) = 0) then
-    AddButtonText(14, 20, '');
-
-  AddButton(Theme.InsertUserPopup.ButtonPassword);
-  if (Length(Button[1].Text) = 0) then
-    AddButtonText(14, 20, '');
-
-  AddButton(Theme.InsertUserPopup.Button1);
-  if (Length(Button[2].Text) = 0) then
-    AddButtonText(14, 20, 'Add');
-
-  AddButton(Theme.InsertUserPopup.Button2);
-  if (Length(Button[3].Text) = 0) then
-    AddButtonText(14, 20, 'Cancel');
-
-  Button[0].Text[0].Writable := true;
-  Button[1].Text[0].Writable := true;
-
-  Interaction := 0;
-end;
-
-function TScreenPopupInsertUser.Draw: boolean;
-begin
-  Result := inherited Draw;
-end;
-
-procedure TScreenPopupInsertUser.OnShow;
-begin
-  inherited;
+  Self.LoadScreen('InsertUserPopup');
+  Self.ButtonByName('ButtonUsername').Text[0].Writable := true;
+  Self.ButtonByName('ButtonPassword').Text[0].Writable := true;
 end;
 
 procedure TScreenPopupInsertUser.ShowPopup(const Title: UTF8String; Msg: UTF8String; Handler: TPopupInsertUserHandler;
@@ -448,23 +364,18 @@ begin
   fHandler := Handler;
   fHandlerData := HandlerData;
 
-  Text[0].Text := Language.Translate(Msg);
-  Text[1].Text := Title;
-
-  Button[0].Visible := true;
-  Button[1].Visible := true;
-  Button[2].Visible := true;
-  Button[3].Visible := true;
+  Self.TextByName('Text1').Text := Title;
+  Self.TextByName('TextMessage').Text := Language.Translate(Msg);
 
   Password := '';
   Username := '';
 
-  Button[0].Text[0].Text := '';
-  Button[1].Text[0].Text := '';
-  Button[2].Text[0].Text := Language.Translate('MSG_INSERT_USER_ADD');
-  Button[3].Text[0].Text := Language.Translate('MSG_INSERT_USER_CANCEL');
+  Self.ButtonByName('ButtonUsername').Text[0].Text := '';
+  Self.ButtonByName('ButtonPassword').Text[0].Text := '';
+  Self.ButtonByName('ButtonAdd').Text[0].Text := Language.Translate('MSG_INSERT_USER_ADD');
+  Self.ButtonByName('ButtonCancel').Text[0].Text := Language.Translate('MSG_INSERT_USER_CANCEL');
 
-  Interaction := 0;
+  Self.InteractionName := 'ButtonUsername';
 
   Background.OnShow
 end;
@@ -473,9 +384,7 @@ end;
 
 function TScreenPopupSendScore.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean;
 var
-  New_User: boolean;
-  I, Value: integer;
-  Password_TMP: UTF8String;
+  Value: integer;
 begin
   Result := true;
   Value := 0;
@@ -484,20 +393,17 @@ begin
     // check normal keys
     if (IsPrintableChar(CharCode)) then
     begin
-      if (Interaction = 3) or (Interaction = 4) then
+      if Self.IsSelected('ButtonUsername') then
       begin
-        if (Interaction = 3) then
-        begin
-          Button[0].Text[0].Text := Button[0].Text[0].Text + UCS4ToUTF8String(CharCode);
-          Username := Username + UCS4ToUTF8String(CharCode);
-        end;
-
-        if (Interaction = 4) then
-        begin
-          Button[1].Text[0].Text := Button[1].Text[0].Text + '*';
-          Password := Password + UCS4ToUTF8String(CharCode);
-        end;
+        Username := Username + UCS4ToUTF8String(CharCode);
+        Self.ButtonByName('ButtonUsername').Text[0].Text := Username;
       end
+      else if Self.IsSelected('ButtonPassword') then
+      begin
+        Password := Password + UCS4ToUTF8String(CharCode);
+        with Self.ButtonByName('ButtonPassword').Text[0] do
+          Text := Text + '*';
+      end;
     end;
 
     // check special keys
@@ -511,21 +417,15 @@ begin
 
       SDLK_BACKSPACE:
         begin
-          if (Interaction = 3) or (Interaction = 4) then
+          if Self.IsSelected('ButtonUsername') then
           begin
-            Button[Interaction - 3].Text[0].DeleteLastLetter;
-
-            if (Interaction = 3) then
-              Username := Button[Interaction - 3].Text[0].Text;
-
-            if (Interaction = 4) then
-            begin
-              Password_TMP := '';
-              for I := 1 to Length(Password)-1 do
-                Password_TMP := Password_TMP + Password[I];
-              Password := Password_TMP;
-            end;
-
+            Self.ButtonByName('ButtonUsername').Text[0].DeleteLastLetter;
+            Username := Self.ButtonByName('ButtonUsername').Text[0].Text;
+          end
+          else if Self.IsSelected('ButtonPassword') then
+          begin
+            Self.ButtonByName('ButtonPassword').Text[0].DeleteLastLetter;
+            Password := UTF8Copy(Password, 1, Length(Self.ButtonByName('ButtonPassword').Text[0].Text)); //an asterisk for each letter
           end
           else
           begin
@@ -537,18 +437,13 @@ begin
 
       SDLK_RETURN:
         begin
-
-          if (Interaction = 5) then
-          begin
-            Value := 1;
-            Visible := false;
-          end;
-
-          if (Interaction = 6) then
-          begin
+          if Self.IsSelected('ButtonSend') then
+            Value := 1
+          else if Self.IsSelected('ButtonSave') then
             Value := 2;
+
+          if Value <> 0 then
             Visible := false;
-          end;
 
           Result := false;
         end;
@@ -558,118 +453,15 @@ begin
 
       SDLK_TAB:  InteractNext;
 
-      SDLK_RIGHT:
-        begin
-          if (Interaction < 3) then
-            InteractInc;
-
-          if (Interaction = 1)  and (SelectValueW <= High(IWebsite)) then
-          begin
-            New_User := false;
-
-            if (SelectValueU <> High(IUsername)) then
-              SelectValueU := 0
-            else
-              New_User := true;
-
-            SetLength(IUsername, Length(DataBase.NetworkUser[SelectValueW].UserList));
-            for I := 0 to High(DataBase.NetworkUser[SelectValueW].UserList) do
-              IUsername[I] := DataBase.NetworkUser[SelectValueW].UserList[I].Username;
-            SetLength(IUsername, Length(IUsername) + 1);
-            IUsername[High(IUsername)] := Language.Translate('SCORE_SEND_OTHER_USER');
-
-
-            if (New_User = true) then
-              SelectValueU := High(IUsername);
-
-            UpdateSelectSlideOptions(Theme.SendScorePopup.SelectSlide3, 2, IUsername, SelectValueU);
-          end;
-
-          if (SelectValueU = High(IUsername)) then
-          begin
-            Button[0].Text[1].ColR := TColorR;
-            Button[0].Text[1].ColG := TColorG;
-            Button[0].Text[1].ColB := TColorB;
-
-            Button[1].Text[1].ColR := TColorR;
-            Button[1].Text[1].ColG := TColorG;
-            Button[1].Text[1].ColB := TColorB;
-
-            Button[0].Selectable := true;
-            Button[1].Selectable := true;
-          end
-          else
-          begin
-            Button[0].Text[1].ColR := TDColorR;
-            Button[0].Text[1].ColG := TDColorG;
-            Button[0].Text[1].ColB := TDColorB;
-
-            Button[1].Text[1].ColR := TDColorR;
-            Button[1].Text[1].ColG := TDColorG;
-            Button[1].Text[1].ColB := TDColorB;
-
-            Button[0].Selectable := false;
-            Button[1].Selectable := false;
-          end;
-
-        end;
+      SDLK_RIGHT,
       SDLK_LEFT:
+        if Self.ChangeSelect(PressedKey = SDLK_RIGHT) then
         begin
-          if (Interaction < 3) then
-            InteractDec;
+          if Self.IsSelected('SelectWebsite') then
+            Self.UpdateUsernames();
 
-          if (Interaction = 1) then
-          begin
-            New_User := false;
-
-            SetLength(IUsername, Length(DataBase.NetworkUser[SelectValueW].UserList));
-
-            for I := 0 to High(DataBase.NetworkUser[SelectValueW].UserList) do
-              IUsername[I] := DataBase.NetworkUser[SelectValueW].UserList[I].Username;
-
-            SetLength(IUsername, Length(IUsername) + 1);
-            IUsername[High(IUsername)] := Language.Translate('SCORE_SEND_OTHER_USER');
-
-            if ((SelectValueU <> High(IUsername)) and (High(IUsername) <> 0)) then
-              SelectValueU := 0
-            else
-              New_User := true;
-
-            if (New_User = true) then
-              SelectValueU := High(IUsername);
-
-            UpdateSelectSlideOptions(Theme.SendScorePopup.SelectSlide3, 2, IUsername, SelectValueU);
-          end;
-
-          if (SelectValueU = High(IUsername)) then
-          begin
-            Button[0].Text[1].ColR := TColorR;
-            Button[0].Text[1].ColG := TColorG;
-            Button[0].Text[1].ColB := TColorB;
-
-            Button[1].Text[1].ColR := TColorR;
-            Button[1].Text[1].ColG := TColorG;
-            Button[1].Text[1].ColB := TColorB;
-
-            Button[0].Selectable := true;
-            Button[1].Selectable := true;
-          end
-          else
-          begin
-            Button[0].Text[1].ColR := TDColorR;
-            Button[0].Text[1].ColG := TDColorG;
-            Button[0].Text[1].ColB := TDColorB;
-
-            Button[1].Text[1].ColR := TDColorR;
-            Button[1].Text[1].ColG := TDColorG;
-            Button[1].Text[1].ColB := TDColorB;
-
-            Button[0].Selectable := false;
-            Button[1].Selectable := false;
-          end;
-
+          Self.UpdateLogin();
         end;
-
     end;
   end;
 
@@ -679,6 +471,51 @@ begin
       fHandler(Value, fHandlerData);
   end;
 
+end;
+
+{ Show the users of the selected website and the option to write other one }
+procedure TScreenPopupSendScore.UpdateUsernames;
+var
+  I: integer;
+  OtherUser: boolean;
+begin
+  OtherUser := SelectValueU = High(IUsername); //keep it when the website changes
+  SetLength(IUsername, Length(DataBase.NetworkUser[SelectValueW].UserList) + 1);
+  for I := 0 to High(IUsername) - 1 do
+    IUsername[I] := DataBase.NetworkUser[SelectValueW].UserList[I].Username;
+
+  IUsername[High(IUsername)] := Language.Translate('SCORE_SEND_OTHER_USER');
+  if OtherUser then
+    SelectValueU := High(IUsername)
+  else
+    SelectValueU := 0;
+
+  Self.BindSelect('SelectUsername', SelectValueU, IUsername);
+end;
+
+{ The username and the password only can be written with the option of other user }
+procedure TScreenPopupSendScore.UpdateLogin;
+
+  procedure EnableButton(Button: TButton);
+  begin
+    Button.Selectable := SelectValueU = High(IUsername);
+    if Button.Selectable then
+    begin
+      Button.Text[1].ColR := Button.SelectColR;
+      Button.Text[1].ColG := Button.SelectColG;
+      Button.Text[1].ColB := Button.SelectColB;
+    end
+    else
+    begin
+      Button.Text[1].ColR := Button.DeselectColR;
+      Button.Text[1].ColG := Button.DeselectColG;
+      Button.Text[1].ColB := Button.DeselectColB;
+    end;
+  end;
+
+begin
+  EnableButton(Self.ButtonByName('ButtonUsername'));
+  EnableButton(Self.ButtonByName('ButtonPassword'));
 end;
 
 constructor TScreenPopupSendScore.Create;
@@ -693,44 +530,12 @@ begin
   SelectValueW := 0;
   SelectValueU := 0;
 
-  LoadFromTheme(Theme.SendScorePopup);
+  Self.LoadScreen('SendScorePopup');
+  SetLength(IWebsite, Length(DataBase.NetworkUser));
+  for I := 0 to High(IWebsite) do
+    IWebsite[I] := DataBase.NetworkUser[I].Website;
 
-  SetLength(IWebsite, 0);
-  for I := 0 to High(DataBase.NetworkUser) do
-  begin
-    SetLength(IWebsite, Length(IWebsite) + 1);
-    IWebsite[High(IWebsite)] := DataBase.NetworkUser[I].Website;
-  end;
-
-  AddSelectSlide(Theme.SendScorePopup.SelectSlide1, SelectValueP, IPlayersPlay);
-  AddSelectSlide(Theme.SendScorePopup.SelectSlide2, SelectValueW, IWebsite);
-  AddSelectSlide(Theme.SendScorePopup.SelectSlide3, SelectValueU, IUsername);
-
-  TColorR := Theme.SendScorePopup.ButtonUsername.ColR;
-  TColorG := Theme.SendScorePopup.ButtonUsername.ColG;
-  TColorB := Theme.SendScorePopup.ButtonUsername.ColB;
-
-  TDColorR := Theme.SendScorePopup.ButtonUsername.DColR;
-  TDColorG := Theme.SendScorePopup.ButtonUsername.DColG;
-  TDColorB := Theme.SendScorePopup.ButtonUsername.DColB;
-
-  AddButton(Theme.SendScorePopup.ButtonUsername);
-  AddButton(Theme.SendScorePopup.ButtonPassword);
-
-  AddButton(Theme.SendScorePopup.Button1);
-  AddButton(Theme.SendScorePopup.Button2);
-
-  Interaction := 0;
-end;
-
-function TScreenPopupSendScore.Draw: boolean;
-begin
-  Result := inherited Draw;
-end;
-
-procedure TScreenPopupSendScore.OnShow;
-begin
-  inherited;
+  Self.BindSelect('SelectWebsite', SelectValueW, IWebsite);
 end;
 
 procedure TScreenPopupSendScore.ShowPopup(const Title: UTF8String; Handler: TPopupSendScoreHandler;
@@ -749,70 +554,23 @@ begin
   SelectValueW := 0;
   SelectValueU := 0;
 
-  Interaction := 0;
-
-  Text[0].Text := Language.Translate(Title);
-
-  for I := 0 to 3 do
-    Button[I].Visible := true;
-
-  Button[0].Text[0].Text := '';
-  Button[1].Text[0].Text := '';
-
-  Button[2].Text[0].Text := Language.Translate('SCORE_SEND');
-  Button[3].Text[0].Text := Language.Translate('SCORE_SAVE');
+  Self.TextByName('Text1').Text := Language.Translate(Title);
+  Self.ButtonByName('ButtonUsername').Text[0].Text := '';
+  Self.ButtonByName('ButtonPassword').Text[0].Text := '';
+  Self.ButtonByName('ButtonSend').Text[0].Text := Language.Translate('SCORE_SEND');
+  Self.ButtonByName('ButtonSave').Text[0].Text := Language.Translate('SCORE_SAVE');
 
   SetLength(IPlayersPlay, PlayersPlay);
-
-  for I := 0 to PlayersPlay - 1 do
+  for I := 0 to High(IPlayersPlay) do
     IPlayersPlay[I] := Ini.Name[I];
 
-  UpdateSelectSlideOptions(Theme.SendScorePopup.SelectSlide1, 0, IPlayersPlay, SelectValueP);
+  Self.BindSelect('SelectPlayer', SelectValueP, IPlayersPlay);
+  Self.BindSelect('SelectWebsite', SelectValueW, IWebsite);
+  SetLength(IUsername, 0); //to start with the first user
+  Self.UpdateUsernames();
+  Self.UpdateLogin();
 
-  //UpdateSelectSlideOptions(Theme.SendScorePopup.SelectSlide2, 1, IWebsite, SelectValueW);
-
-  SetLength(IUsername, Length(DataBase.NetworkUser[SelectValueW].UserList));
-
-  for I := 0 to High(DataBase.NetworkUser[SelectValueW].UserList) do
-    IUsername[I] := DataBase.NetworkUser[SelectValueW].UserList[I].Username;
-
-  SetLength(IUsername, Length(IUsername) + 1);
-  IUsername[High(IUsername)] := Language.Translate('SCORE_SEND_OTHER_USER');
-
-  UpdateSelectSlideOptions(Theme.SendScorePopup.SelectSlide3, 2, IUsername, SelectValueU);
-
-  if (SelectValueU = High(IUsername)) then
-  begin
-    Button[0].Text[1].ColR := TColorR;
-    Button[0].Text[1].ColG := TColorG;
-    Button[0].Text[1].ColB := TColorB;
-
-    Button[1].Text[1].ColR := TColorR;
-    Button[1].Text[1].ColG := TColorG;
-    Button[1].Text[1].ColB := TColorB;
-
-    Button[0].Selectable := true;
-    Button[1].Selectable := true;
-  end
-  else
-  begin
-    Button[0].Selectable := false;
-    Button[1].Selectable := false;
-
-    Button[0].Text[1].ColR := TDColorR;
-    Button[0].Text[1].ColG := TDColorG;
-    Button[0].Text[1].ColB := TDColorB;
-
-    Button[1].Text[1].ColR := TDColorR;
-    Button[1].Text[1].ColG := TDColorG;
-    Button[1].Text[1].ColB := TDColorB;
-  end;
-
-  SelectsS[0].Visible := true;
-  SelectsS[1].Visible := true;
-  SelectsS[2].Visible := true;
-
-  Interaction := 0;
+  Self.InteractionName := 'SelectPlayer';
 
   Background.OnShow
 end;
@@ -831,18 +589,14 @@ begin
         begin
           Visible := false;
           Result := false;
-          Text[0].Text := Language.Translate('SCORE_DOWNLOAD_RECEIVE_LIST');
-          Text[1].Text := '';
         end;
 
       SDLK_RETURN:
         begin
-          if (Interaction = 0) then
+          if Self.IsSelected('ButtonClose') then
           begin
             Visible := false;
             Result := false;
-            Text[0].Text := Language.Translate('SCORE_DOWNLOAD_RECEIVE_LIST');
-            Text[1].Text := '';
           end;
         end;
 
@@ -862,19 +616,9 @@ begin
 
   Texture_ProgressBar := Texture.LoadTexture(Skin.GetTextureFileName('ProgressBar'));
 
-  Theme.ScoreDownloadPopup.TextSongScoreDownload.Text := Language.Translate('SCORE_DOWNLOAD_RECEIVE_LIST');
-  Theme.ScoreDownloadPopup.TextWebScoreDownload.Text := '';
-
-  AddText(Theme.ScoreDownloadPopup.TextSongScoreDownload);
-  AddText(Theme.ScoreDownloadPopup.TextWebScoreDownload);
-
-  LoadFromTheme(Theme.ScoreDownloadPopup);
-
-  AddButton(Theme.ScoreDownloadPopup.Button1);
-  if (Length(Button[0].Text) = 0) then
-    AddButtonText(14, 20, 'Button 1');
-
-  Interaction := 0;
+  Self.LoadScreen('ScoreDownloadPopup');
+  UThemes.Theme.ThemeLoadStatic(Self.ProgressSong, 'ScoreDownloadPopupProgressSong');
+  UThemes.Theme.ThemeLoadStatic(Self.ProgressWeb, 'ScoreDownloadPopupProgressWeb');
 end;
 
 procedure TScreenPopupScoreDownload.LogSongUpdate(Artist, Title, WebName: UTF8String);
@@ -1099,15 +843,13 @@ function TScreenPopupScoreDownload.Draw: boolean;
 var
   I: integer;
 begin
+  Self.TextByName('TextSong').Text := Text_SongSituation;
+  Self.TextByName('TextWeb').Text := Text_WebSituation;
   inherited Draw;
 
-  Text[0].Text := Text_SongSituation;
-  Text[1].Text := Text_WebSituation;
-
-  DownloadTimeBarSong();
-
+  Self.DrawProgress(Self.ProgressSong, Actual_Song, Num_Songs);
   if (Num_Webs > 1) then
-    DownloadTimeBarWeb();
+    Self.DrawProgress(Self.ProgressWeb, Actual_Song + (Actual_Web - 1) * Num_Songs, Num_Songs * Num_Webs);
 
   if (Download_Phase = 0) then
   begin
@@ -1160,14 +902,14 @@ begin
           end
           else
           begin
-            Button[0].Text[0].Text := Language.Translate('SCORE_DOWNLOAD_OK');
+            Self.ButtonByName('ButtonClose').Text[0].Text := Language.Translate('SCORE_DOWNLOAD_OK');
             if (CountSongsUpdate > 0) then
             begin
               Visible := false;
               ScreenPopupInfo.ShowPopup(Format(Language.Translate('SCORE_DOWNLOAD_SONG_UPDATE'), [CountSongsUpdate]));
             end
             else
-              Interaction := 0;
+              Self.InteractionName := 'ButtonClose';
           end;
         end;
       end;
@@ -1192,7 +934,7 @@ begin
         end
         else
         begin
-          Button[0].Text[0].Text := Language.Translate('SCORE_DOWNLOAD_OK');
+          Self.ButtonByName('ButtonClose').Text[0].Text := Language.Translate('SCORE_DOWNLOAD_OK');
 
           if (CountSongsUpdate > 0) then
           begin
@@ -1200,7 +942,7 @@ begin
             ScreenPopupInfo.ShowPopup(Format(Language.Translate('SCORE_DOWNLOAD_SONG_UPDATE'), [CountSongsUpdate]));
           end
           else
-            Interaction := 0;
+            Self.InteractionName := 'ButtonClose';
         end;
 
       end;
@@ -1211,70 +953,15 @@ begin
 
 end;
 
-procedure TScreenPopupScoreDownload.OnShow;
-begin
-  inherited;
-end;
-
-procedure TScreenPopupScoreDownload.DownloadTimeBarSong();
+procedure TScreenPopupScoreDownload.DrawProgress(const Bar: TThemeStatic; Current: integer; Total: integer);
 var
-  x, y:           real;
-  width, height:  real;
-  Progress:       real;
-  CurProgress:    real;
+  Width: real;
 begin
-  x := Theme.ScoreDownloadPopup.DownloadProgressSong.X;
-  y := Theme.ScoreDownloadPopup.DownloadProgressSong.Y;
+  if Current <= 0 then
+    Exit;
 
-  width  := Theme.ScoreDownloadPopup.DownloadProgressSong.W;
-  height := Theme.ScoreDownloadPopup.DownloadProgressSong.H;
-
-  glColor4f(Theme.ScoreDownloadPopup.DownloadProgressSong.ColR, Theme.ScoreDownloadPopup.DownloadProgressSong.ColG, Theme.ScoreDownloadPopup.DownloadProgressSong.ColB, 1); //Set Color
-
-  glEnable(GL_TEXTURE_2D);
-  glEnable(GL_BLEND);
-
-  glBindTexture(GL_TEXTURE_2D,  Texture_ProgressBar.TexNum);
-
-  glBegin(GL_QUADS);
-    glTexCoord2f(0, 0);
-    glVertex2f(x, y);
-
-    CurProgress := Actual_Song;
-    if (CurProgress > 0) then
-    begin
-      Progress := CurProgress / Num_Songs;
-      glTexCoord2f((width * Progress) / 8, 0);
-      glVertex2f(x + width * Progress, y);
-
-      glTexCoord2f((width * Progress) / 8, 1);
-      glVertex2f(x + width * Progress, y + height);
-    end;
-
-    glTexCoord2f(0, 1);
-    glVertex2f(x, y + height);
-  glEnd;
-
- glDisable(GL_TEXTURE_2D);
- glDisable(GL_BLEND);
- glcolor4f(1, 0, 0, 1);
-
-end;
-
-procedure TScreenPopupScoreDownload.DownloadTimeBarWeb();
-var
-  x, y:           real;
-  width, height:  real;
-  Progress:       real;
-  CurProgress:    real;
-begin
-  x := Theme.ScoreDownloadPopup.DownloadProgressWeb.X;
-  y := Theme.ScoreDownloadPopup.DownloadProgressWeb.Y;
-
-  width  := Theme.ScoreDownloadPopup.DownloadProgressWeb.W;
-  height := Theme.ScoreDownloadPopup.DownloadProgressWeb.H;
-
-  glColor4f(Theme.ScoreDownloadPopup.DownloadProgressWeb.ColR, Theme.ScoreDownloadPopup.DownloadProgressWeb.ColG, Theme.ScoreDownloadPopup.DownloadProgressWeb.ColB, 1); //Set Color
+  Width := Bar.W * Current / Total;
+  glColor4f(Bar.ColR, Bar.ColG, Bar.ColB, 1); //Set Color
 
   glEnable(GL_TEXTURE_2D);
   glEnable(GL_BLEND);
@@ -1283,27 +970,18 @@ begin
 
   glBegin(GL_QUADS);
     glTexCoord2f(0, 0);
-    glVertex2f(x, y);
-
-    CurProgress := Actual_Song + ((Actual_Web - 1) * Num_Songs);
-    if (CurProgress > 0) then
-    begin
-      Progress := CurProgress / (Num_Songs * Num_Webs);
-      glTexCoord2f((width * Progress) / 8, 0);
-      glVertex2f(x + width * Progress, y);
-
-      glTexCoord2f((width * Progress) / 8, 1);
-      glVertex2f(x + width * Progress, y + height);
-    end;
-
+    glVertex2f(Bar.X, Bar.Y);
+    glTexCoord2f(Width / 8, 0);
+    glVertex2f(Bar.X + Width, Bar.Y);
+    glTexCoord2f(Width / 8, 1);
+    glVertex2f(Bar.X + Width, Bar.Y + Bar.H);
     glTexCoord2f(0, 1);
-    glVertex2f(x, y + height);
+    glVertex2f(Bar.X, Bar.Y + Bar.H);
   glEnd;
 
- glDisable(GL_TEXTURE_2D);
- glDisable(GL_BLEND);
- glcolor4f(1, 0, 0, 1);
-
+  glDisable(GL_TEXTURE_2D);
+  glDisable(GL_BLEND);
+  glColor4f(1, 0, 0, 1);
 end;
 
 procedure TScreenPopupScoreDownload.ShowPopup(optmode: integer; optsong: integer; optweb: integer);
@@ -1340,30 +1018,19 @@ begin
     Num_Songs := Songs.SongList.Count;
 
   if (optweb = 0) then
-  begin
-    Num_Webs := High(DataBase.NetworkUser) + 1;
-    if (Num_Webs > 1) then
-    begin
-      Statics[2].Visible := true;
-      Text[1].Visible := true;
-    end
-    else
-    begin
-      Text[1].Visible := false;
-      Statics[2].Visible := false;
-    end;
-  end
+    Num_Webs := High(DataBase.NetworkUser) + 1
   else
   begin
     Num_Webs := 1;
     Actual_Web := optweb;
-    Text[1].Visible := false;
-    Statics[2].Visible := false;
   end;
 
+  //second progress bar
+  Self.TextByName('TextWeb').Visible := Num_Webs > 1;
+  Self.StaticByName('Static3').Visible := Num_Webs > 1;
+
   Visible := true;  //Set Visible
-  Button[0].Visible := true;
-  Button[0].Text[0].Text := Language.Translate('SCORE_DOWNLOAD_CANCEL');
+  Self.ButtonByName('ButtonClose').Text[0].Text := Language.Translate('SCORE_DOWNLOAD_CANCEL');
 
   Interaction := -1;
 
@@ -1409,26 +1076,7 @@ constructor TScreenPopup.Create;
 begin
   inherited Create;
 
-  AddText(Theme.ErrorPopup.TextError);
-
-  LoadFromTheme(Theme.ErrorPopup);
-
-  AddButton(Theme.ErrorPopup.Button1);
-  if (Length(Button[0].Text) = 0) then
-    AddButtonText(14, 20, 'Button 1');
-
-  Interaction := 0;
-end;
-
-function TScreenPopup.Draw: boolean;
-begin
-  Draw := inherited Draw;
-end;
-
-procedure TScreenPopup.OnShow;
-begin
-  inherited;
-
+  Self.LoadScreen('ErrorPopup');
 end;
 
 procedure TScreenPopup.OnHide;
@@ -1441,30 +1089,8 @@ begin
   Visible := true;  //Set Visible
   Background.OnShow;
 
-{  //dirty hack... Text[0] is invisible for some strange reason
-  for i:=1 to high(Text) do
-    if i-1 <= high(msg) then
-    begin
-      Text[i].Visible := true;
-      Text[i].Text := msg[i-1];
-    end
-    else
-    begin
-      Text[i].Visible := false;
-    end;}
-  Text[0].Text := msg;
-
-  Button[0].Visible := true;
-
-  Button[0].Text[0].Text := 'OK';
-end;
-
-{ TScreenPopupError }
-
-constructor TScreenPopupError.Create;
-begin
-  inherited;
-  Text[1].Text := Language.Translate('MSG_ERROR_TITLE');
+  Self.TextByName('TextMessage').Text := Msg;
+  Self.ButtonByName('ButtonOK').Text[0].Text := 'OK';
 end;
 
 { TScreenPopupInfo }
@@ -1472,7 +1098,7 @@ end;
 constructor TScreenPopupInfo.Create;
 begin
   inherited;
-  Text[1].Text := Language.Translate('MSG_INFO_TITLE');
+  Self.TextByName('Text1').Text := Language.Translate('MSG_INFO_TITLE');
 end;
 
 end.

@@ -25,9 +25,7 @@ unit UScreenOptions;
 
 interface
 
-{$IFDEF FPC}
-  {$MODE Delphi}
-{$ENDIF}
+{$MODE OBJFPC}
 
 {$I switches.inc}
 
@@ -39,20 +37,14 @@ uses
   UMusic,
   UFiles,
   USongs,
-  UIni,
-  UThemes;
+  UIni;
 
 type
   TScreenOptions = class(TMenu)
-    private
-      MapIIDtoDescID: array of integer;
-      procedure UpdateTextDescriptionFor(IID: integer); virtual;
     public
-      TextDescription: integer;
       constructor Create; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean; override;
       procedure OnShow; override;
-      procedure SetInteraction(Num: integer); override;
   end;
 
 implementation
@@ -90,59 +82,59 @@ begin
       SDLK_RETURN:
         begin
           Screen := nil;
-          case Self.Interaction of
-            0:
+          case Self.InteractionName of
+            'ButtonExit':
               Self.FadeTo(@UGraphic.ScreenMain, UMusic.SoundLib.Back);
-            1:
+            'ButtonGeneral':
               begin
                 if not Assigned(UGraphic.ScreenOptionsGeneral) then
                   UGraphic.ScreenOptionsGeneral := TScreenOptionsGeneral.Create();
 
                 Screen := @UGraphic.ScreenOptionsGeneral;
               end;
-            2:
+            'ButtonGraphics':
               begin
                 if not Assigned(UGraphic.ScreenOptionsGraphics) then
                   UGraphic.ScreenOptionsGraphics := TScreenOptionsGraphics.Create();
 
                 Screen := @UGraphic.ScreenOptionsGraphics;
               end;
-            3:
+            'ButtonSound':
               begin
                 if not Assigned(UGraphic.ScreenOptionsSound) then
                   UGraphic.ScreenOptionsSound := TScreenOptionsSound.Create();
 
                 Screen := @UGraphic.ScreenOptionsSound;
               end;
-            4:
+            'ButtonLyrics':
               begin
                 if not Assigned(UGraphic.ScreenOptionsLyrics) then
                   UGraphic.ScreenOptionsLyrics := TScreenOptionsLyrics.Create();
 
                 Screen := @UGraphic.ScreenOptionsLyrics;
               end;
-            5:
+            'ButtonThemes':
               begin
                 if not Assigned(UGraphic.ScreenOptionsThemes) then
                   UGraphic.ScreenOptionsThemes := TScreenOptionsThemes.Create();
 
                 Screen := @UGraphic.ScreenOptionsThemes;
               end;
-            6:
+            'ButtonMicrophones':
               begin
                 if not Assigned(UGraphic.ScreenOptionsMicrophones) then
                   UGraphic.ScreenOptionsMicrophones := TScreenOptionsMicrophones.Create();
 
                 Screen := @UGraphic.ScreenOptionsMicrophones;
               end;
-            7:
+            'ButtonAdvanced':
               begin
                 if not Assigned(UGraphic.ScreenOptionsAdvanced) then
                   UGraphic.ScreenOptionsAdvanced := TScreenOptionsAdvanced.Create();
 
                 Screen := @UGraphic.ScreenOptionsAdvanced;
               end;
-            8:
+            'ButtonNetwork':
               if High(DataBase.NetworkUser) = -1 then
                 UGraphic.ScreenPopupError.ShowPopup(ULanguage.Language.Translate('SING_OPTIONS_NETWORK_NO_DLL'))
               else
@@ -152,21 +144,21 @@ begin
 
                 Screen := @UGraphic.ScreenOptionsNetwork;
               end;
-            9:
+            'ButtonWebcam':
               begin
                 if not Assigned(UGraphic.ScreenOptionsWebcam) then
                   UGraphic.ScreenOptionsWebcam := TScreenOptionsWebcam.Create();
 
                 Screen := @UGraphic.ScreenOptionsWebcam;
               end;
-            10:
+            'ButtonProfiles':
               begin
                 if not Assigned(UGraphic.ScreenOptionsProfiles) then
                   UGraphic.ScreenOptionsProfiles := TScreenOptionsProfiles.Create();
 
                 Screen := @UGraphic.ScreenOptionsProfiles;
               end;
-            11:
+            'ButtonSongdirs':
               begin
                 if not Assigned(UGraphic.ScreenOptionsSongdirs) then
                   UGraphic.ScreenOptionsSongdirs := TScreenOptionsSongdirs.Create();
@@ -186,27 +178,9 @@ begin
 end;
 
 constructor TScreenOptions.Create;
-
 begin
   inherited Create;
-
-  TextDescription := AddText(Theme.Options.TextDescription);
-
-  LoadFromTheme(Theme.Options);
-
-  Self.AddButton(UThemes.Theme.Options.ButtonExit);
-  Self.AddButton(UThemes.Theme.Options.ButtonGeneral);
-  Self.AddButton(UThemes.Theme.Options.ButtonGraphics);
-  Self.AddButton(UThemes.Theme.Options.ButtonSound);
-  Self.AddButton(UThemes.Theme.Options.ButtonLyrics);
-  Self.AddButton(UThemes.Theme.Options.ButtonThemes);
-  Self.AddButton(UThemes.Theme.Options.ButtonMicrophones);
-  Self.AddButton(UThemes.Theme.Options.ButtonAdvanced);
-  Self.AddButton(UThemes.Theme.Options.ButtonNetwork);
-  Self.AddButton(UThemes.Theme.Options.ButtonWebcam);
-  Self.AddButton(UThemes.Theme.Options.ButtonProfiles);
-  Self.AddButton(UThemes.Theme.Options.ButtonSongdirs);
-  Self.Interaction := 0;
+  Self.LoadScreen('Options');
 end;
 
 procedure TScreenOptions.OnShow;
@@ -214,21 +188,6 @@ begin
   inherited;
   // continue possibly stopped bg-music (stopped in Microphones options)
   SoundLib.StartBgMusic;
-end;
-
-procedure TScreenOptions.SetInteraction(Num: integer);
-begin
-  inherited SetInteraction(Num);
-  UpdateTextDescriptionFor(Interaction);
-end;
-
-procedure TScreenOptions.UpdateTextDescriptionFor(IID: integer);
-begin
-  // Sanity check
-  if (IID < 0) or (IID >= Length(MapIIDtoDescID)) then
-    Exit;
-
-  Text[TextDescription].Text := Theme.Options.Description[MapIIDtoDescID[IID]];
 end;
 
 end.

@@ -515,7 +515,6 @@ begin
               UThemes.Theme.LoadTheme(UIni.Ini.Theme, UIni.Ini.Color);
               UThemes.LoadPlayersColors(UIni.Ini.SingColor);
               UThemes.Theme.ThemeScoreLoad();
-              UThemes.Theme.ThemePartyLoad();
               UMenu.ReloadMenus();
               Current.OnShow();
               Current.OnShowFinish();

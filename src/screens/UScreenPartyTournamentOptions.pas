@@ -37,17 +37,11 @@ uses
   UDisplay,
   UMusic,
   UFiles,
-  SysUtils,
-  UThemes;
+  SysUtils;
 
 type
   TScreenPartyTournamentOptions = class(TMenu)
     private
-      SelectRoundsFinal: cardinal;
-      SelectRounds2Final: cardinal;
-      SelectRounds4Final: cardinal;
-      SelectRounds8Final: cardinal;
-
       RoundFinalCount:  integer;
       Round2FinalCount: integer;
       Round4FinalCount: integer;
@@ -82,13 +76,13 @@ uses
 procedure TScreenPartyTournamentOptions.UpdateTournament();
 begin
 
-  if (SelectsS[SelectRounds8Final].Visible) then
+  if Self.SelectByName('SelectRounds8Final').Visible then
     PartyTournament.Rounds[0] := StrToInt(IRoundCount[Round8FinalCount]);
 
-  if (SelectsS[SelectRounds4Final].Visible) then
+  if Self.SelectByName('SelectRounds4Final').Visible then
     PartyTournament.Rounds[1] := StrToInt(IRoundCount[Round4FinalCount]);
 
-  if (SelectsS[SelectRounds2Final].Visible) then
+  if Self.SelectByName('SelectRounds2Final').Visible then
     PartyTournament.Rounds[2] := StrToInt(IRoundCount[Round2FinalCount]);
 
   PartyTournament.Rounds[3] := StrToInt(IRoundCount[RoundFinalCount]);
@@ -120,16 +114,8 @@ begin
       // functions like this one, called so many times
       SDLK_DOWN:    InteractNext;
       SDLK_UP:      InteractPrev;
-      SDLK_RIGHT:
-        begin
-          AudioPlayback.PlaySound(SoundLib.Option);
-          InteractInc;
-        end;
-      SDLK_LEFT:
-        begin
-          AudioPlayback.PlaySound(SoundLib.Option);
-          InteractDec;
-        end;
+      SDLK_LEFT, SDLK_RIGHT:
+        Self.ChangeSelect(PressedKey = SDLK_RIGHT);
     end;
   end;
 end;
@@ -137,46 +123,19 @@ end;
 constructor TScreenPartyTournamentOptions.Create;
 begin
   inherited Create;
-
-  //Load Screen From Theme
-  LoadFromTheme(Theme.PartyTournamentOptions);
-
-  Theme.PartyTournamentOptions.SelectRoundsFinal.oneItemOnly := true;
-  Theme.PartyTournamentOptions.SelectRoundsFinal.showArrows := true;
-  SelectRoundsFinal := AddSelectSlide(Theme.PartyTournamentOptions.SelectRoundsFinal, RoundFinalCount, IRoundCount);
-
-  Theme.PartyTournamentOptions.SelectRounds2Final.oneItemOnly := true;
-  Theme.PartyTournamentOptions.SelectRounds2Final.showArrows := true;
-  SelectRounds2Final := AddSelectSlide(Theme.PartyTournamentOptions.SelectRounds2Final, Round2FinalCount, IRoundCount);
-
-  Theme.PartyTournamentOptions.SelectRounds4Final.oneItemOnly := true;
-  Theme.PartyTournamentOptions.SelectRounds4Final.showArrows := true;
-  SelectRounds4Final := AddSelectSlide(Theme.PartyTournamentOptions.SelectRounds4Final, Round4FinalCount, IRoundCount);
-
-  Theme.PartyTournamentOptions.SelectRounds8Final.oneItemOnly := true;
-  Theme.PartyTournamentOptions.SelectRounds8Final.showArrows := true;
-  SelectRounds8Final := AddSelectSlide(Theme.PartyTournamentOptions.SelectRounds8Final, Round8FinalCount, IRoundCount);
-
-  Interaction := 0;
+  Self.LoadScreen('PartyTournamentOptions');
+  Self.BindSelect('SelectRoundsFinal', RoundFinalCount, IRoundCount);
+  Self.BindSelect('SelectRounds2Final', Round2FinalCount, IRoundCount);
+  Self.BindSelect('SelectRounds4Final', Round4FinalCount, IRoundCount);
+  Self.BindSelect('SelectRounds8Final', Round8FinalCount, IRoundCount);
 end;
 
 procedure TScreenPartyTournamentOptions.OnShow;
 begin
   inherited;
-
-  SelectsS[SelectRounds2Final].Visible := false;
-  SelectsS[SelectRounds4Final].Visible := false;
-  SelectsS[SelectRounds8Final].Visible := false;
-
-  if (PartyTournament.PlayersCount > 2) then
-    SelectsS[SelectRounds2Final].Visible := true;
-
-  if (PartyTournament.PlayersCount > 4) then
-    SelectsS[SelectRounds4Final].Visible := true;
-
-  if (PartyTournament.PlayersCount > 8) then
-    SelectsS[SelectRounds8Final].Visible := true;
-
+  Self.SelectByName('SelectRounds2Final').Visible := PartyTournament.PlayersCount > 2;
+  Self.SelectByName('SelectRounds4Final').Visible := PartyTournament.PlayersCount > 4;
+  Self.SelectByName('SelectRounds8Final').Visible := PartyTournament.PlayersCount > 8;
 end;
 
 end.

@@ -36,29 +36,11 @@ uses
   SysUtils,
   UMenu,
   UDisplay,
-  UMusic,
-  UThemes;
+  UMusic;
 
 type
   TScreenPartyWin = class(TMenu)
     public
-      TextScoreTeam1:    cardinal;
-      TextScoreTeam2:    cardinal;
-      TextScoreTeam3:    cardinal;
-      TextNameTeam1:     cardinal;
-      TextNameTeam2:     cardinal;
-      TextNameTeam3:     cardinal;
-      StaticTeam1:       cardinal;
-      StaticTeam1BG:     cardinal;
-      StaticTeam1Deco:   cardinal;
-      StaticTeam2:       cardinal;
-      StaticTeam2BG:     cardinal;
-      StaticTeam2Deco:   cardinal;
-      StaticTeam3:       cardinal;
-      StaticTeam3BG:     cardinal;
-      StaticTeam3Deco:   cardinal;
-      TextWinner:        cardinal;
-
       constructor Create; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean; override;
       procedure OnShow; override;
@@ -70,7 +52,8 @@ uses
   UGraphic,
   UMain,
   UParty,
-  ULanguage,
+  UMenuStatic,
+  UThemes,
   UUnicodeUtils;
 
 function TScreenPartyWin.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean;
@@ -94,179 +77,52 @@ end;
 constructor TScreenPartyWin.Create;
 begin
   inherited Create;
-
-  TextScoreTeam1 := AddText (Theme.PartyWin.TextScoreTeam1);
-  TextScoreTeam2 := AddText (Theme.PartyWin.TextScoreTeam2);
-  TextScoreTeam3 := AddText (Theme.PartyWin.TextScoreTeam3);
-  TextNameTeam1 := AddText (Theme.PartyWin.TextNameTeam1);
-  TextNameTeam2 := AddText (Theme.PartyWin.TextNameTeam2);
-  TextNameTeam3 := AddText (Theme.PartyWin.TextNameTeam3);
-
-  StaticTeam1 := AddStatic (Theme.PartyWin.StaticTeam1);
-  StaticTeam1BG := AddStatic (Theme.PartyWin.StaticTeam1BG);
-  StaticTeam1Deco := AddStatic (Theme.PartyWin.StaticTeam1Deco);
-  StaticTeam2 := AddStatic (Theme.PartyWin.StaticTeam2);
-  StaticTeam2BG := AddStatic (Theme.PartyWin.StaticTeam2BG);
-  StaticTeam2Deco := AddStatic (Theme.PartyWin.StaticTeam2Deco);
-  StaticTeam3 := AddStatic (Theme.PartyWin.StaticTeam3);
-  StaticTeam3BG := AddStatic (Theme.PartyWin.StaticTeam3BG);
-  StaticTeam3Deco := AddStatic (Theme.PartyWin.StaticTeam3Deco);
-
-  TextWinner := AddText (Theme.PartyWin.TextWinner);
-
-  LoadFromTheme(Theme.PartyWin);
+  Self.LoadScreen('PartyWin');
 end;
 
 procedure TScreenPartyWin.OnShow;
 var
- I: integer;
- Ranking: AParty_TeamRanking;
+  I: integer;
+  Ranking: AParty_TeamRanking;
+  Team: string;
+  HasTeam: boolean;
 
-  Function GetTeamColor(Team: integer): cardinal;
+  { Show a static with the color of its team if the theme asks for it }
+  procedure ShowStatic(Element: TStatic);
   var
-    NameString: string;
+    ColorIndex: integer;
   begin
-    NameString := 'P' + InttoStr(Team+1) + 'Dark';
-
-    Result := ColorExists(NameString);
+    Element.Visible := HasTeam;
+    if HasTeam and (Element.ColorName = 'TeamColor') then
+    begin
+      ColorIndex := ColorExists('P'+IntToStr(Ranking[I].Team + 1)+'Dark');
+      if ColorIndex <> -1 then
+      begin
+        Element.Texture.ColR := Color[ColorIndex].RGB.R;
+        Element.Texture.ColG := Color[ColorIndex].RGB.G;
+        Element.Texture.ColB := Color[ColorIndex].RGB.B;
+      end;
+    end;
   end;
 
 begin
   inherited;
 
-  // get team ranking
-  // Ranking is sorted by score
-  Ranking := Party.GetTeamRanking;
-
-  //Set Winnertext
-  Text[TextWinner].Text := Format(Language.Translate('PARTY_SCORE_WINS'), [Party.GetWinnerString(-1)]);
-  if (Length(Party.Teams) >= 1) then
+  Ranking := Party.GetTeamRanking; //sorted by score
+  for I := 0 to 2 do
   begin
-    Text[TextScoreTeam1].Text := IntToStr(Party.Teams[Ranking[0].Team].Score);
-    Text[TextNameTeam1].Text := Party.Teams[Ranking[0].Team].Name;
-
-    Text[TextScoreTeam1].Visible := true;
-    Text[TextNameTeam1].Visible := true;
-    Statics[StaticTeam1].Visible := true;
-    Statics[StaticTeam1BG].Visible := true;
-    Statics[StaticTeam1Deco].Visible := true;
-
-    //Set Static Color to Team Color
-    if (Theme.PartyWin.StaticTeam1BG.Color = 'TeamColor') then
+    Team := IntToStr(I + 1);
+    HasTeam := I <= High(Party.Teams);
+    ShowStatic(Self.StaticByName('StaticTeam'+Team));
+    ShowStatic(Self.StaticByName('StaticTeam'+Team+'BG'));
+    ShowStatic(Self.StaticByName('StaticTeam'+Team+'Deco'));
+    Self.TextByName('TextScoreTeam'+Team).Visible := HasTeam;
+    Self.TextByName('TextNameTeam'+Team).Visible := HasTeam;
+    if HasTeam then
     begin
-      I := GetTeamColor(Ranking[0].Team);
-      if (I <> -1) then
-      begin
-        Statics[StaticTeam1BG].Texture.ColR := Color[I].RGB.R;
-        Statics[StaticTeam1BG].Texture.ColG := Color[I].RGB.G;
-        Statics[StaticTeam1BG].Texture.ColB := Color[I].RGB.B;
-      end;
+      Self.TextByName('TextScoreTeam'+Team).Text := IntToStr(Party.Teams[Ranking[I].Team].Score);
+      Self.TextByName('TextNameTeam'+Team).Text := Party.Teams[Ranking[I].Team].Name;
     end;
-
-    if (Theme.PartyWin.StaticTeam1.Color = 'TeamColor') then
-    begin
-      I := GetTeamColor(Ranking[0].Team);
-      if (I <> -1) then
-      begin
-        Statics[StaticTeam1].Texture.ColR := Color[I].RGB.R;
-        Statics[StaticTeam1].Texture.ColG := Color[I].RGB.G;
-        Statics[StaticTeam1].Texture.ColB := Color[I].RGB.B;
-      end;
-    end;
-  end
-  else
-  begin
-    Text[TextScoreTeam1].Visible := false;
-    Text[TextNameTeam1].Visible := false;
-    Statics[StaticTeam1].Visible := false;
-    Statics[StaticTeam1BG].Visible := false;
-    Statics[StaticTeam1Deco].Visible := false;
-  end;
-
-  if (Length(Party.Teams) >= 2) then
-  begin
-    Text[TextScoreTeam2].Text := IntToStr(Party.Teams[Ranking[1].Team].Score);
-    Text[TextNameTeam2].Text := Party.Teams[Ranking[1].Team].Name;
-
-    Text[TextScoreTeam2].Visible := true;
-    Text[TextNameTeam2].Visible := true;
-    Statics[StaticTeam2].Visible := true;
-    Statics[StaticTeam2BG].Visible := true;
-    Statics[StaticTeam2Deco].Visible := true;
-
-    //Set Static Color to Team Color
-    if (Theme.PartyWin.StaticTeam2BG.Color = 'TeamColor') then
-    begin
-      I := GetTeamColor(Ranking[1].Team);
-      if (I <> -1) then
-      begin
-        Statics[StaticTeam2BG].Texture.ColR := Color[I].RGB.R;
-        Statics[StaticTeam2BG].Texture.ColG := Color[I].RGB.G;
-        Statics[StaticTeam2BG].Texture.ColB := Color[I].RGB.B;
-      end;
-    end;
-
-    if (Theme.PartyWin.StaticTeam2.Color = 'TeamColor') then
-    begin
-      I := GetTeamColor(Ranking[1].Team);
-      if (I <> -1) then
-      begin
-        Statics[StaticTeam2].Texture.ColR := Color[I].RGB.R;
-        Statics[StaticTeam2].Texture.ColG := Color[I].RGB.G;
-        Statics[StaticTeam2].Texture.ColB := Color[I].RGB.B;
-      end;
-    end;
-  end
-  else
-  begin
-    Text[TextScoreTeam2].Visible := false;
-    Text[TextNameTeam2].Visible := false;
-    Statics[StaticTeam2].Visible := false;
-    Statics[StaticTeam2BG].Visible := false;
-    Statics[StaticTeam2Deco].Visible := false;
-  end;
-
-  if (Length(Party.Teams) >= 3) then
-  begin
-    Text[TextScoreTeam3].Text := IntToStr(Party.Teams[Ranking[2].Team].Score);
-    Text[TextNameTeam3].Text := Party.Teams[Ranking[2].Team].Name;
-
-    Text[TextScoreTeam3].Visible := true;
-    Text[TextNameTeam3].Visible := true;
-    Statics[StaticTeam3].Visible := true;
-    Statics[StaticTeam3BG].Visible := true;
-    Statics[StaticTeam3Deco].Visible := true;
-
-    //Set Static Color to Team Color
-    if (Theme.PartyWin.StaticTeam3BG.Color = 'TeamColor') then
-    begin
-      I := GetTeamColor(Ranking[2].Team);
-      if (I <> -1) then
-      begin
-        Statics[StaticTeam3BG].Texture.ColR := Color[I].RGB.R;
-        Statics[StaticTeam3BG].Texture.ColG := Color[I].RGB.G;
-        Statics[StaticTeam3BG].Texture.ColB := Color[I].RGB.B;
-      end;
-    end;
-
-    if (Theme.PartyWin.StaticTeam3.Color = 'TeamColor') then
-    begin
-      I := GetTeamColor(Ranking[2].Team);
-      if (I <> -1) then
-      begin
-        Statics[StaticTeam3].Texture.ColR := Color[I].RGB.R;
-        Statics[StaticTeam3].Texture.ColG := Color[I].RGB.G;
-        Statics[StaticTeam3].Texture.ColB := Color[I].RGB.B;
-      end;
-    end;
-  end
-  else
-  begin
-    Text[TextScoreTeam3].Visible := false;
-    Text[TextNameTeam3].Visible := false;
-    Statics[StaticTeam3].Visible := false;
-    Statics[StaticTeam3BG].Visible := false;
-    Statics[StaticTeam3Deco].Visible := false;
   end;
 end;
 

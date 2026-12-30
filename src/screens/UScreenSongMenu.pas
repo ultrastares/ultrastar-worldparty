@@ -26,7 +26,7 @@ unit UScreenSongMenu;
 interface
 
 {$IFDEF FPC}
-  {$MODE Delphi}
+  {$MODE OBJFPC}
 {$ENDIF}
 
 {$I switches.inc}
@@ -39,19 +39,13 @@ uses
   UIni,
   UMusic,
   UFiles,
-  SysUtils,
-  UThemes;
+  SysUtils;
 
 type
   TScreenSongMenu = class(TMenu)
     private
       CurMenu:         byte; // num of the cur. shown menu
-      IconSelectSong:  integer;
-      IconSortSongs:   integer;
-      IconUpdateScore: integer;
-      IconRefresh:     integer;
-      IconPlaylist:    integer;
-      IconRemoval:     integer;
+      procedure ShowMenu(sMenu: byte; const Title: string; const Buttons: array of string);
     public
       Visible: boolean; // whether the menu should be drawn
 
@@ -59,8 +53,6 @@ type
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean; override;
       procedure MenuShow(sMenu: byte);
       procedure HandleReturn;
-      procedure ShowIcons;
-      procedure HideIcons;
       function CountMedleySongs: integer;
   end;
 
@@ -87,13 +79,8 @@ const
   SM_Search_new_songs = 64 or 7;
 
 var
-  ISelections1: array of UTF8String;
   SelectValue1: integer;
-
-  ISelections2: TUTF8StringDynArray;
   SelectValue2: integer;
-
-  ISelections3: array of UTF8String;
   SelectValue3: integer;
 
   vocal_remover_activated: boolean;
@@ -119,7 +106,7 @@ begin
   Result := true;
   if (PressedDown) then
   begin // key down
-    if (CurMenu = SM_Playlist_New) and (Interaction=1) then
+    if (CurMenu = SM_Playlist_New) and Self.IsSelected('Button2') then
     begin
       // check normal keys
       if IsAlphaNumericChar(CharCode) or
@@ -127,8 +114,9 @@ begin
                        Ord(','), Ord('<'), Ord('/'), Ord('*'),
                        Ord('?'), Ord(''''), Ord('"')]) then
       begin
-        Button[Interaction].Text[0].Text := Button[Interaction].Text[0].Text +
-                                            UCS4ToUTF8String(CharCode);
+        with Self.ButtonByName('Button2').Text[0] do
+          Text := Text + UCS4ToUTF8String(CharCode);
+
         exit;
       end;
 
@@ -136,7 +124,7 @@ begin
       case PressedKey of
         SDLK_BACKSPACE:
           begin
-            Button[Interaction].Text[0].DeleteLastLetter;
+            Self.ButtonByName('Button2').Text[0].DeleteLastLetter;
             exit;
           end;
       end;
@@ -159,14 +147,9 @@ begin
       SDLK_DOWN: InteractNext;
       SDLK_UP:   InteractPrev;
 
-      SDLK_RIGHT:
-        if (Interaction=3) or (Interaction=4) or (Interaction=5)
-            or (Interaction=8) or (Interaction=9) or (Interaction=10) then
-              InteractInc;
+      SDLK_RIGHT,
       SDLK_LEFT:
-        if (Interaction=3) or (Interaction=4) or (Interaction=5)
-          or (Interaction=8) or (Interaction=9) or (Interaction=10) then
-            InteractDec;
+        Self.ChangeSelect(PressedKey = SDLK_RIGHT);
       SDLK_F10:
         Self.Visible := false;
     end;
@@ -177,56 +160,7 @@ constructor TScreenSongMenu.Create;
 begin
   inherited Create;
 
-  // create dummy selectslide entrys
-  SetLength(ISelections1, 1);
-  ISelections1[0] := 'Dummy';
-
-  SetLength(ISelections2, 1);
-  ISelections2[0] := 'Dummy';
-
-  SetLength(ISelections3, 1);
-  ISelections3[0] := 'Dummy';
-
-  AddText(Theme.SongMenu.TextMenu);
-
-  LoadFromTheme(Theme.SongMenu);
-  
-  IconSelectSong   := AddStatic(Theme.SongMenu.StaticSelectSong);
-  IconSortSongs    := AddStatic(Theme.SongMenu.StaticSortSongs);
-  IconUpdateScore  := AddStatic(Theme.SongMenu.StaticUpdateScore);
-  IconRefresh      := AddStatic(Theme.SongMenu.StaticRefresh);
-  IconPlaylist     := AddStatic(Theme.SongMenu.StaticPlaylist);
-  IconRemoval      := AddStatic(Theme.SongMenu.StaticRemoval);
-
-  AddButton(Theme.SongMenu.Button1);
-  if (Length(Button[0].Text) = 0) then
-    AddButtonText(14, 20, 'Button 1');
-
-  AddButton(Theme.SongMenu.Button2);
-  if (Length(Button[1].Text) = 0) then
-	AddButtonText(14, 20, 'Button 2');
-
-  AddButton(Theme.SongMenu.Button3);
-  if (Length(Button[2].Text) = 0) then
-    AddButtonText(14, 20, 'Button 3');
-
-  AddSelectSlide(Theme.SongMenu.SelectSlide1, SelectValue1, ISelections1);
-  AddSelectSlide(Theme.SongMenu.SelectSlide2, SelectValue2, ISelections2);
-  AddSelectSlide(Theme.SongMenu.SelectSlide3, SelectValue3, ISelections3);
-
-  AddButton(Theme.SongMenu.Button4);
-  if (Length(Button[3].Text) = 0) then
-    AddButtonText(14, 20, 'Button 4');
-
-  AddButton(Theme.SongMenu.Button5);
-  if (Length(Button[4].Text) = 0) then
-    AddButtonText(14, 20, 'Button 5');
-
-  AddButton(Theme.SongMenu.Button6);
-  if (Length(Button[5].Text) = 0) then
-    AddButtonText(14, 20, 'Button 6');
-
-  Interaction := 0;
+  Self.LoadScreen('SongMenu');
 end;
 
 function TScreenSongMenu.CountMedleySongs: integer;
@@ -250,481 +184,208 @@ begin
   Result := Count;
 end;
 
+{ Show only the buttons with a text and hide all selects, that appear again with BindSelect }
+procedure TScreenSongMenu.ShowMenu(sMenu: byte; const Title: string; const Buttons: array of string);
+const
+  Icons: array[0..5] of string = ('SelectSong', 'SortSongs', 'UpdateScore', 'Refresh', 'Playlist', 'Removal');
+var
+  I: integer;
+begin
+  Self.CurMenu := sMenu;
+  Self.TextByName('TextMenu').Text := ULanguage.Language.Translate(Title);
+  for I := 0 to High(Icons) do
+    Self.StaticByName('Static'+Icons[I]).Visible := sMenu = SM_Main;
+
+  for I := 0 to High(Self.SelectsS) do
+    Self.SelectsS[I].Visible := false;
+
+  for I := 0 to 5 do
+    with Self.ButtonByName('Button'+IntToStr(I + 1)) do
+    begin
+      Selectable := true;
+      Visible := (I <= High(Buttons)) and (Buttons[I] <> '');
+      if Visible then
+        Text[0].Text := ULanguage.Language.Translate(Buttons[I]);
+    end;
+end;
+
 procedure TScreenSongMenu.MenuShow(sMenu: byte);
 var
-  I, MSongs: integer;
+  I: integer;
+  Sortings, Names: TUTF8StringDynArray;
+  Tabs, Duets, YesText, NoText: UTF8String;
+
+  { Show the playlists or a message if there are none }
+  procedure ShowPlaylists;
+  begin
+    SetLength(Names, Length(PlaylistMan.Playlists));
+    if Length(Names) = 0 then
+    begin
+      Self.ButtonByName('Button3').Text[0].Text := ULanguage.Language.Translate('SONG_MENU_PLAYLIST_NOEXISTING');
+      Self.ButtonByName('Button3').Visible := true;
+      Self.ButtonByName('Button3').Selectable := false;
+      Self.ButtonByName('Button4').Visible := false;
+      Exit;
+    end;
+
+    PlaylistMan.GetNames(Names);
+    if SelectValue3 > High(Names) then
+      SelectValue3 := High(Names);
+
+    Self.BindSelect('SelectSlide3', SelectValue3, Names);
+  end;
+
 begin
   Interaction := 0; // reset interaction
   Visible := true;  // set visible
   case sMenu of
     SM_Main:
       begin
-        CurMenu := sMenu;
-
-        Text[0].Text := Language.Translate('SONG_MENU_NAME_MAIN');
-
-        ShowIcons;
-
-        Button[0].Visible := true;
-        Button[1].Visible := true;
-        Button[2].Visible := true;
-        Button[3].Visible := true;
-        Button[4].Visible := true;
-        Button[5].Visible := true;
-
-        SelectsS[0].Visible := false;
-        SelectsS[1].Visible := false;
-        SelectsS[2].Visible := false;
-
-        //Reset buttons from other sections
-        Button[0].Selectable := true;
-        Button[1].Selectable := true;
-        Button[2].Selectable := true;
-        Button[3].Selectable := true;
-        Button[4].Selectable := true;
-        Button[5].Selectable := true;
-
-        Button[0].Text[0].Text := Language.Translate('C_SELECT_THIS_SONG');
-        Button[1].Text[0].Text := Language.Translate('C_SORT_SONGS');
-        Button[2].Text[0].Text := Language.Translate('C_REFRESH_SCORES');
-        Button[3].Text[0].Text := Language.Translate('C_SEARCH_NEW_SONGS');
-        Button[4].Text[0].Text := Language.Translate('C_OPEN_PLAYLIST');
-		If (vocal_remover_activated) then
-           Button[5].Text[0].Text := Language.Translate('SONG_MENU_RESUME_VOICE')
-		else
-		   Button[5].Text[0].Text := Language.Translate('SONG_MENU_MUTE_VOICE');
-
+        Self.ShowMenu(sMenu, 'SONG_MENU_NAME_MAIN', ['C_SELECT_THIS_SONG', 'C_SORT_SONGS', 'C_REFRESH_SCORES', 'C_SEARCH_NEW_SONGS', 'C_OPEN_PLAYLIST', 'SONG_MENU_MUTE_VOICE']);
+        if vocal_remover_activated then
+          Self.ButtonByName('Button6').Text[0].Text := ULanguage.Language.Translate('SONG_MENU_RESUME_VOICE');
       end;
+
     SM_Song:
       begin
-        CurMenu := sMenu;
-        Text[0].Text := Language.Translate('SONG_MENU_NAME_SONG');
-
-        HideIcons;
-
-        Button[0].Visible := true;
-        Button[1].Visible := true;
-        Button[2].Visible := true;
-        Button[3].Visible :=((Length(PlaylistMedley.Song) > 0) or (CatSongs.Song[ScreenSong.Interaction].Medley.Source > msNone));
-        Button[4].Visible := true;
-        Button[5].Visible := false;
-
-        SelectsS[0].Visible := false;
-        SelectsS[1].Visible := false;
-        SelectsS[2].Visible := false;
-
-        Button[0].Text[0].Text := Language.Translate('SONG_MENU_PLAY');
-        Button[1].Text[0].Text := Language.Translate('SONG_MENU_CHANGEPLAYERS');
-        Button[2].Text[0].Text := Language.Translate('SONG_MENU_PLAYLIST_ADD');
-        Button[3].Text[0].Text := Language.Translate('C_SING_MEDLEY');
-        Button[4].Text[0].Text := Language.Translate('C_BACK');
+        Self.ShowMenu(sMenu, 'SONG_MENU_NAME_SONG', ['SONG_MENU_PLAY', 'SONG_MENU_CHANGEPLAYERS', 'SONG_MENU_PLAYLIST_ADD', 'C_SING_MEDLEY', 'C_BACK']);
+        Self.ButtonByName('Button4').Visible := (Length(UNote.PlaylistMedley.Song) > 0)
+          or (USongs.CatSongs.Song[UGraphic.ScreenSong.Interaction].Medley.Source > msNone);
       end;
 
     SM_Medley:
       begin
-        CurMenu := sMenu;
-        MSongs := CountMedleySongs;
-
-        Text[0].Text := Language.Translate('C_MEDLEY');
-        HideIcons;
-        Self.Button[0].Visible := (Length(UNote.PlaylistMedley.Song) > 0)
+        Self.ShowMenu(sMenu, 'C_MEDLEY', ['SONG_MENU_START_MEDLEY', 'SONG_MENU_START_5_MEDLEY', 'C_BACK']);
+        Self.ButtonByName('Button1').Visible := (Length(UNote.PlaylistMedley.Song) > 0)
           or (USongs.CatSongs.Song[UGraphic.ScreenSong.Interaction].Medley.Source > msNone);
-        Button[1].Visible := MSongs > 1;
-        Button[2].Visible := true;
-        Button[3].Visible := false;
-        Button[4].Visible := false;
-        Button[5].Visible := false;
-
-        SelectsS[0].Visible := false;
-        SelectsS[1].Visible := false;
-        SelectsS[2].Visible := false;
-
-        Button[0].Text[0].Text := Language.Translate('SONG_MENU_START_MEDLEY');
-        Button[1].Text[0].Text := Format(Language.Translate('SONG_MENU_START_5_MEDLEY'), [MSongs]);
-        Button[2].Text[0].Text := Language.Translate('C_BACK');
+        I := Self.CountMedleySongs();
+        Self.ButtonByName('Button2').Visible := I > 1;
+        Self.ButtonByName('Button2').Text[0].Text := Format(ULanguage.Language.Translate('SONG_MENU_START_5_MEDLEY'), [I]);
       end;
 
     SM_Sorting:
       begin
-        CurMenu := sMenu;
-        HideIcons;
-        Self.Text[0].Text := Language.Translate('C_SORT_SONGS');
-        Self.Button[0].Visible := false;
-        Self.Button[1].Visible := false;
-        Self.Button[2].Visible := false;
-        Self.Button[3].Visible := true;
-        Self.Button[4].Visible := true;
-        Self.Button[5].Visible := false;
-        Self.SelectsS[0].Visible := true;
-        Self.SelectsS[1].Visible := true;
-        Self.SelectsS[2].Visible := true;
-
-        SetLength(ISelections1, 2);
-
-        ISelections1[0] := ULanguage.Language.Translate('SING_OPTIONS_GENERAL_TABS')+': '+ULanguage.Language.Translate('C_NO');
-        ISelections1[1] := ULanguage.Language.Translate('SING_OPTIONS_GENERAL_TABS')+': '+ULanguage.Language.Translate('C_YES');
-
-        ISelections2 := UIni.Ini.GetSortingNames();
-        for I := 0 to High(ISelections2) do
-          ISelections2[I] := ULanguage.Language.Translate('SING_OPTIONS_GENERAL_SORTING')+': '+ISelections2[I];
-
-        SetLength(ISelections3, Length(UIni.IShowDuets));
-        ISelections3[0] := ULanguage.Language.Translate('SING_OPTIONS_GENERAL_DUETS')+': '+ULanguage.Language.Translate('C_NO');
-        ISelections3[1] := ULanguage.Language.Translate('SING_OPTIONS_GENERAL_DUETS')+': '+ULanguage.Language.Translate('C_YES');
-        ISelections3[2] := ULanguage.Language.Translate('SING_OPTIONS_GENERAL_DUETS')+': '+ULanguage.Language.Translate('OPTION_VALUE_BOTH_VERSIONS');
-
+        Self.ShowMenu(sMenu, 'C_SORT_SONGS', ['', '', '', 'C_APPLY_CHANGES', 'C_BACK']);
         SelectValue1 := UIni.Ini.Tabs;
         SelectValue2 := UIni.Ini.Sorting;
         SelectValue3 := UIni.Ini.ShowDuets;
-        Self.UpdateSelectSlideOptions(UThemes.Theme.SongMenu.SelectSlide1, 0, ISelections1, SelectValue1);
-        Self.UpdateSelectSlideOptions(UThemes.Theme.SongMenu.SelectSlide2, 1, ISelections2, SelectValue2);
-        Self.UpdateSelectSlideOptions(UThemes.Theme.SongMenu.SelectSlide3, 2, ISelections3, SelectValue3);
+        Tabs := ULanguage.Language.Translate('SING_OPTIONS_GENERAL_TABS')+': ';
+        Duets := ULanguage.Language.Translate('SING_OPTIONS_GENERAL_DUETS')+': ';
+        NoText := ULanguage.Language.Translate('C_NO');
+        YesText := ULanguage.Language.Translate('C_YES');
+        Sortings := UIni.Ini.GetSortingNames();
+        for I := 0 to High(Sortings) do
+          Sortings[I] := ULanguage.Language.Translate('SING_OPTIONS_GENERAL_SORTING')+': '+Sortings[I];
 
-        Self.Button[3].Text[0].Text := ULanguage.Language.Translate('C_APPLY_CHANGES');
-        Self.Button[4].Text[0].Text := ULanguage.Language.Translate('C_BACK');
-
-        Self.Interaction := 3;
+        Self.BindSelect('SelectSlide1', SelectValue1, [Tabs+NoText, Tabs+YesText]);
+        Self.BindSelect('SelectSlide2', SelectValue2, Sortings);
+        Self.BindSelect('SelectSlide3', SelectValue3, [Duets+NoText, Duets+YesText, Duets+ULanguage.Language.Translate('OPTION_VALUE_BOTH_VERSIONS')]);
       end;
 
     SM_PlayList:
-      begin
-        CurMenu := sMenu;
-        Text[0].Text := Language.Translate('SONG_MENU_NAME_PLAYLIST');
-        HideIcons;
-        Button[0].Visible := true;
-        Button[1].Visible := true;
-        Button[2].Visible := true;
-        Button[3].Visible := false;
-        Button[4].Visible := false;
-        Button[5].Visible := false;
-
-        SelectsS[0].Visible := false;
-        SelectsS[1].Visible := false;
-        SelectsS[2].Visible := false;
-
-        Button[0].Text[0].Text := Language.Translate('SONG_MENU_PLAY');
-        Button[1].Text[0].Text := Language.Translate('SONG_MENU_CHANGEPLAYERS');
-        Button[2].Text[0].Text := Language.Translate('SONG_MENU_PLAYLIST_DEL');
-      end;
+      Self.ShowMenu(sMenu, 'SONG_MENU_NAME_PLAYLIST', ['SONG_MENU_PLAY', 'SONG_MENU_CHANGEPLAYERS', 'SONG_MENU_PLAYLIST_DEL']);
 
     SM_Playlist_Add:
       begin
-        CurMenu := sMenu;
-        Text[0].Text := Language.Translate('SONG_MENU_NAME_PLAYLIST_ADD');
-        HideIcons;
-        Button[0].Visible := true;
-        Button[1].Visible := false;
-        Button[2].Visible := false;
-        Button[3].Visible := true;
-        Button[4].Visible := true;
-        Button[5].Visible := false;
-
-        SelectsS[0].Visible := false;
-        SelectsS[1].Visible := false;
-        SelectsS[2].Visible := true;
-
-        Button[0].Text[0].Text := Language.Translate('SONG_MENU_PLAYLIST_ADD_NEW');
-        Button[3].Text[0].Text := Language.Translate('SONG_MENU_PLAYLIST_ADD_EXISTING');
-        Button[4].Text[0].Text := Language.Translate('C_BACK');
-
-        I := Length(PlaylistMan.Playlists);
-        SetLength(ISelections3, I);
-        PlaylistMan.GetNames(ISelections3);
-        if I >= 1 then
-        begin
-          if SelectValue3 >= I then
-            SelectValue3 := I - 1;
-
-          UpdateSelectSlideOptions(Theme.SongMenu.SelectSlide3, 2, ISelections3, SelectValue3);
-        end
-        else
-        begin
-          Button[3].Visible := false;
-          SelectsS[0].Visible := false;
-          SelectsS[1].Visible := false;
-          SelectsS[2].Visible := false;
-          Button[2].Visible := true;
-          Button[2].Text[0].Text := Language.Translate('SONG_MENU_PLAYLIST_NOEXISTING');
-        end;
+        Self.ShowMenu(sMenu, 'SONG_MENU_NAME_PLAYLIST_ADD', ['SONG_MENU_PLAYLIST_ADD_NEW', '', '', 'SONG_MENU_PLAYLIST_ADD_EXISTING', 'C_BACK']);
+        ShowPlaylists();
       end;
 
     SM_Playlist_New:
-      begin
-        CurMenu := sMenu;
-        Text[0].Text := Language.Translate('SONG_MENU_NAME_PLAYLIST_NEW');
-        HideIcons;
-        Button[0].Visible := false;
-        Button[1].Visible := true;
-        Button[2].Visible := false;
-        Button[3].Visible := true;
-        Button[4].Visible := true;
-        Button[5].Visible := false;
-
-        SelectsS[0].Visible := false;
-        SelectsS[1].Visible := false;
-        SelectsS[2].Visible := false;
-
-        Button[1].Text[0].Text := Language.Translate('SONG_MENU_PLAYLIST_NEW_UNNAMED');
-        Button[3].Text[0].Text := Language.Translate('SONG_MENU_PLAYLIST_NEW_CREATE');
-        Button[4].Text[0].Text := Language.Translate('C_BACK');
-
-        Interaction := 1;
-      end;
+      Self.ShowMenu(sMenu, 'SONG_MENU_NAME_PLAYLIST_NEW', ['', 'SONG_MENU_PLAYLIST_NEW_UNNAMED', '', 'SONG_MENU_PLAYLIST_NEW_CREATE', 'C_BACK']);
 
     SM_Playlist_DelItem:
-      begin
-        CurMenu := sMenu;
-        Text[0].Text := Language.Translate('SONG_MENU_NAME_PLAYLIST_DELITEM');
-
-        Button[0].Visible := true;
-        Button[1].Visible := false;
-        Button[2].Visible := false;
-        Button[3].Visible := true;
-        Button[4].Visible := false;
-        Button[5].Visible := false;
-
-        SelectsS[0].Visible := false;
-        SelectsS[1].Visible := false;
-        SelectsS[2].Visible := false;
-
-        Button[0].Text[0].Text := Language.Translate('SONG_MENU_YES');
-        Button[3].Text[0].Text := Language.Translate('C_BACK');
-      end;
+      Self.ShowMenu(sMenu, 'SONG_MENU_NAME_PLAYLIST_DELITEM', ['SONG_MENU_YES', '', '', 'C_BACK']);
 
     SM_Playlist_Load:
       begin
-        CurMenu := sMenu;
-        Text[0].Text := Language.Translate('C_PLAYLIST');
-        HideIcons;
-        // show delete curent playlist button when playlist is opened
-        Button[0].Visible := (CatSongs.CatNumShow = -3);
-
-        Button[1].Visible := false;
-        Button[2].Visible := false;
-        Button[3].Visible := true;
-        Button[4].Visible := true;
-        Button[5].Visible := false;
-
-        SelectsS[0].Visible := false;
-        SelectsS[1].Visible := false;
-        SelectsS[2].Visible := true;
-
-        Button[0].Text[0].Text := Language.Translate('SONG_MENU_PLAYLIST_DELCURRENT');
-        Button[3].Text[0].Text := Language.Translate('SONG_MENU_PLAYLIST_LOAD');
-        Button[4].Text[0].Text := Language.Translate('C_BACK');
-
-        I := Length(PlaylistMan.Playlists);
-        SetLength(ISelections3, I);
-        PlaylistMan.GetNames(ISelections3);
-        if I >= 1 then
-        begin
-          if SelectValue3 >= I then
-            SelectValue3 := I - 1;
-
-          UpdateSelectSlideOptions(Theme.SongMenu.SelectSlide3, 2, ISelections3, SelectValue3);
-          Interaction := 3;
-        end
+        Self.ShowMenu(sMenu, 'C_PLAYLIST', ['SONG_MENU_PLAYLIST_DELCURRENT', '', '', 'SONG_MENU_PLAYLIST_LOAD', 'C_BACK']);
+        Self.ButtonByName('Button1').Visible := USongs.CatSongs.CatNumShow = -3; //only when a playlist is opened
+        ShowPlaylists();
+        if Length(Names) > 0 then
+          Self.InteractionName := 'SelectSlide3'
         else
-        begin
-          SelectsS[0].Visible := false;
-          SelectsS[1].Visible := false;
-
-          SelectsS[2].Visible := false;
-          Button[2].Visible := true;
-          Button[2].Text[0].Text := Language.Translate('SONG_MENU_PLAYLIST_NOEXISTING');
-          Button[2].Selectable := false;
-
-          Button[3].Visible := false;
-
-          Interaction := 7;
-        end;
+          Self.InteractionName := 'Button5';
       end;
 
     SM_Playlist_Del:
-      begin
-        CurMenu := sMenu;
-        Text[0].Text := Language.Translate('SONG_MENU_NAME_PLAYLIST_DEL');
-
-        Button[0].Visible := true;
-        Button[1].Visible := false;
-        Button[2].Visible := false;
-        Button[3].Visible := true;
-        Button[4].Visible := false;
-        Button[5].Visible := false;
-
-        SelectsS[0].Visible := false;
-        SelectsS[1].Visible := false;
-        SelectsS[2].Visible := false;
-
-        Button[0].Text[0].Text := Language.Translate('SONG_MENU_YES');
-        Button[3].Text[0].Text := Language.Translate('C_BACK');
-      end;
+      Self.ShowMenu(sMenu, 'SONG_MENU_NAME_PLAYLIST_DEL', ['SONG_MENU_YES', '', '', 'C_BACK']);
 
     SM_Party_Main:
-      begin
-        CurMenu := sMenu;
-        Text[0].Text := Language.Translate('SONG_MENU_NAME_PARTY_MAIN');
-        HideIcons;
-        Button[0].Visible := true;
-        Button[1].Visible := false;
-        Button[2].Visible := false;
-        Button[3].Visible := true;
-        Button[4].Visible := false;
-        Button[5].Visible := false;
-
-        SelectsS[0].Visible := false;
-        SelectsS[1].Visible := false;
-        SelectsS[2].Visible := false;
-
-        Button[0].Text[0].Text := Language.Translate('SONG_MENU_PLAY');
-        //Button[1].Text[0].Text := Language.Translate('SONG_MENU_JOKER');
-        //Button[2].Text[0].Text := Language.Translate('SONG_MENU_PLAYMODI');
-        Button[3].Text[0].Text := Language.Translate('SONG_MENU_JOKER');
-      end;
+      Self.ShowMenu(sMenu, 'SONG_MENU_NAME_PARTY_MAIN', ['SONG_MENU_PLAY', '', '', 'SONG_MENU_JOKER']);
 
     SM_Party_Joker:
       begin
-        CurMenu := sMenu;
-        Text[0].Text := Language.Translate('SONG_MENU_NAME_PARTY_JOKER');
-        // to-do : Party
-        Button[0].Visible := (Length(Party.Teams) >= 1) AND (Party.Teams[0].JokersLeft > 0);
-        Button[1].Visible := (Length(Party.Teams) >= 2) AND (Party.Teams[1].JokersLeft > 0);
-        Button[2].Visible := (Length(Party.Teams) >= 3) AND (Party.Teams[2].JokersLeft > 0);
-        Button[3].Visible := True;
-        Button[4].Visible := false;
-        Button[5].Visible := false;
-
-        SelectsS[0].Visible := False;
-        SelectsS[1].Visible := False;
-        SelectsS[2].Visible := False;
-
-        if (Button[0].Visible) then
-          Button[0].Text[0].Text := UTF8String(Party.Teams[0].Name);
-        if (Button[1].Visible) then
-          Button[1].Text[0].Text := UTF8String(Party.Teams[1].Name);
-        if (Button[2].Visible) then
-          Button[2].Text[0].Text := UTF8String(Party.Teams[2].Name);
-        Button[3].Text[0].Text := Language.Translate('C_BACK');
-
-        // set right interaction
-        if (not Button[0].Visible) then
-        begin
-          if (not Button[1].Visible) then
+        Self.ShowMenu(sMenu, 'SONG_MENU_NAME_PARTY_JOKER', ['', '', '', 'C_BACK']);
+        for I := 0 to High(Party.Teams) do
+          if Party.Teams[I].JokersLeft > 0 then
           begin
-            if (not Button[2].Visible) then
-              Interaction := 4
-            else
-              Interaction := 2;
-          end
-          else
-            Interaction := 1;
-        end;
-
+            Self.ButtonByName('Button'+IntToStr(I + 1)).Visible := true;
+            Self.ButtonByName('Button'+IntToStr(I + 1)).Text[0].Text := UTF8String(Party.Teams[I].Name);
+          end;
       end;
 
     SM_Refresh_Scores:
       begin
-        CurMenu := sMenu;
-        Text[0].Text := Language.Translate('C_REFRESH_SCORES');
-        HideIcons;
-        Button[0].Visible := false;
-        Button[1].Visible := false;
-        Button[2].Visible := false;
-        Button[3].Visible := true;
-        Button[4].Visible := true;
-        Button[5].Visible := false;
-
-        SelectsS[0].Visible := true;
-        SelectsS[1].Visible := true;
-        SelectsS[2].Visible := true;
-
-        Button[3].Text[0].Text := Language.Translate('SONG_MENU_REFRESH_SCORES_REFRESH');
-        Button[4].Text[0].Text := Language.Translate('C_BACK');
-
-        if (High(DataBase.NetworkUser) > 0) then
-          SetLength(ISelections3, Length(DataBase.NetworkUser) + 1)
-        else
-          SetLength(ISelections3, Length(DataBase.NetworkUser));
-
-        if (Length(ISelections3) >= 1) then
+        Self.ShowMenu(sMenu, 'C_REFRESH_SCORES', ['', '', '', 'SONG_MENU_REFRESH_SCORES_REFRESH', 'C_BACK']);
+        SetLength(Names, 0);
+        if Length(DataBase.NetworkUser) > 1 then
         begin
-          if (High(DataBase.NetworkUser) > 0) then
-          begin
-            ISelections3[0] := Language.Translate('SONG_MENU_REFRESH_SCORES_ALL_WEB');
-            for I := 0 to High(DataBase.NetworkUser) do
-              ISelections3[I + 1] := DataBase.NetworkUser[I].Website;
-          end
-          else
-          begin
-            for I := 0 to High(DataBase.NetworkUser) do
-              ISelections3[I] := DataBase.NetworkUser[I].Website;
-          end;
+          SetLength(Names, 1);
+          Names[0] := ULanguage.Language.Translate('SONG_MENU_REFRESH_SCORES_ALL_WEB');
+        end;
+        for I := 0 to High(DataBase.NetworkUser) do
+        begin
+          SetLength(Names, Length(Names) + 1);
+          Names[High(Names)] := DataBase.NetworkUser[I].Website;
+        end;
 
-          UpdateSelectSlideOptions(Theme.SongMenu.SelectSlide1, 0, [Language.Translate('SONG_MENU_REFRESH_SCORES_ONLINE'), Language.Translate('SONG_MENU_REFRESH_SCORES_FILE')], SelectValue1);
-          UpdateSelectSlideOptions(Theme.SongMenu.SelectSlide2, 1, [Language.Translate('SONG_MENU_REFRESH_SCORES_ONLY_SONG'), Language.Translate('SONG_MENU_REFRESH_SCORES_ALL_SONGS')], SelectValue2);
-          UpdateSelectSlideOptions(Theme.SongMenu.SelectSlide3, 2, ISelections3, SelectValue3);
-
-          Interaction := 3;
+        if Length(Names) > 0 then
+        begin
+          Self.BindSelect('SelectSlide1', SelectValue1, [ULanguage.Language.Translate('SONG_MENU_REFRESH_SCORES_ONLINE'), ULanguage.Language.Translate('SONG_MENU_REFRESH_SCORES_FILE')]);
+          Self.BindSelect('SelectSlide2', SelectValue2, [ULanguage.Language.Translate('SONG_MENU_REFRESH_SCORES_ONLY_SONG'), ULanguage.Language.Translate('SONG_MENU_REFRESH_SCORES_ALL_SONGS')]);
+          Self.BindSelect('SelectSlide3', SelectValue3, Names);
         end
         else
         begin
-          Button[3].Visible := false;
-          SelectsS[0].Visible := false;
-          SelectsS[1].Visible := false;
-          SelectsS[2].Visible := false;
-          Button[2].Visible := true;
-          Button[2].Text[0].Text := Language.Translate('C_NO_INTERNET_CONNECTION');
-          Button[2].Selectable := false;
-          Button[3].Text[0].Text := ULanguage.Language.Translate('SING_OPTIONS_NETWORK_DESC');
-          Interaction := 7;
+          Self.ButtonByName('Button3').Text[0].Text := ULanguage.Language.Translate('C_NO_INTERNET_CONNECTION');
+          Self.ButtonByName('Button3').Visible := true;
+          Self.ButtonByName('Button3').Selectable := false;
+          Self.ButtonByName('Button4').Visible := false;
         end;
       end;
 
     SM_Party_Free_Main:
+      Self.ShowMenu(sMenu, 'SONG_MENU_NAME_PARTY_MAIN', ['SONG_MENU_PLAY']);
+
+    SM_Search_new_songs:
       begin
-        CurMenu := sMenu;
-        Text[0].Text := Language.Translate('SONG_MENU_NAME_PARTY_MAIN');
-
-        Button[0].Visible := true;
-        Button[1].Visible := false;
-        Button[2].Visible := false;
-        Button[3].Visible := false;
-        Button[4].Visible := false;
-        Button[5].Visible := false;
-
-        SelectsS[0].Visible := false;
-        SelectsS[1].Visible := false;
-        SelectsS[2].Visible := false;
-
-        Button[0].Text[0].Text := Language.Translate('SONG_MENU_PLAY');
-      end;
-	  SM_Search_new_songs:
-	    begin
         Self.FadeTo(@UGraphic.ScreenMain);
         UGraphic.ScreenMain.ReloadSongs();
       end;
   end;
+  if not Self.IsSelectable(Self.Interaction) then
+    Self.InteractNext();
 end;
-
 
 procedure TScreenSongMenu.HandleReturn;
 begin
   case CurMenu of
     SM_Main:
       begin
-        case Interaction of
-          0: // button 1
+        case Self.InteractionName of
+          'Button1':
               MenuShow(SM_Song);
-          1: // button 2
+          'Button2':
               Self.MenuShow(SM_Sorting);
-          2: // button 3
+          'Button3':
               // show refresh scores menu
               MenuShow(SM_Refresh_Scores);
-          6: // button 4
+          'Button4':
               MenuShow(SM_Search_new_songs);
-          7: // button 5
+          'Button5':
               MenuShow(SM_Playlist_Load);
-          8: //button 7
+          'Button6':
               begin
                 UAudioPlaybackBase.ToggleVoiceRemoval();
                 Visible := false;
@@ -739,8 +400,8 @@ begin
 
       SM_Song:
       begin
-        case Interaction of
-          0: // button 1
+        case Self.InteractionName of
+          'Button1':
             begin
 
               //if (CatSongs.Song[ScreenSong.Interaction].isDuet and ((PlayersPlay=1) or
@@ -753,25 +414,25 @@ begin
               //end;
             end;
 
-          1: // button 2
+          'Button2':
             begin
               // select new players then sing:
               ScreenSong.SelectPlayers;
               Visible := false;
             end;
 
-          2: // button 3
+          'Button3':
             begin
               // show add to playlist menu
               MenuShow(SM_Playlist_Add);
             end;
-          6: // button 4
+          'Button4':
             begin
               // show Medley menu
               MenuShow(SM_Medley);
             end;
 
-          7: // button 5
+          'Button5':
             begin
               // show main menu (cancel)
               MenuShow(SM_Main);
@@ -780,24 +441,24 @@ begin
       end;
 
     SM_Medley:
-      case Self.Interaction of
-        0:
+      case Self.InteractionName of
+        'Button1':
           begin
             UGraphic.ScreenSong.StartMedley(0, msCalculated);
             Self.Visible := False;
           end;
-        1:
+        'Button2':
           begin
             UGraphic.ScreenSong.StartMedley(5, msCalculated);
             Self.Visible := False;
           end;
-        2:
+        'Button3':
           Self.MenuShow(SM_Main);
       end;
       SM_Sorting:
         begin
-          case Self.Interaction of
-            6:
+          case Self.InteractionName of
+            'Button4':
               begin
                 UIni.Ini.Sorting := SelectValue2;
                 UIni.Ini.Tabs := SelectValue1;
@@ -806,7 +467,7 @@ begin
                 UGraphic.ScreenSong.OnShow();
                 Visible := false;
               end;
-            7:
+            'Button5':
               if USongs.CatSongs.Song[UGraphic.ScreenSong.Interaction].Main then
                 Visible := false
               else
@@ -817,39 +478,24 @@ begin
     SM_PlayList:
       begin
         Visible := false;
-        case Interaction of
-          0: // button 1
+        case Self.InteractionName of
+          'Button1':
             begin
               ScreenSong.StartSong;
               Visible := false;
             end;
 
-          1: // button 2
+          'Button2':
             begin
               // select new players then sing:
               ScreenSong.SelectPlayers;
               Visible := false;
             end;
 
-          2: // button 3
+          'Button3':
             begin
               // show add to playlist menu
               MenuShow(SM_Playlist_DelItem);
-            end;
-
-          3: // selectslide 1
-            begin
-              // dummy
-            end;
-
-          4: // selectslide 2
-            begin
-              // dummy
-            end;
-
-          5: // selectslide 3
-            begin
-              // dummy
             end;
 
         end;
@@ -857,24 +503,19 @@ begin
 
     SM_Playlist_Add:
       begin
-        case Interaction of
-          0: // button 1
+        case Self.InteractionName of
+          'Button1':
             begin
               MenuShow(SM_Playlist_New);
             end;
 
-          4: // selectslide 3
-            begin
-              // dummy
-            end;
-
-          6: // button 4
+          'Button4':
             begin
               PlaylistMan.AddItem(ScreenSong.Interaction, SelectValue3);
               Visible := false;
             end;
 
-          7: // button 5
+          'Button5':
             begin
               // show song menu
               MenuShow(SM_Song);
@@ -885,22 +526,17 @@ begin
 
       SM_Playlist_New:
       begin
-        case Interaction of
-          1: // button 1
-            begin
-              // nothing, button for entering name
-            end;
-
-          6: // button 4
+        case Self.InteractionName of
+          'Button4':
             begin
               // create playlist and add song
               PlaylistMan.AddItem(
               ScreenSong.Interaction,
-              PlaylistMan.AddPlaylist(Button[1].Text[0].Text));
+              PlaylistMan.AddPlaylist(Self.ButtonByName('Button2').Text[0].Text));
               Visible := false;
             end;
 
-          7: // button 5
+          'Button5':
             begin
               // show add song menu
               MenuShow(SM_Playlist_Add);
@@ -912,15 +548,15 @@ begin
     SM_Playlist_DelItem:
       begin
         Visible := false;
-        case Interaction of
-          0: // button 1
+        case Self.InteractionName of
+          'Button1':
             begin
               // delete
               PlayListMan.DelItem(PlayListMan.GetIndexbySongID(ScreenSong.Interaction));
               Visible := false;
             end;
 
-          6: // button 4
+          'Button4':
             begin
               MenuShow(SM_Playlist);
             end;
@@ -929,37 +565,34 @@ begin
 
     SM_Playlist_Load:
       begin
-        case Interaction of
-          0: // button 1 (Delete playlist)
+        case Self.InteractionName of
+          'Button1': // delete the opened playlist
             begin
               MenuShow(SM_Playlist_Del);
             end;
-          6: // button 4
+          'Button4':
             begin
               // load playlist
               UGraphic.ScreenSong.SetSubselection(SelectValue3, sfPlaylist);
               Visible := false;
             end;
-          7: // button 5
-			              begin
-                Button[4].Selectable := true;
-                MenuShow(SM_Main);
-              end;
+          'Button5':
+            MenuShow(SM_Main);
         end;
       end;
 
     SM_Playlist_Del:
       begin
         Visible := false;
-        case Interaction of
-          0: // button 1
+        case Self.InteractionName of
+          'Button1':
             begin
               // delete
               PlayListMan.DelPlaylist(PlaylistMan.CurPlayList);
               Visible := false;
             end;
 
-          6: // button 4
+          'Button4':
             begin
               MenuShow(SM_Playlist_Load);
             end;
@@ -968,15 +601,15 @@ begin
 
     SM_Party_Main:
       begin
-        case Interaction of
-          0: // button 1
+        case Self.InteractionName of
+          'Button1':
             begin
               // start singing
               Party.CallAfterSongSelect;
               Visible := false;
             end;
 
-          6: // button 4
+          'Button4':
             begin
               // joker
               MenuShow(SM_Party_Joker);
@@ -986,8 +619,8 @@ begin
 
     SM_Party_Free_Main:
     begin
-      case Interaction of
-        0: // button 1
+      case Self.InteractionName of
+        'Button1':
           begin
             // start singing
             Party.CallAfterSongSelect;
@@ -999,10 +632,11 @@ begin
     SM_Party_Joker:
       begin
         Visible := false;
-        case Interaction of
-          0..2:
-            UGraphic.ScreenSong.ParseInput(SDLK_1 + Self.Interaction, 0, true);
-          6: // button 4
+        case Self.InteractionName of
+          'Button1': UGraphic.ScreenSong.ParseInput(SDLK_1, 0, true);
+          'Button2': UGraphic.ScreenSong.ParseInput(SDLK_2, 0, true);
+          'Button3': UGraphic.ScreenSong.ParseInput(SDLK_3, 0, true);
+          'Button4':
             begin
               // cancel... (go back to old menu)
               MenuShow(SM_Party_Main);
@@ -1012,47 +646,18 @@ begin
 
     SM_Refresh_Scores:
       begin
-        case Interaction of
-          6: // button 5
+        case Self.InteractionName of
+          'Button4':
             begin
-              if (Length(ISelections3)>=1) then
-              begin
-                // Refresh Scores
-                Visible := false;
-                ScreenPopupScoreDownload.ShowPopup(SelectValue1, SelectValue2, SelectValue3);
-              end
-              else
-              begin
-                Button[2].Selectable := true;
-                MenuShow(SM_Main);
-              end;
+              // Refresh Scores
+              Visible := false;
+              ScreenPopupScoreDownload.ShowPopup(SelectValue1, SelectValue2, SelectValue3);
             end;
-          7:
+          'Button5':
             Self.MenuShow(SM_Main);
         end;
       end;
   end;
-end;
-
-procedure TScreenSongMenu.ShowIcons;
-begin
-     Statics[IconSelectSong].Visible   := true;
-     Statics[IconSortSongs].Visible    := true;
-     Statics[IconSortSongs].Visible    := true;
-     Statics[IconUpdateScore].Visible  := true;
-     Statics[IconRefresh].Visible      := true;
-     Statics[IconPlaylist].Visible     := true;
-     Statics[IconRemoval].Visible      := true;
-end;
-
-procedure TScreenSongMenu.HideIcons;
-begin
-     Statics[IconSelectSong].Visible   := false;
-     Statics[IconSortSongs].Visible    := false;
-     Statics[IconUpdateScore].Visible  := false;
-     Statics[IconRefresh].Visible      := false;
-     Statics[IconPlaylist].Visible     := false;
-     Statics[IconRemoval].Visible      := false;
 end;
 
 end.

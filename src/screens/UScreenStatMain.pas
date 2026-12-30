@@ -37,8 +37,7 @@ uses
   SysUtils,
   UDisplay,
   UMusic,
-  UIni,
-  UThemes;
+  UIni;
 
 type
   TScreenStatMain = class(TMenu)
@@ -49,7 +48,6 @@ type
       function FormatSongOverview(FormatStr: UTF8String): UTF8String;
       function FormatPlayerOverview(FormatStr: UTF8String): UTF8String;
     public
-      TextOverview:    integer;
       constructor Create; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean; override;
       procedure OnShow; override;
@@ -87,16 +85,19 @@ begin
         end;
       SDLK_RETURN:
         begin
-          //Exit Button Pressed
-          if Interaction = 4 then
-          begin
-            AudioPlayback.PlaySound(SoundLib.Back);
-            FadeTo(@ScreenMain);
-          end
+          AudioPlayback.PlaySound(SoundLib.Back);
+          if Self.IsSelected('ButtonExit') then
+            FadeTo(@ScreenMain)
           else //One of the Stats Buttons Pressed
           begin
-            AudioPlayback.PlaySound(SoundLib.Back);
-            ScreenStatDetail.Typ := TStatType(Interaction);
+            if Self.IsSelected('ButtonScores') then
+              ScreenStatDetail.Typ := stBestScores
+            else if Self.IsSelected('ButtonSingers') then
+              ScreenStatDetail.Typ := stBestSingers
+            else if Self.IsSelected('ButtonSongs') then
+              ScreenStatDetail.Typ := stMostSungSong
+            else
+              ScreenStatDetail.Typ := stMostPopBand;
             FadeTo(@ScreenStatDetail);
           end;
         end;
@@ -123,30 +124,7 @@ end;
 constructor TScreenStatMain.Create;
 begin
   inherited Create;
-
-  TextOverview := AddText(Theme.StatMain.TextOverview);
-
-  LoadFromTheme(Theme.StatMain);
-
-  AddButton(Theme.StatMain.ButtonScores);
-  if (Length(Button[0].Text)=0) then
-    AddButtonText(14, 20, Theme.StatDetail.Description[0]);
-
-  AddButton(Theme.StatMain.ButtonSingers);
-  if (Length(Button[1].Text)=0) then
-    AddButtonText(14, 20, Theme.StatDetail.Description[1]);
-
-  AddButton(Theme.StatMain.ButtonSongs);
-  if (Length(Button[2].Text)=0) then
-    AddButtonText(14, 20, Theme.StatDetail.Description[2]);
-
-  AddButton(Theme.StatMain.ButtonBands);
-  if (Length(Button[3].Text)=0) then
-    AddButtonText(14, 20, Theme.StatDetail.Description[3]);
-
-  AddButton(Theme.StatMain.ButtonExit);
-
-  Interaction := 0;
+  Self.LoadScreen('StatMain');
 end;
 
 procedure TScreenStatMain.OnShow;
@@ -298,7 +276,7 @@ begin
   Overview := FormatOverviewIntro(Language.Translate('STAT_OVERVIEW_INTRO')) + '\n \n' +
               FormatSongOverview(Language.Translate('STAT_OVERVIEW_SONG')) + '\n \n' +
               FormatPlayerOverview(Language.Translate('STAT_OVERVIEW_PLAYER'));
-  Text[0].Text := Overview;
+  Self.TextByName('TextOverview').Text := Overview;
 end;
 
 end.

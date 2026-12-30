@@ -43,7 +43,7 @@ type
   TScreenOptionsWebcam = class(TMenu)
     private
       Preview: boolean;
-      ID, Resolution, Flip, Brightness, Effect: integer;
+      PreviewPosition: TThemePosition;
     public
       constructor Create; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean; override;
@@ -74,26 +74,20 @@ begin
           Self.FadeTo(@UGraphic.ScreenOptions, UMusic.SoundLib.Back);
         end;
       SDLK_RETURN:
-        if Self.Interaction = 5 then
+        if Self.IsSelected('ButtonExit') then
           Self.ParseInput(SDLK_ESCAPE, 0, true);
       SDLK_DOWN:
         Self.InteractNext();
       SDLK_UP :
         Self.InteractPrev();
       SDLK_LEFT, SDLK_RIGHT:
-        if Self.Interaction <= 4 then
+        if
+          Self.ChangeSelect(PressedKey = SDLK_RIGHT)
+          and (Self.IsSelected('SelectWebcam') or Self.IsSelected('SelectResolution'))
+        then
         begin
-          UMusic.AudioPlayback.PlaySound(UMusic.SoundLib.Option);
-          if PressedKey = SDLK_RIGHT then
-            Self.InteractInc()
-          else
-            Self.InteractDec();
-
-          if Self.Interaction < 2 then
-          begin
-            UWebcam.Webcam.Restart();
-            Self.Preview := UWebcam.Webcam.Capture <> nil;
-          end;
+          UWebcam.Webcam.Restart();
+          Self.Preview := UWebcam.Webcam.Capture <> nil;
         end;
     end;
   end;
@@ -105,22 +99,16 @@ var
   IWebcamEffectTranslated: array [0..10] of UTF8String = ('NORMAL', 'GRAYSCALE', 'BLACK_WHITE', 'NEGATIVE', 'BINARY_IMAGE', 'DILATE', 'THRESHOLD', 'EDGES', 'GAUSSIAN_BLUR', 'EQUALIZED', 'ERODE');
 begin
   inherited Create;
-  LoadFromTheme(Theme.OptionsWebcam);
+  Self.LoadScreen('OptionsWebcam');
+  UThemes.Theme.ThemeLoadPosition(Self.PreviewPosition, 'OptionsWebcamPreview');
   WebcamsIDs[0] := Language.Translate('OPTION_VALUE_OFF');
   WebcamsIDs[1] := '0';
   WebcamsIDs[2] := '1';
-  ID          := AddSelectSlide(Theme.OptionsWebcam.SelectWebcam, UIni.Ini.WebCamID, WebcamsIDs);
-  Resolution  := AddSelectSlide(Theme.OptionsWebcam.SelectResolution, UIni.Ini.WebcamResolution, IWebcamResolution);
-  Self.Flip := Self.AddSelectSlide(UThemes.Theme.OptionsWebcam.SelectFlip, UIni.Ini.WebCamFlip, UIni.Switch, 'OPTION_VALUE_');
-  Brightness  := AddSelectSlide(Theme.OptionsWebcam.SelectBrightness, UIni.Ini.WebCamBrightness, IWebcamBrightness);
-  Effect      := AddSelectSlide(Theme.OptionsWebcam.SelectEffect, UIni.Ini.WebCamEffect, IWebcamEffectTranslated, 'SING_OPTIONS_WEBCAM_EFFECT_');
-  AddButton(Theme.OptionsWebcam.ButtonExit);
-  Self.AddText(UThemes.Theme.OptionsWebcam.IDDesc);
-  Self.AddText(UThemes.Theme.OptionsWebcam.ResolutionDesc);
-  Self.AddText(UThemes.Theme.OptionsWebcam.FlipDesc);
-  Self.AddText(UThemes.Theme.OptionsWebcam.BrightnessDesc);
-  Self.AddText(UThemes.Theme.OptionsWebcam.EffectDesc);
-  Interaction := 0;
+  Self.BindSelect('SelectWebcam', UIni.Ini.WebCamID, WebcamsIDs);
+  Self.BindSelect('SelectResolution', UIni.Ini.WebcamResolution, UIni.IWebcamResolution);
+  Self.BindSelect('SelectFlip', UIni.Ini.WebCamFlip, UIni.Switch, 'OPTION_VALUE_');
+  Self.BindSelect('SelectBrightness', UIni.Ini.WebCamBrightness, UIni.IWebcamBrightness);
+  Self.BindSelect('SelectEffect', UIni.Ini.WebCamEffect, IWebcamEffectTranslated, 'SING_OPTIONS_WEBCAM_EFFECT_');
 end;
 
 procedure TScreenOptionsWebcam.OnShow;
@@ -139,7 +127,7 @@ function TScreenOptionsWebcam.Draw: boolean;
 begin
   Self.DrawBG;
   if Self.Preview then
-    UDraw.SingDrawWebCamFrame(UThemes.Theme.OptionsWebcam.Preview, true);
+    UDraw.SingDrawWebCamFrame(Self.PreviewPosition, true);
 
   Result := Self.DrawFG;
 end;

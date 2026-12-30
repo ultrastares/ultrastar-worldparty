@@ -45,6 +45,7 @@ type
 
       function AdjustOptionTextToFit(OptText: UTF8String): UTF8String;
     public
+      Name:             string; // name of the element in the theme, without the screen name
       // objects
       Text:             TText; // Main text describing option
       TextOpt:          array of TText; // 3 texts in the position of possible options

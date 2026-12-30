@@ -38,7 +38,6 @@ uses
   UMusic,
   UFiles,
   UIni,
-  UThemes,
   UPathUtils,
   UPath,
   UScreenMain,
@@ -80,6 +79,7 @@ uses
   UGraphic,
   UUnicodeUtils,
   USkins,
+  StrUtils,
   SysUtils;
 
 procedure OnFolderNotExist(Value: boolean; Data: Pointer);
@@ -226,14 +226,14 @@ begin
             end;
           end
           else // Click on delete song folder button
-          if (Interaction > Self.ExitButton) and ((Interaction mod 3) = 2) then
+          if StartsText('ButtonDeleteFolder', Self.InteractionName) then
           begin
             // Delete selected Folder from list
             Self.bChange := true;
             Self.DelFolder();
           end
           else // Copy song folder name
-          if (Interaction > Self.ExitButton) and (not Self.bMaxDir) and ((Interaction mod 3) = 0) then
+          if (not Self.bMaxDir) and StartsText('ButtonCopyFolder', Self.InteractionName) then
           begin
             Self.Button[Self.DefaultSongdir + 1].Selectable := true;
             Self.Button[Self.FolderName].Text[0].Text := Self.Button[Interaction + 1].Text[0].Text;
@@ -266,43 +266,21 @@ begin
 end;
 
 constructor TScreenOptionsSongdirs.Create;
+var
+  I: integer;
 begin
   inherited Create;
-
-  Self.LoadFromTheme(UThemes.Theme.OptionsSongdirs);
-
-  Self.FolderName := Self.AddButton(UThemes.Theme.OptionsSongdirs.ButtonFolderName);
+  Self.LoadScreen('OptionsSongdirs');
+  Self.FolderName := Self.ElementByName('ButtonFolderName');
   Self.Button[Self.FolderName].Text[0].Writable := true;
-  Self.AddFolderButton := Self.AddButton(UThemes.Theme.OptionsSongdirs.ButtonAdd);
-  Self.ExitButton := Self.AddButton(UThemes.Theme.OptionsSongdirs.ButtonExit);
-
-  Self.DirButton[1] := Self.AddButton(UThemes.Theme.OptionsSongdirs.FolderButton1);
+  Self.AddFolderButton := Self.ElementByName('ButtonAdd');
+  Self.ExitButton := Self.ElementByName('ButtonExit');
+  for I := 1 to MAX_DIR do //each folder has three buttons together in the theme: copy, path and delete
+  begin
+    Self.DirButton[I] := Self.ElementByName('ButtonCopyFolder'+IntToStr(I));
+    Self.AddButtonText(Self.Button[Self.DirButton[I] + 1], 10, 5, 255, 255, 255, 0, 20, 0, '');
+  end;
   Self.DefaultSongdir := Self.DirButton[1] + 1;
-  Self.AddButton(UThemes.Theme.OptionsSongdirs.FolderNameButton1);
-  Self.AddButton(UThemes.Theme.OptionsSongdirs.DelFolderButton1);
-  Self.AddButtonText(Self.Button[Self.DirButton[1] + 1],10,5,255,255,255,0,20,0,'');
-  Self.DirButton[2] := Self.AddButton(UThemes.Theme.OptionsSongdirs.FolderButton2);
-  Self.AddButton(UThemes.Theme.OptionsSongdirs.FolderNameButton2);
-  Self.AddButton(UThemes.Theme.OptionsSongdirs.DelFolderButton2);
-  Self.AddButtonText(Self.Button[Self.DirButton[2] + 1],10,5,255,255,255,0,20,0,'');
-  Self.DirButton[3] := Self.AddButton(UThemes.Theme.OptionsSongdirs.FolderButton3);
-  Self.AddButton(UThemes.Theme.OptionsSongdirs.FolderNameButton3);
-  Self.AddButton(UThemes.Theme.OptionsSongdirs.DelFolderButton3);
-  Self.AddButtonText(Self.Button[Self.DirButton[3] + 1],10,5,255,255,255,0,20,0,'');
-  Self.DirButton[4] := Self.AddButton(UThemes.Theme.OptionsSongdirs.FolderButton4);
-  Self.AddButton(UThemes.Theme.OptionsSongdirs.FolderNameButton4);
-  Self.AddButton(UThemes.Theme.OptionsSongdirs.DelFolderButton4);
-  Self.AddButtonText(Self.Button[Self.DirButton[4] + 1],10,5,255,255,255,0,20,0,'');
-  Self.DirButton[5] := Self.AddButton(UThemes.Theme.OptionsSongdirs.FolderButton5);
-  Self.AddButton(UThemes.Theme.OptionsSongdirs.FolderNameButton5);
-  Self.AddButton(UThemes.Theme.OptionsSongdirs.DelFolderButton5);
-  Self.AddButtonText(Self.Button[Self.DirButton[5] + 1],10,5,255,255,255,0,20,0,'');
-  Self.DirButton[6] := Self.AddButton(UThemes.Theme.OptionsSongdirs.FolderButton6);
-  Self.AddButton(UThemes.Theme.OptionsSongdirs.FolderNameButton6);
-  Self.AddButton(UThemes.Theme.OptionsSongdirs.DelFolderButton6);
-  Self.AddButtonText(Self.Button[Self.DirButton[6] + 1],10,5,255,255,255,0,20,0,'');
-
-  Self.Interaction := 0;
 end;
 
 procedure TScreenOptionsSongdirs.OnShow;
@@ -403,7 +381,7 @@ procedure TScreenOptionsSongdirs.ShiftFolders(Current: integer);
 var
   I: integer;
 begin
-  for I := ((Current - 1) Div 3) to (Self.NumFolders - 1) do
+  for I := (Current - Self.DirButton[1]) div 3 + 1 to (Self.NumFolders - 1) do
     Self.Button[Self.DirButton[I] + 1].Text[0].Text := Self.Button[Self.DirButton[I + 1] + 1].Text[0].Text;
 
   Self.Button[Current + 1].Visible := false;

@@ -37,14 +37,11 @@ uses
   SysUtils,
   UDisplay,
   UMusic,
-  UIni,
-  UThemes;
+  UIni;
 
 type
   TScreenAbout = class(TMenu)
     public
-      TextOverview: integer;
-      AboutStaticBghelper: integer;
       constructor Create; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean; override;
       procedure OnShow; override;
@@ -81,13 +78,13 @@ begin
       SDLK_RETURN:
 	      begin
           //Developers Button
-          if Interaction = 1 then
+          if Self.IsSelected('ButtonDevelopers') then
           begin
             AudioPlayback.PlaySound(SoundLib.Back);
             FadeTo(@ScreenDevelopers);
           end;
           //Exit Button Pressed
-          if Interaction = 0 then
+          if Self.IsSelected('ButtonExit') then
           begin
             AudioPlayback.PlaySound(SoundLib.Back);
             FadeTo(@ScreenMain);
@@ -117,17 +114,8 @@ end;
 constructor TScreenAbout.Create;
 begin
   inherited Create;
-
-  Self.TextOverview := Self.AddText(UThemes.Theme.AboutMain.TextOverview);
-  Self.Text[Self.TextOverview].Text := Format(Self.Text[Self.TextOverview].Text, ['https://ultrastar-es.org']);
-
-  LoadFromTheme(Theme.AboutMain);
-
-  AboutStaticBghelper := AddStatic(Theme.AboutMain.StaticBghelper);
-  AddButton(Theme.AboutMain.ButtonExit);
-  AddButton(Theme.AboutMain.ButtonDevelopers);
-
-  Interaction := 0;
+  Self.LoadScreen('AboutMain');
+  Self.TextByName('TextOverview').Text := Format(Self.TextByName('TextOverview').Text, ['https://ultrastar-es.org']);
 end;
 
 procedure TScreenAbout.OnShow;

@@ -55,6 +55,8 @@ type
 
 
     public
+      Name:                      string; // name of the element in the theme, without the screen name
+      Description:               UTF8String; // shown in the text TextDescription of the screen when the button is selected
       Text:                      array of TText;
       Texture:                   TTexture; // Button Screen position and size
       Texture2:                  TTexture; // second texture only used for fading full resolution covers

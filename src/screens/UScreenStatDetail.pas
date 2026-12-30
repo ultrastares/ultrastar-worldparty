@@ -39,10 +39,12 @@ uses
   UMusic,
   UIni,
   UDataBase,
-  UThemes;
+  UMenuText;
 
 type
   TScreenStatDetail = class(TMenu)
+    private
+      TextList: array of TText; //one for each line of the page
     public
       Typ:  TStatType;
       Page: cardinal;
@@ -64,11 +66,16 @@ implementation
 
 uses
   Math,
+  StrUtils,
   Classes,
   UGraphic,
   ULanguage,
   ULog,
+  UThemes,
   UUnicodeUtils;
+
+const
+  StatNames: array[TStatType] of string = ('SCORES', 'SINGERS', 'SONGS', 'BANDS'); //to get their translations
 
 function TScreenStatDetail.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean;
 begin
@@ -85,30 +92,22 @@ begin
         end;
       SDLK_RETURN:
         begin
-          if Interaction = 0 then
-          begin
-            //Previous Page
-            if (Page > 0) then
-              SetPage(Page-1);
-          end;
-
-          if Interaction = 1 then
-          begin
-            //Next Page
-            SetPage(Page+1);
-          end;
-
-          if Interaction = 2 then
-          begin
-            //Reverse Order
-            Reversed := not Reversed;
-            SetPage(Page);
-          end;
-
-          if Interaction = 3 then
-          begin
-            AudioPlayback.PlaySound(SoundLib.Back);
-            FadeTo(@ScreenStatMain);
+          case Self.InteractionName of
+            'ButtonPrev':
+              if (Page > 0) then
+                SetPage(Page-1);
+            'ButtonNext':
+              SetPage(Page+1);
+            'ButtonReverse':
+              begin
+                Reversed := not Reversed;
+                SetPage(Page);
+              end;
+            'ButtonExit':
+              begin
+                AudioPlayback.PlaySound(SoundLib.Back);
+                FadeTo(@ScreenStatMain);
+              end;
           end;
         end;
       SDLK_LEFT:
@@ -133,35 +132,19 @@ end;
 
 constructor TScreenStatDetail.Create;
 var
-  I:    integer;
+  Element: TText;
 begin
   inherited Create;
+  Self.LoadScreen('StatDetail');
+  SetLength(Self.TextList, 0); //the screen is created again when the theme is reloaded
+  for Element in Self.Text do
+    if StartsText('TextList', Element.Name) then
+    begin
+      SetLength(Self.TextList, Length(Self.TextList) + 1);
+      Self.TextList[High(Self.TextList)] := Element;
+    end;
 
-  for I := 0 to High(Theme.StatDetail.TextList) do
-    AddText(Theme.StatDetail.TextList[I]);
-
-  Count := Length(Theme.StatDetail.TextList);
-
-  AddText(Theme.StatDetail.TextDescription);
-  AddText(Theme.StatDetail.TextPage);
-
-  LoadFromTheme(Theme.StatDetail);
-
-  AddButton(Theme.StatDetail.ButtonPrev);
-  if (Length(Button[0].Text)=0) then
-    AddButtonText(14, 20, Language.Translate('STAT_PREV'));
-
-  AddButton(Theme.StatDetail.ButtonNext);
-  if (Length(Button[1].Text)=0) then
-    AddButtonText(14, 20, Language.Translate('STAT_NEXT'));
-
-  AddButton(Theme.StatDetail.ButtonReverse);
-  if (Length(Button[2].Text)=0) then
-    AddButtonText(14, 20, Language.Translate('STAT_REVERSE'));
-
-  AddButton(Theme.StatDetail.ButtonExit);
-
-  Interaction := 0;
+  Count := Length(Self.TextList);
   Typ := TStatType(0);
 end;
 
@@ -183,10 +166,7 @@ end;
 
 procedure TScreenStatDetail.SetTitle;
 begin
-  if Reversed then
-    Text[Count].Text := Theme.StatDetail.DescriptionR[Ord(Typ)]
-  else
-    Text[Count].Text := Theme.StatDetail.Description[Ord(Typ)];
+  Self.TextByName('TextDescription').Text := ULanguage.Language.Translate('STAT_DESC_'+StatNames[Typ]+IfThen(Reversed, '_REVERSED', ''));
 end;
 
 procedure TScreenStatDetail.SetPage(NewPage: cardinal);
@@ -204,9 +184,9 @@ begin
 
     // reset texts
     for I := 0 to Count-1 do
-      Text[I].Text := '';
+      Self.TextList[I].Text := '';
 
-    FormatStr := Theme.StatDetail.FormatStr[Ord(Typ)];
+    FormatStr := ULanguage.Language.Translate('STAT_FORMAT_'+StatNames[Typ]);
 
     //refresh Texts
     for I := 0 to StatList.Count-1 do
@@ -219,8 +199,8 @@ begin
               //Set Texts
               if (Score > 0) then
               begin
-                Text[I].Text := Format(FormatStr,
-                  [Singer, Score, Theme.ILevel[Difficulty], SongArtist, SongTitle, Date]);
+                Self.TextList[I].Text := Format(FormatStr,
+                  [Singer, Score, UThemes.Theme.ILevel[Difficulty], SongArtist, SongTitle, Date]);
               end;
             end;
           end;
@@ -230,7 +210,7 @@ begin
             begin
               //Set Texts
               if (AverageScore > 0) then
-                Text[I].Text := Format(FormatStr, [Player, AverageScore]);
+                Self.TextList[I].Text := Format(FormatStr, [Player, AverageScore]);
             end;
           end;
 
@@ -239,7 +219,7 @@ begin
             begin
               //Set Texts
               if (Artist <> '') then
-                Text[I].Text := Format(FormatStr, [Artist, Title, TimesSung]);
+                Self.TextList[I].Text := Format(FormatStr, [Artist, Title, TimesSung]);
             end;
           end;
 
@@ -248,7 +228,7 @@ begin
             begin
               //Set Texts
               if (ArtistName <> '') then
-                Text[I].Text := Format(FormatStr, [ArtistName, TimesSungtot]);
+                Self.TextList[I].Text := Format(FormatStr, [ArtistName, TimesSungtot]);
             end;
           end;
         end;
@@ -264,7 +244,7 @@ begin
       PerPage := Count;
 
     try
-      Text[Count+1].Text := Format(Theme.StatDetail.PageStr,
+      Self.TextByName('TextPage').Text := Format(ULanguage.Language.Translate('STAT_PAGE'),
           [Page + 1, TotPages, PerPage, TotEntrys]);
     except
       on E: EConvertError do

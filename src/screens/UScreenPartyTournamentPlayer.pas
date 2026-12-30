@@ -40,36 +40,16 @@ uses
   UPartyTournament,
   UScreenPartyPlayerBase,
   SysUtils,
-  ULog,
-  UThemes;
+  ULog;
 
 type
   TScreenPartyTournamentPlayer = class(TScreenPartyPlayerBase)
     private
-      SelectPlayers: cardinal;
-
       procedure UpdateInterface;
       procedure UpdatePartyTournament;
     public
       PlayersName: array of UTF8String;
       CountPlayer:   integer;
-
-      Player1Name: cardinal;
-      Player2Name: cardinal;
-      Player3Name: cardinal;
-      Player4Name: cardinal;
-      Player5Name: cardinal;
-      Player6Name: cardinal;
-      Player7Name: cardinal;
-      Player8Name: cardinal;
-      Player9Name: cardinal;
-      Player10Name: cardinal;
-      Player11Name: cardinal;
-      Player12Name: cardinal;
-      Player13Name: cardinal;
-      Player14Name: cardinal;
-      Player15Name: cardinal;
-      Player16Name: cardinal;
 
       constructor Create; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean; override;
@@ -92,15 +72,10 @@ uses
 
 procedure TScreenPartyTournamentPlayer.UpdateInterface;
 var
-    I: integer;
+  I: integer;
 begin
-
-  for I := 0 to CountPlayer do
-    Button[I + 1].Visible := true;
-
-  for I := CountPlayer + 1 to 14 do
-    Button[I + 1].Visible := false;
-
+  for I := 1 to Length(ITournamentPlayers) + 1 do
+    Self.ButtonByName('ButtonPlayer'+IntToStr(I)).Visible := I <= CountPlayer + 2;
 end;
 
 procedure TScreenPartyTournamentPlayer.UpdatePartyTournament;
@@ -115,7 +90,7 @@ begin
   SetLength(TMP_PlayersName, CountPlayer + 2);
 
   for I := 0 to CountPlayer + 1 do
-    TMP_PlayersName[I] := Button[I].Text[0].Text;
+    TMP_PlayersName[I] := Self.ButtonByName('ButtonPlayer'+IntToStr(I + 1)).Text[0].Text;
 
   // random
   for I:= 0 to CountPlayer + 1 do
@@ -243,40 +218,11 @@ var
   I: integer;
 begin
   inherited Create;
-
-  LoadFromTheme(Theme.PartyTournamentPlayer);
-
-  Theme.PartyTournamentPlayer.SelectPlayers.oneItemOnly := true;
-  Theme.PartyTournamentPlayer.SelectPlayers.showArrows := true;
-  SelectPlayers := AddSelectSlide(Theme.PartyTournamentPlayer.SelectPlayers, CountPlayer, ITournamentPlayers);
-  for I := 0 to High(Theme.PartyTournamentPlayer.SelectMicrophones) do //only two players sing at the same time
-  begin
-    Theme.PartyTournamentPlayer.SelectMicrophones[I].Text := ULanguage.Language.Translate('C_MICROPHONE') + ' ' + IntToStr(I + 1);
-    Self.AddMicrophone(I, Theme.PartyTournamentPlayer.SelectMicrophones[I], Theme.PartyTournamentPlayer.MicrophonesTexts[I]);
-  end;
-
-  AddButton(Theme.PartyTournamentPlayer.Player1Name);
-  AddButton(Theme.PartyTournamentPlayer.Player2Name);
-  AddButton(Theme.PartyTournamentPlayer.Player3Name);
-  AddButton(Theme.PartyTournamentPlayer.Player4Name);
-
-  AddButton(Theme.PartyTournamentPlayer.Player5Name);
-  AddButton(Theme.PartyTournamentPlayer.Player6Name);
-  AddButton(Theme.PartyTournamentPlayer.Player7Name);
-  AddButton(Theme.PartyTournamentPlayer.Player8Name);
-
-  AddButton(Theme.PartyTournamentPlayer.Player9Name);
-  AddButton(Theme.PartyTournamentPlayer.Player10Name);
-  AddButton(Theme.PartyTournamentPlayer.Player11Name);
-  AddButton(Theme.PartyTournamentPlayer.Player12Name);
-
-  AddButton(Theme.PartyTournamentPlayer.Player13Name);
-  AddButton(Theme.PartyTournamentPlayer.Player14Name);
-  AddButton(Theme.PartyTournamentPlayer.Player15Name);
-  AddButton(Theme.PartyTournamentPlayer.Player16Name);
-
-  Interaction := 0;
-
+  Self.LoadScreen('PartyTournamentPlayer');
+  Self.BindSelect('SelectPlayers', CountPlayer, ITournamentPlayers);
+  Self.BindMicrophones(2); //only two players sing at the same time
+  for I := 1 to 2 do
+    Self.SelectByName('SelectMicrophone'+IntToStr(I)).Text.Text := ULanguage.Language.Translate('C_MICROPHONE')+' '+IntToStr(I);
 end;
 
 procedure TScreenPartyTournamentPlayer.OnShow;
@@ -289,9 +235,9 @@ begin
 
   // Templates for Names Mod
   for I := 0 to 5 do
-    Button[I].Text[0].Text := Ini.Name[I];
+    Self.ButtonByName('ButtonPlayer'+IntToStr(I + 1)).Text[0].Text := Ini.Name[I];
 
-  Self.AssignMicrophones(Length(Theme.PartyTournamentPlayer.SelectMicrophones));
+  Self.AssignMicrophones(2);
   UpdateInterface;
 
 end;

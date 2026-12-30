@@ -39,8 +39,7 @@ uses
   UMusic,
   ULog,
   USong,
-  UTexture,
-  UThemes;
+  UTexture;
 
 type
   TScreenMain = class(TMenu)
@@ -50,10 +49,8 @@ type
       function Draw: boolean; override;
       procedure OnShow; override;
       procedure ReloadSongs(ScreenReturn: boolean = true);
-      procedure SetInteraction(Num: integer); override;
     private
       ReturnToSongScreenAfterLoadSongs: boolean;
-      TextDescription, TextDescriptionLong, TextProgressSongs: integer;
       function CheckSongs(): boolean;
   end;
 
@@ -93,14 +90,17 @@ begin
         Result := false;
       SDLK_RETURN:
         begin
-          if (Interaction < 3) and (not Assigned(UGraphic.ScreenSong)) then //loaded in draw, but a fast interaction can finish here in crash
+          if //loaded in draw, but a fast interaction can finish here in crash
+            (not Assigned(UGraphic.ScreenSong))
+            and (Self.IsSelected('ButtonSolo') or Self.IsSelected('ButtonMulti') or Self.IsSelected('ButtonJukebox'))
+          then
             UGraphic.ScreenSong := TScreenSong.Create();
 
           //reset
           Party.bPartyGame := false;
           Screen := nil;
-          case Interaction of
-            0: //solo
+          case Self.InteractionName of
+            'ButtonSolo':
             begin
               if Self.CheckSongs() then
               begin
@@ -115,7 +115,7 @@ begin
                 Screen := @UGraphic.ScreenSong;
               end;
             end;
-            1: //party
+            'ButtonMulti':
             begin
               if Self.CheckSongs() then
               begin
@@ -126,7 +126,7 @@ begin
                 Screen := @UGraphic.ScreenPartyOptions;
               end
             end;
-            2: //jukebox
+            'ButtonJukebox':
             begin
               if Self.CheckSongs() then
               begin
@@ -139,14 +139,14 @@ begin
                   UGraphic.ScreenPopupError.ShowPopup(ULanguage.Language.Translate('PARTY_MODE_JUKEBOX_NO_SONGS'));
               end;
             end;
-            3: //about
+            'ButtonAbout':
             begin
               if not Assigned(UGraphic.ScreenAbout) then //load the screens only the first time
                 UGraphic.ScreenAbout := TScreenAbout.Create();
 
               Screen := @UGraphic.ScreenAbout;
             end;
-            4: //stats
+            'ButtonStats':
             begin
               if not Assigned(UGraphic.ScreenStatMain) then //load the screens only the first time
                 UGraphic.ScreenStatMain := TScreenStatMain.Create();
@@ -154,14 +154,14 @@ begin
               if Self.CheckSongs() then
                 Screen := @UGraphic.ScreenStatMain;
             end;
-            5: //options
+            'ButtonOptions':
             begin
               if not Assigned(UGraphic.ScreenOptions) then //load the screens only the first time
                 UGraphic.ScreenOptions := TScreenOptions.Create();
 
               Screen := @UGraphic.ScreenOptions;
             end;
-            6: //exit
+            'ButtonExit':
               Result := false;
           end;
           if Result and Assigned(Screen) then
@@ -184,29 +184,7 @@ end;
 constructor TScreenMain.Create();
 begin
   inherited Create();
-{**
- * Attention ^^:
- * New Creation Order needed because of LoadFromTheme
- * At First Custom Texts and Statics
- * Then LoadFromTheme
- * after LoadFromTheme the Buttons and Selects
- *}
-  TextDescription := AddText(Theme.Main.TextDescription);
-  TextDescriptionLong := AddText(Theme.Main.TextDescriptionLong);
-  TextProgressSongs := AddText(Theme.Main.ProgressSongsText);
-
-  LoadFromTheme(Theme.Main);
-
-  AddButton(Theme.Main.ButtonSolo);
-  AddButton(Theme.Main.ButtonMulti);
-  AddButton(Theme.Main.ButtonJukebox);
-
-  AddButton(Theme.Main.ButtonAbout);
-  AddButton(Theme.Main.ButtonStat);
-  AddButton(Theme.Main.ButtonOptions);
-  AddButton(Theme.Main.ButtonExit);
-
-  Interaction := 0;
+  Self.LoadScreen('Main');
   Self.ReturnToSongScreenAfterLoadSongs := false;
 end;
 
@@ -218,8 +196,8 @@ begin
   Result := true;
   ProgressSong := USongs.Songs.GetLoadProgress();
   if not ProgressSong.Finished then //while song loading show progress
-    Self.Text[Self.TextProgressSongs].Text := ProgressSong.Folder+': '+IntToStr(ProgressSong.Total)+'\n\n'+ProgressSong.FolderProcessed
-  else if not Self.Text[Self.TextDescriptionLong].Visible then //after finish song loading, return to normal mode and close popup
+    Self.TextByName('TextProgressSongs').Text := ProgressSong.Folder+': '+IntToStr(ProgressSong.Total)+'\n\n'+ProgressSong.FolderProcessed
+  else if Self.TextByName('TextProgressSongs').Visible then //after finish song loading, return to normal mode and close popup
   begin
     if Self.ReturnToSongScreenAfterLoadSongs then
     begin
@@ -230,8 +208,7 @@ begin
         Self.FadeTo(@UGraphic.ScreenSong);
       end;
     end;
-    Self.Text[Self.TextDescriptionLong].Visible := true;
-    Self.Text[Self.TextProgressSongs].Visible := false;
+    Self.TextByName('TextProgressSongs').Visible := false;
     if ProgressSong.Total > 0 then
       UGraphic.ScreenPopupError.Visible := false;
   end;
@@ -240,8 +217,7 @@ end;
 procedure TScreenMain.OnShow;
 begin
   inherited;
-  Self.Text[Self.TextProgressSongs].Visible := true;
-  Self.Text[Self.TextDescriptionLong].Visible := false;
+  Self.TextByName('TextProgressSongs').Visible := true;
   SoundLib.StartBgMusic;
 
  {**
@@ -250,13 +226,6 @@ begin
   *}
   Party.Clear;
 
-end;
-
-procedure TScreenMain.SetInteraction(Num: integer);
-begin
-  inherited SetInteraction(Num);
-  Text[TextDescription].Text     := Theme.Main.Description[Interaction];
-  Text[TextDescriptionLong].Text := Theme.Main.DescriptionLong[Interaction];
 end;
 
 function TScreenMain.CheckSongs(): boolean;

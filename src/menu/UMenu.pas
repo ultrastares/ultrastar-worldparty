@@ -55,6 +55,7 @@ type
     protected
 
       Interactions:     array of TInteract;
+      UnboundSelectData: integer; // value of the selects of the theme not bound to any variable
       SelInteraction:   integer;
 
       Button:           array of TButton;
@@ -64,6 +65,11 @@ type
       procedure SetRangeVisibilityStatic(const Visibility: boolean; const StaticRange: array of integer);
       procedure SetRangeVisibilityText(const Visibility: boolean; const TextRange: array of integer);
       procedure TransferMouseCords(var X, Y: integer);
+      function GetElementName(const Index: integer): string;
+      function InteractionByName(const Name: string): integer;
+      function ElementByName(const Name: string): integer;
+      function GetInteractionName(): string;
+      procedure SetInteractionName(const Name: string);
     public
       Background:       TMenuBackground;
       Text:        array of TText;
@@ -88,9 +94,20 @@ type
       procedure SetInteraction(Num: integer); virtual;
       procedure DelInteraction(Num: integer);
       property Interaction: integer read SelInteraction write SetInteraction;
+      property InteractionName: string read GetInteractionName write SetInteractionName; // name in the theme of the selected element
 
       // procedure load bg, texts and statics from themebasic
       procedure LoadFromTheme(const ThemeBasic: TThemeBasic);
+
+      // load all elements of the screen from the theme and access to them by name
+      procedure LoadScreen(const Name: string);
+      procedure BindSelect(const Name: string; var Data: integer; const Values: array of UTF8String; Prefix: string = '');
+      function IsSelected(const Name: string): boolean;
+      function ChangeSelect(const Increase: boolean): boolean;
+      function TextByName(const Name: string): TText;
+      function StaticByName(const Name: string): TStatic;
+      function ButtonByName(const Name: string): TButton;
+      function SelectByName(const Name: string): TSelectSlide;
 
       // background
       procedure AddBackground(ThemedSettings: TThemeBackground);
@@ -137,7 +154,8 @@ type
         const Caption: UTF8String; var Data: integer): integer; overload;
       procedure AddSelectSlideOption(const AddText: UTF8String; Prefix: string = ''); overload;
       procedure AddSelectSlideOption(SelectNo: cardinal; const AddText: UTF8String; Prefix: string = ''); overload;
-      procedure UpdateSelectSlideOptions(ThemeSelectSlide: TThemeSelectSlide; SelectNum: integer; const Values: array of UTF8String; var Data: integer; Prefix: string = '');
+      procedure UpdateSelectSlideOptions(ThemeSelectSlide: TThemeSelectSlide; SelectNum: integer; const Values: array of UTF8String; var Data: integer; Prefix: string = ''); overload;
+      procedure UpdateSelectSlideOptions(SelectNum: integer; const Values: array of UTF8String; var Data: integer; Prefix: string = ''); overload;
 
 //      function AddWidget(X, Y : UInt16; WidgetSrc : PSDL_Surface): Int16;
 //      procedure ClearWidgets(MinNumber : Int16);
@@ -369,10 +387,23 @@ procedure TMenu.SetInteraction(Num: integer);
     end;
   end;
 
+var
+  Description: UTF8String;
+  I: integer;
 begin
   Select(false);
   SelInteraction := Num;
   Select(true);
+
+  // description of the selected button, if it has one and the screen has where to show it
+  if (Num < 0) or (Interactions[Num].Typ <> iButton) then
+    Exit;
+
+  Description := Button[Interactions[Num].Num].Description;
+  if Description <> '' then
+    for I := 0 to High(Text) do
+      if SameText(Text[I].Name, 'TextDescription') then
+        Text[I].Text := Description;
 end;
 
 { Load background, statics and texts from ThemeBasic }
@@ -389,6 +420,177 @@ begin
 
   for I := 0 to High(ThemeBasic.Text) do
     AddText(ThemeBasic.Text[I]);
+end;
+
+{ Create all elements that the theme has for this screen, in the same order. Their names start with their type: Static, Text, Button or Select }
+procedure TMenu.LoadScreen(const Name: string);
+var
+  Elements: TStringList;
+  Element: string;
+  ThemeBackground: TThemeBackground;
+  ThemeStatic: TThemeStatic;
+  ThemeText: TThemeText;
+  ThemeButton: TThemeButton;
+  ThemeSelect: TThemeSelectSlide;
+begin
+  UThemes.Theme.ThemeLoadBackground(ThemeBackground, Name);
+  Self.AddBackground(ThemeBackground);
+  Elements := TStringList.Create();
+  try
+    UThemes.Theme.GetElements(Name, Elements);
+    for Element in Elements do
+      if StartsText('Static', Element) then
+      begin
+        UThemes.Theme.ThemeLoadStatic(ThemeStatic, Name+Element);
+        Self.AddStatic(ThemeStatic);
+        Self.Statics[High(Self.Statics)].Name := Element;
+        Self.Statics[High(Self.Statics)].ColorName := ThemeStatic.Color;
+      end
+      else if StartsText('Text', Element) then
+      begin
+        UThemes.Theme.ThemeLoadText(ThemeText, Name+Element);
+        Self.AddText(ThemeText);
+        Self.Text[High(Self.Text)].Name := Element;
+      end
+      else if StartsText('Button', Element) then
+      begin
+        UThemes.Theme.ThemeLoadButton(ThemeButton, Name+Element);
+        Self.AddButton(ThemeButton);
+        Self.Button[High(Self.Button)].Name := Element;
+      end
+      else if StartsText('Select', Element) then
+      begin
+        UThemes.Theme.ThemeLoadSelectSlide(ThemeSelect, Name+Element);
+        Self.AddSelectSlide(ThemeSelect, Self.UnboundSelectData, []);
+        Self.SelectsS[High(Self.SelectsS)].Name := Element;
+        Self.SelectsS[High(Self.SelectsS)].Visible := false; //until it has a variable and values in BindSelect
+      end;
+  finally
+    Elements.Free();
+  end;
+  if Length(Self.Interactions) > 0 then
+    Self.Interaction := 0; //again when everything is loaded, to show the description of the first button
+end;
+
+{ Set the variable to edit and the values of a select loaded from the theme. It can be called again to change them }
+procedure TMenu.BindSelect(const Name: string; var Data: integer; const Values: array of UTF8String; Prefix: string = '');
+var
+  I: integer;
+begin
+  I := Self.InteractionByName(Name);
+  if I = -1 then
+  begin
+    ULog.Log.LogError('Select '+Name+' not found in the theme', Self.ClassName);
+    Exit;
+  end;
+
+  I := Self.Interactions[I].Num;
+  Self.UpdateSelectSlideOptions(I, Values, Data, Prefix);
+  Self.SelectsS[I].Visible := true;
+end;
+
+{ Name in the theme of the button or select of an interaction, empty if there is none }
+function TMenu.GetElementName(const Index: integer): string;
+begin
+  Result := '';
+  if (Index < 0) or (Index > High(Self.Interactions)) then
+    Exit;
+
+  case Self.Interactions[Index].Typ of
+    iButton: Result := Self.Button[Self.Interactions[Index].Num].Name;
+    iSelectS: Result := Self.SelectsS[Self.Interactions[Index].Num].Name;
+  end;
+end;
+
+function TMenu.GetInteractionName(): string;
+begin
+  Result := Self.GetElementName(Self.Interaction);
+end;
+
+{ Position in Interactions of a button or select loaded from the theme or -1 if it doesn't exist }
+function TMenu.InteractionByName(const Name: string): integer;
+begin
+  Result := High(Self.Interactions);
+  while (Result >= 0) and (not SameText(Self.GetElementName(Result), Name)) do
+    Dec(Result);
+end;
+
+{ Position in Button or SelectsS of an element loaded from the theme that is required by the screen }
+function TMenu.ElementByName(const Name: string): integer;
+begin
+  Result := Self.InteractionByName(Name);
+  if Result = -1 then
+    ULog.Log.LogCritical(Name+' not found in the theme', Self.ClassName); //it closes the game
+
+  Result := Self.Interactions[Result].Num;
+end;
+
+{ Select a button or select by its name }
+procedure TMenu.SetInteractionName(const Name: string);
+var
+  I: integer;
+begin
+  I := Self.InteractionByName(Name);
+  if I <> -1 then
+    Self.Interaction := I;
+end;
+
+{ Check if the current interaction is the button or select with this name }
+function TMenu.IsSelected(const Name: string): boolean;
+begin
+  Result := SameText(Self.InteractionName, Name);
+end;
+
+{ If the current interaction is a select, change its value with the option sound. Otherwise do nothing and return false }
+function TMenu.ChangeSelect(const Increase: boolean): boolean;
+begin
+  Result := (Self.Interaction >= 0) and (Self.Interactions[Self.Interaction].Typ = iSelectS);
+  if not Result then
+    Exit;
+
+  UMusic.AudioPlayback.PlaySound(UMusic.SoundLib.Option);
+  if Increase then
+    Self.InteractInc()
+  else
+    Self.InteractDec();
+end;
+
+function TMenu.ButtonByName(const Name: string): TButton;
+begin
+  Result := Self.Button[Self.ElementByName(Name)];
+end;
+
+function TMenu.SelectByName(const Name: string): TSelectSlide;
+begin
+  Result := Self.SelectsS[Self.ElementByName(Name)];
+end;
+
+function TMenu.StaticByName(const Name: string): TStatic;
+var
+  I: integer;
+begin
+  for I := 0 to High(Self.Statics) do
+    if SameText(Self.Statics[I].Name, Name) then
+      Exit(Self.Statics[I]);
+
+  Result := nil;
+  ULog.Log.LogCritical(Name+' not found in the theme', Self.ClassName); //it closes the game
+end;
+
+{ Get a text loaded from the theme. If it doesn't exist, a hidden one is created to be able to use it without checks }
+function TMenu.TextByName(const Name: string): TText;
+var
+  I: integer;
+begin
+  for I := 0 to High(Self.Text) do
+    if SameText(Self.Text[I].Name, Name) then
+      Exit(Self.Text[I]);
+
+  ULog.Log.LogError('Text '+Name+' not found in the theme', Self.ClassName);
+  I := Self.AddText(0, 0, '');
+  Result := Self.Text[I];
+  Result.Name := Name;
+  Result.Visible := false;
 end;
 
 procedure TMenu.AddBackground(ThemedSettings: TThemeBackground);
@@ -769,6 +971,7 @@ begin
 
   //Button Visibility
   Button[Result].Visible := ThemeButton.Visible;
+  Button[Result].Description := ThemeButton.Description;
 
   //Some Things from ButtonFading
   Button[Result].SelectH := ThemeButton.SelectH;
@@ -1462,11 +1665,17 @@ end;
 procedure TMenu.AddSelectSlideOption(SelectNo: cardinal; const AddText: UTF8String; Prefix: string = '');
 var
   SO: integer;
+  Key, Option: UTF8String;
 begin
   SO := Length(SelectsS[SelectNo].TextOptT);
 
   SetLength(SelectsS[SelectNo].TextOptT, SO + 1);
-  SelectsS[SelectNo].TextOptT[SO] := ULanguage.Language.Translate(IfThen(Prefix <> '', ReplaceStr(Prefix+AddText, ' ', '_'), AddText));
+  Key := IfThen(Prefix <> '', ReplaceStr(Prefix+AddText, ' ', '_'), AddText);
+  Option := ULanguage.Language.Translate(Key);
+  if (Prefix <> '') and (Option = Key) then //values without translation, like 10%
+    Option := AddText;
+
+  SelectsS[SelectNo].TextOptT[SO] := Option;
 {
   SelectsS[S].SelectedOption := SelectsS[S].SelectOptInt; // refresh
 
@@ -1476,6 +1685,11 @@ begin
 end;
 
 procedure TMenu.UpdateSelectSlideOptions(ThemeSelectSlide: TThemeSelectSlide; SelectNum: integer; const Values: array of UTF8String; var Data: integer; Prefix: string = '');
+begin
+  Self.UpdateSelectSlideOptions(SelectNum, Values, Data, Prefix);
+end;
+
+procedure TMenu.UpdateSelectSlideOptions(SelectNum: integer; const Values: array of UTF8String; var Data: integer; Prefix: string = '');
 var
   SO: integer;
 begin

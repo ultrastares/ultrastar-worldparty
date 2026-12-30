@@ -35,12 +35,10 @@ uses
 type
   TScreenPartyOptions = class(TMenu)
     private
-      Mode, ButtonChallenge, ButtonClassic, ButtonTournament: integer;
+      Mode: integer;
       PlayList: integer;
       PlayListItems: integer;
       PlayListItemsStrings: array of UTF8String;
-      SelectPlayList: integer;
-      SelectPlayListItems: integer;
       procedure SetPlaylistsItems(); //sets playlist and playlist items slider
     public
       constructor Create(); override;
@@ -77,11 +75,13 @@ uses
 function TScreenPartyOptions.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean;
 begin
   Result := true;
-  
-  if (Interaction = ButtonChallenge)   then Self.Mode := 0;
-  if (Interaction = ButtonClassic)     then Self.Mode := 1;
-  if (Interaction = ButtonTournament)  then Self.Mode := 2;
-   
+
+  case Self.InteractionName of
+    'ButtonChallenge': Self.Mode := 0;
+    'ButtonClassic': Self.Mode := 1;
+    'ButtonTournament': Self.Mode := 2;
+  end;
+
   if (PressedDown) then
   begin // Key Down
     // check special keys
@@ -159,14 +159,9 @@ begin
   Self.PlayList := 0;
   Self.PlayListItems := 0;
   Self.Mode := 0;
-  Self.LoadFromTheme(UThemes.Theme.PartyOptions);
-  
-  ButtonChallenge  := Self.AddButton(UThemes.Theme.PartyOptions.ButtonChallenge);
-  ButtonClassic    := Self.AddButton(UThemes.Theme.PartyOptions.ButtonClassic);
-  ButtonTournament := Self.AddButton(UThemes.Theme.PartyOptions.ButtonTournament);
-   
-  Self.AddSelectSlide(UThemes.Theme.PartyOptions.SelectLevel, UIni.Ini.Difficulty, UThemes.Theme.ILevel);
-  Self.SelectPlayList := Self.AddSelectSlide(UThemes.Theme.PartyOptions.SelectPlayList, Self.PlayList, [
+  Self.LoadScreen('PartyOptions');
+  Self.BindSelect('SelectLevel', UIni.Ini.Difficulty, UThemes.Theme.ILevel);
+  Self.BindSelect('SelectPlayList', Self.PlayList, [
     ULanguage.Language.Translate('PARTY_PLAYLIST_ALL'),
     ULanguage.Language.Translate('PARTY_PLAYLIST_PLAYLIST'),
     ULanguage.Language.Translate('OPTION_VALUE_EDITION'),
@@ -178,21 +173,15 @@ begin
     ULanguage.Language.Translate('OPTION_VALUE_YEAR'),
     ULanguage.Language.Translate('OPTION_VALUE_DECADE')
   ]);
-  Self.SelectPlayListItems := Self.AddSelectSlide(UThemes.Theme.PartyOptions.SelectPlayListItems, Self.PlayListItems, Self.PlayListItemsStrings);
 end;
 
 procedure TScreenPartyOptions.SetPlaylistsItems();
 var
   I, J: integer;
 begin
-  Self.SelectsS[Self.SelectPlayList].Visible := true;
-  Self.SelectsS[Self.SelectPlayListItems].Visible := true;
   case Self.Playlist of
     0: //all
-      begin
         UGraphic.ScreenSong.Refresh(UIni.Ini.Sorting, false);
-        Self.SelectsS[Self.SelectPlayListItems].Visible := false;
-      end;
     1: //playlist
       begin
         UGraphic.ScreenSong.Refresh(UIni.Ini.Sorting, false);
@@ -218,7 +207,8 @@ begin
           Self.PlayListItemsStrings[J] := USongs.CatSongs.Song[I].Artist+' ('+IntToStr(USongs.CatSongs.Song[I].CatNumber)+')';
         end;
   end;
-  Self.UpdateSelectSlideOptions(UThemes.Theme.PartyOptions.SelectPlayListItems, Self.SelectPlayListItems, Self.PlayListItemsStrings, Self.PlayListItems);
+  Self.BindSelect('SelectPlayListItems', Self.PlayListItems, Self.PlayListItemsStrings);
+  Self.SelectByName('SelectPlayListItems').Visible := Self.Playlist > 0;
 end;
 
 procedure TScreenPartyOptions.OnShow();

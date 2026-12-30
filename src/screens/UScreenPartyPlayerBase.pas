@@ -30,22 +30,20 @@ interface
 {$I switches.inc}
 
 uses
-  UMenu,
-  UThemes;
+  UMenu;
 
 type
   { Common part of the party screens to choose the microphone of each team or singer }
   TScreenPartyPlayerBase = class(TMenu)
     private
       MicrophoneOptions: array[0..2] of integer; //selected option of each slide
-      MicrophoneTexts: array[0..2] of integer; //channel and device of each microphone
       Microphones: array[0..2] of integer; //selected microphones, 0 is without microphone
-      MicrophoneThemes: array[0..2] of TThemeSelectSlide;
+      MicrophoneSlides: integer; //number of slides in the screen
       MicrophonesCount: integer;
       procedure UpdateMicrophones();
     protected
-      MicrophoneSelects: array[0..2] of integer;
-      procedure AddMicrophone(Position: integer; ThemeSelect: TThemeSelectSlide; ThemeText: TThemeText);
+      { Prepare the slides SelectMicrophoneN of the theme, each one with a text TextMicrophoneN for its channel and device }
+      procedure BindMicrophones(Count: integer);
       { Show the microphones of the given number of singers and select a free one for those that don't have any }
       procedure AssignMicrophones(Count: integer);
       { Update the microphones if the current interaction is one of them }
@@ -64,11 +62,13 @@ uses
   UParty,
   URecord;
 
-procedure TScreenPartyPlayerBase.AddMicrophone(Position: integer; ThemeSelect: TThemeSelectSlide; ThemeText: TThemeText);
+procedure TScreenPartyPlayerBase.BindMicrophones(Count: integer);
+var
+  I: integer;
 begin
-  Self.MicrophoneThemes[Position] := ThemeSelect;
-  Self.MicrophoneSelects[Position] := Self.AddSelectSlide(ThemeSelect, Self.MicrophoneOptions[Position], ['']);
-  Self.MicrophoneTexts[Position] := Self.AddText(ThemeText);
+  Self.MicrophoneSlides := Count;
+  for I := 0 to Count - 1 do
+    Self.BindSelect('SelectMicrophone'+IntToStr(I + 1), Self.MicrophoneOptions[I], ['']);
 end;
 
 procedure TScreenPartyPlayerBase.AssignMicrophones(Count: integer);
@@ -117,20 +117,16 @@ begin
       if FreeMicrophones[J] = Self.Microphones[I] then
         Self.MicrophoneOptions[I] := J + 1;
     end;
-    Self.UpdateSelectSlideOptions(Self.MicrophoneThemes[I], Self.MicrophoneSelects[I], Options, Self.MicrophoneOptions[I]);
-    Self.SelectsS[Self.MicrophoneSelects[I]].SetSelect(
-      (Self.Interactions[Self.Interaction].Typ = iSelectS)
-      and (Self.Interactions[Self.Interaction].Num = Self.MicrophoneSelects[I])
-    );
-    Self.Text[Self.MicrophoneTexts[I]].Text := URecord.AudioInputProcessor.GetMicrophoneDescription(Self.Microphones[I]);
+    Self.BindSelect('SelectMicrophone'+IntToStr(I + 1), Self.MicrophoneOptions[I], Options);
+    Self.SelectByName('SelectMicrophone'+IntToStr(I + 1)).SetSelect(Self.IsSelected('SelectMicrophone'+IntToStr(I + 1)));
+    Self.TextByName('TextMicrophone'+IntToStr(I + 1)).Text := URecord.AudioInputProcessor.GetMicrophoneDescription(Self.Microphones[I]);
   end;
 
-  for I := 0 to High(Self.MicrophoneSelects) do
-    if Self.MicrophoneSelects[I] > 0 then //0 is always other slide, so this one was not added
-    begin
-      Self.SelectsS[Self.MicrophoneSelects[I]].Visible := I < Self.MicrophonesCount;
-      Self.Text[Self.MicrophoneTexts[I]].Visible := I < Self.MicrophonesCount;
-    end;
+  for I := 0 to Self.MicrophoneSlides - 1 do
+  begin
+    Self.SelectByName('SelectMicrophone'+IntToStr(I + 1)).Visible := I < Self.MicrophonesCount;
+    Self.TextByName('TextMicrophone'+IntToStr(I + 1)).Visible := I < Self.MicrophonesCount;
+  end;
 end;
 
 procedure TScreenPartyPlayerBase.ChangeMicrophone();
@@ -138,11 +134,8 @@ var
   I: integer;
   FreeMicrophones: TIntegerDynArray;
 begin
-  if Self.Interactions[Self.Interaction].Typ <> iSelectS then
-    Exit;
-
   for I := 0 to Self.MicrophonesCount - 1 do
-    if Self.Interactions[Self.Interaction].Num = Self.MicrophoneSelects[I] then
+    if Self.IsSelected('SelectMicrophone'+IntToStr(I + 1)) then
     begin
       FreeMicrophones := URecord.AudioInputProcessor.GetFreeMicrophones(Self.Microphones, I);
       if Self.MicrophoneOptions[I] = 0 then
