@@ -97,14 +97,15 @@ end;
 procedure AddFontFallbacks(FontIni: TMemIniFile; Font: TFont);
 var
   FallbackFont: IPath;
-  IdentName: string;
+  IdentNames: TStringList;
   I: Integer;
 begin
-  // evaluate the ini-file's 'Fallbacks' section
-  for I := 1 to 10 do
+  // evaluate all entries of the ini-file's 'Fallbacks' section, in the order of the file
+  IdentNames := TStringList.Create();
+  FontIni.ReadSection('Fallbacks', IdentNames);
+  for I := 0 to IdentNames.Count - 1 do
   begin
-    IdentName := 'File' + IntToStr(I);
-    FallbackFont := FindFontFile(FontIni.ReadString('Fallbacks', IdentName, ''));
+    FallbackFont := FindFontFile(FontIni.ReadString('Fallbacks', IdentNames[I], ''));
     if (FallbackFont.Equals(PATH_NONE)) then
       Continue;
     try
@@ -114,6 +115,7 @@ begin
         Log.LogError('Setting font fallback ''' + FallbackFont.ToNative() + ''' failed: ' + E.Message);
     end;
   end;
+  IdentNames.Free();
 end;
 
 const
