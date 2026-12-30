@@ -44,7 +44,7 @@ type
     (bgtNone, bgtColor, bgtTexture, bgtVideo, bgtFade, bgtAuto);
 
 const
-  DefaultTheme = 'Argon';
+  DefaultTheme = 'Xenon';
   BGT_Names: array [TBackgroundType] of string =
     ('none', 'color', 'texture', 'video', 'fade', 'auto');
 
