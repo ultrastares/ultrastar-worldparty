@@ -81,7 +81,6 @@ type
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean; override;
       procedure OnShow; override;
 
-      procedure SetAnimationProgress(Progress: real); override;
       procedure TeamColorButton(K: integer; Interact: integer);
 
   end;
@@ -542,14 +541,6 @@ begin
   for I := 0 to 15 do
     InteractPrev;
 
-end;
-
-procedure TScreenPartyPlayer.SetAnimationProgress(Progress: real);
-// var
-//   I:    integer;
-begin
-  {for I := 0 to high(Button) do
-    Button[I].Texture.ScaleW := Progress;   }
 end;
 
 end.

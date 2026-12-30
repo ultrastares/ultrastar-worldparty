@@ -45,7 +45,6 @@ type
     public
       constructor Create; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean; override;
-      procedure SetAnimationProgress(Progress: real); override;
     private
       TextOverview: integer;
   end;
@@ -119,11 +118,4 @@ begin
   Interaction := 0;
 end;
 
-procedure TScreenDevelopers.SetAnimationProgress(Progress: real);
-var
-  I: integer;
-begin
-  for I := 0 to high(Button) do
-    Button[I].Texture.ScaleW := Progress;
-end;
 end.

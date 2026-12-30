@@ -162,7 +162,6 @@ type
 
       procedure OnWindowResized(); virtual;
 
-      procedure SetAnimationProgress(Progress: real); virtual;
 
       function IsSelectable(Int: cardinal): boolean;
 
@@ -1712,11 +1711,6 @@ begin
         end;
     end;
   end;
-end;
-
-procedure TMenu.SetAnimationProgress(Progress: real);
-begin
-  // nothing
 end;
 
 { Set visibility of related statics and his respective texts }

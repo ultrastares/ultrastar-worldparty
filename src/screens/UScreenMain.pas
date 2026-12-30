@@ -51,7 +51,6 @@ type
       procedure OnShow; override;
       procedure ReloadSongs(ScreenReturn: boolean = true);
       procedure SetInteraction(Num: integer); override;
-      procedure SetAnimationProgress(Progress: real); override;
     private
       ReturnToSongScreenAfterLoadSongs: boolean;
       TextDescription, TextDescriptionLong, TextProgressSongs: integer;
@@ -258,12 +257,6 @@ begin
   inherited SetInteraction(Num);
   Text[TextDescription].Text     := Theme.Main.Description[Interaction];
   Text[TextDescriptionLong].Text := Theme.Main.DescriptionLong[Interaction];
-end;
-
-procedure TScreenMain.SetAnimationProgress(Progress: real);
-begin
-  Statics[0].Texture.ScaleW := Progress;
-  Statics[0].Texture.ScaleH := Progress;
 end;
 
 function TScreenMain.CheckSongs(): boolean;

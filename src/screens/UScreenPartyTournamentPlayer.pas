@@ -74,7 +74,6 @@ type
       constructor Create; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean; override;
       procedure OnShow; override;
-      procedure SetAnimationProgress(Progress: real); override;
   end;
 
 const
@@ -295,14 +294,6 @@ begin
   Self.AssignMicrophones(Length(Theme.PartyTournamentPlayer.SelectMicrophones));
   UpdateInterface;
 
-end;
-
-procedure TScreenPartyTournamentPlayer.SetAnimationProgress(Progress: real);
-// var
-//   I:    integer;
-begin
-  {for I := 0 to high(Button) do
-    Button[I].Texture.ScaleW := Progress;   }
 end;
 
 end.

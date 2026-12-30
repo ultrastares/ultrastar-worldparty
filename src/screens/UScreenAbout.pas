@@ -48,7 +48,6 @@ type
       constructor Create; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean; override;
       procedure OnShow; override;
-      procedure SetAnimationProgress(Progress: real); override;
   end;
 
 implementation
@@ -136,16 +135,6 @@ begin
   inherited;
   if not Assigned(UGraphic.ScreenDevelopers) then //load the screen only the first time
     UGraphic.ScreenDevelopers := TScreenDevelopers.Create();
-end;
-
-procedure TScreenAbout.SetAnimationProgress(Progress: real);
-var
-  I: integer;
-begin
-  for I := 0 to high(Button) do
-    Button[I].Texture.ScaleW := Progress;
-	  Statics[0].Texture.ScaleW := Progress;
-  Statics[0].Texture.ScaleH := Progress;
 end;
 
 end.
