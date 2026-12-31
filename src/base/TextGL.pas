@@ -97,14 +97,15 @@ end;
 procedure AddFontFallbacks(FontIni: TMemIniFile; Font: TFont);
 var
   FallbackFont: IPath;
-  IdentName: string;
+  IdentNames: TStringList;
   I: Integer;
 begin
-  // evaluate the ini-file's 'Fallbacks' section
-  for I := 1 to 10 do
+  // evaluate all entries of the ini-file's 'Fallbacks' section, in the order of the file
+  IdentNames := TStringList.Create();
+  FontIni.ReadSection('Fallbacks', IdentNames);
+  for I := 0 to IdentNames.Count - 1 do
   begin
-    IdentName := 'File' + IntToStr(I);
-    FallbackFont := FindFontFile(FontIni.ReadString('Fallbacks', IdentName, ''));
+    FallbackFont := FindFontFile(FontIni.ReadString('Fallbacks', IdentNames[I], ''));
     if (FallbackFont.Equals(PATH_NONE)) then
       Continue;
     try
@@ -114,6 +115,7 @@ begin
         Log.LogError('Setting font fallback ''' + FallbackFont.ToNative() + ''' failed: ' + E.Message);
     end;
   end;
+  IdentNames.Free();
 end;
 
 const
@@ -188,7 +190,6 @@ begin
       end;
 
       Fonts[I].Font.GlyphSpacing := FontIni.ReadFloat(SectionName, 'GlyphSpacing', 0.0);
-      Fonts[I].Font.LineSpacing := FontIni.ReadFloat(SectionName, 'LineSpacing', 1.0);
       Fonts[I].Font.Stretch := FontIni.ReadFloat(SectionName, 'Stretch', 1.0);
 
       AddFontFallbacks(FontIni, Fonts[I].Font);
@@ -245,7 +246,7 @@ begin
   SetFontZ(0);
   SetFontItalic(False);
   SetFontReflection(False, 0);
-  SetOutlineColor(0,0,0,1);
+  SetOutlineColor(0,0,0,-1);
 end;
 
 procedure SetFontPos(X, Y: real; NewLine: integer = 0);
@@ -253,7 +254,7 @@ begin
   Fonts[ActFont].X := X;
   Fonts[ActFont].Y := Y;
   if NewLine > 0 then
-    Fonts[ActFont].Y += NewLine * (Fonts[ActFont].Font.Height * 3) * Fonts[ActFont].Font.LineSpacing;
+    Fonts[ActFont].Y += NewLine * Fonts[ActFont].Font.Height;
 end;
 
 procedure SetFontZ(Z: real);

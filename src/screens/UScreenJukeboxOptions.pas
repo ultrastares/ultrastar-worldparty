@@ -58,10 +58,13 @@ uses
   UThemes;
 
 constructor TScreenJukeboxOptions.Create();
+const
+  SelectNames: array[0..9] of string = ('SelectModeProperty', 'SelectFont', 'SelectEffect', 'SelectTransparency', 'SelectLines', 'SelectProperty', 'SelectColor', 'SelectR', 'SelectG', 'SelectB');
+var
+  I: integer;
 begin
   Self.SelectMode := 1;
   Self.LoadFromTheme(UThemes.Theme.Jukebox);
-  //same position than parent
   Self.AddSelectSlide(UThemes.Theme.Jukebox.SongOptionsLyricPositionSlide, Self.SelectModeProperty, UIni.JukeboxOffsetLyric);
   Self.AddSelectSlide(UThemes.Theme.Jukebox.SongOptionsLyricFontSlide, Self.SelectFont, UIni.ILyricsFont, 'OPTION_VALUE_');
   Self.AddSelectSlide(UThemes.Theme.Jukebox.SongOptionsLyricEffectSlide, Self.SelectEffect, UIni.ILyricsEffect, 'OPTION_VALUE_');
@@ -72,14 +75,21 @@ begin
   Self.AddSelectSlide(UThemes.Theme.Jukebox.SelectR, Self.Red, UIni.IRed);
   Self.AddSelectSlide(UThemes.Theme.Jukebox.SelectG, Self.Green, UIni.IGreen);
   Self.AddSelectSlide(UThemes.Theme.Jukebox.SelectB, Self.Blue, UIni.IBlue);
-  Self.PointerStart := Self.AddStatic(UThemes.Theme.Jukebox.PointerR);
+  for I := 0 to High(SelectNames) do //same names than parent
+    Self.SelectsS[I].Name := SelectNames[I];
+
+  Self.AddStatic(UThemes.Theme.Jukebox.PointerR);
+  Self.Statics[High(Self.Statics)].Name := 'StaticPointerR';
   Self.AddStatic(UThemes.Theme.Jukebox.PointerG);
+  Self.Statics[High(Self.Statics)].Name := 'StaticPointerG';
   Self.AddStatic(UThemes.Theme.Jukebox.PointerB);
+  Self.Statics[High(Self.Statics)].Name := 'StaticPointerB';
   Self.AddStatic(UThemes.Theme.Jukebox.StaticSongOptionsBackground);
   Self.AddText(UThemes.Theme.Jukebox.SongOptionsVideoText);
   Self.AddText(UThemes.Theme.Jukebox.SongOptionsLyricText);
   Self.OptionClose := AddButton(UThemes.Theme.Jukebox.SongOptionsClose);
-  Self.Button[Self.OptionClose].Selectable:= false;
+  Self.Button[Self.OptionClose].Name := 'ButtonExit';
+  Self.Button[Self.OptionClose].Selectable := false;
   Self.Lyrics := UGraphic.ScreenJukebox.Lyrics;
   Self.SetModeValues();
   Self.SetValues();
@@ -94,7 +104,7 @@ begin
     Self.Button[Self.OptionClose].SetSelect(Self.InRegion(X, Y, Self.Button[Self.OptionClose].GetMouseOverArea())) //hover
   else if Self.InRegion(X, Y, Self.Button[Self.OptionClose].GetMouseOverArea()) then
   begin
-    Self.Interaction := 11;
+    Self.InteractionName := 'ButtonExit';
     Self.ParseInput(SDLK_RETURN, 0, true);
   end;
 end;
@@ -131,7 +141,7 @@ begin
       SDLK_RETURN:
         begin
           // close
-          if Self.Interaction = 11 then
+          if Self.IsSelected('ButtonExit') then
           begin
             UIni.Ini.Save();
             Visible := false;

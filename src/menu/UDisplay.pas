@@ -138,6 +138,9 @@ type
       { abort fading to the current screen, may be used in OnShow, or during fade process }
       procedure AbortScreenChange;
 
+      { loads the cursor textures of the current skin }
+      procedure LoadCursor;
+
       { draws software cursor }
       procedure DrawCursor;
 
@@ -163,9 +166,9 @@ const
   FADE_DURATION = 400;
   { constants for software cursor effects
     time in milliseconds }
-  CURSOR_FADE_IN_TIME = 500;      // seconds the fade in effect lasts
-  CURSOR_FADE_OUT_TIME = 2000;    // seconds the fade out effect lasts
-  CURSOR_AUTOHIDE_TIME = 5000;   // seconds until auto fade out starts if there is no mouse movement
+  CURSOR_FADE_IN_TIME = 600;      // seconds the fade in effect lasts
+  CURSOR_FADE_OUT_TIME = 1600;    // seconds the fade out effect lasts
+  CURSOR_AUTOHIDE_TIME = 1600;   // seconds until auto fade out starts if there is no mouse movement
 
 implementation
 
@@ -218,6 +221,13 @@ begin
   Cursor_Fade     := false;
   Cursor_Update   := false;
 
+  Self.LoadCursor();
+end;
+
+procedure TDisplay.LoadCursor;
+begin
+  UTexture.Texture.UnLoadTexture(Tex_Cursor_Unpressed);
+  UTexture.Texture.UnLoadTexture(Tex_Cursor_Pressed);
   Tex_Cursor_Unpressed := UTexture.Texture.LoadTexture('Cursor', TEXTURE_TYPE_TRANSPARENT, 0);
   Tex_Cursor_Pressed := UTexture.Texture.LoadTexture('Cursor_Pressed', TEXTURE_TYPE_TRANSPARENT, 0);
 end;
@@ -293,6 +303,9 @@ begin
     begin
       ePreDraw.CallHookChain(false);
       CurrentScreen.Draw;
+
+      if Assigned(UGraphic.ScreenNotification) then
+        UGraphic.ScreenNotification.Draw();
 
       // popup
       if (ScreenPopupError <> nil) and ScreenPopupError.Visible then
@@ -437,6 +450,9 @@ begin
         // fade out complete...
         FadeStartTime := 0;
         DoneOnShow := false;
+        if Assigned(UGraphic.ScreenNotification) then
+          UGraphic.ScreenNotification.Close();
+
         CurrentScreen.onHide;
         CurrentScreen.ShowFinish := false;
         CurrentScreen := NextScreen;
@@ -530,7 +546,7 @@ var
   DrawX: double;
 begin
   Alpha := 0;
-  if (Screens = 1) or ((ScreenAct - 1) = (Round(Cursor_X+16) div RenderW)) then
+  if (Screens = 1) or ((ScreenAct - 1) = (Round(Cursor_X) div RenderW)) then
   begin // draw software cursor
     Ticks := SDL_GetTicks;
 
@@ -549,14 +565,14 @@ begin
         if (Cursor_LastMove + CURSOR_FADE_IN_TIME <= Ticks) then
           Cursor_Fade := false
         else
-          Alpha := sin((Ticks - Cursor_LastMove) * 0.5 * pi / CURSOR_FADE_IN_TIME) * 0.7;
+          Alpha := sin((Ticks - Cursor_LastMove) * 0.5 * pi / CURSOR_FADE_IN_TIME) * 1;
       end
       else
       begin //fade out
         if (Cursor_LastMove + CURSOR_FADE_OUT_TIME <= Ticks) then
           Cursor_Fade := false
         else
-          Alpha := cos((Ticks - Cursor_LastMove) * 0.5 * pi / CURSOR_FADE_OUT_TIME) * 0.7;
+          Alpha := cos((Ticks - Cursor_LastMove) * 0.5 * pi / CURSOR_FADE_OUT_TIME) * 1;
       end;
     end;
 
@@ -564,7 +580,7 @@ begin
     if not Cursor_Fade then
     begin
       if Cursor_Visible then
-        Alpha := 0.7 // alpha when cursor visible and not fading
+        Alpha := 1 // alpha when cursor visible and not fading
       else
         Alpha := 0;  // alpha when cursor is hidden
     end;
@@ -584,13 +600,13 @@ begin
         glVertex2f(DrawX, Cursor_Y);
 
         glTexCoord2f(0, 1);
-        glVertex2f(DrawX, Cursor_Y + 32);
+        glVertex2f(DrawX, Cursor_Y + 20);
 
         glTexCoord2f(1, 1);
-        glVertex2f(DrawX + 32, Cursor_Y + 32);
+        glVertex2f(DrawX + 15, Cursor_Y + 20);
 
         glTexCoord2f(1, 0);
-        glVertex2f(DrawX + 32, Cursor_Y);
+        glVertex2f(DrawX + 15, Cursor_Y);
       glEnd;
 
       glDisable(GL_BLEND);

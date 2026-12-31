@@ -64,6 +64,7 @@ implementation
 uses
   math,
   dglOpenGL,
+  TextGL,
   UAvatars,
   UCatCovers,
   UCommandLine,
@@ -74,10 +75,13 @@ uses
   UDisplay,
   UGraphic,
   UGraphicClasses,
+  UScreenOptions,
+  UScreenOptionsMicrophones,
   UIni,
   UJoystick,
   ULanguage,
   ULog,
+  UMenu,
   UPathUtils,
   UPlaylist,
   UMusic,
@@ -95,6 +99,7 @@ uses
   ULuaTextGL,
   ULuaParty,
   ULuaScreenSing,
+  USongQueue,
   USongs,
   UTime,
   UWebcam;
@@ -175,14 +180,9 @@ begin
     USongs.CatSongs := TCatSongs.Create();
     USongs.Songs := TSongs.Create(); //in a new thread
 
-    // Theme
     UThemes.Theme.LoadTheme(Ini.Theme, Ini.Color);
-
-    //avatars cache
-    UAvatars.Avatars := TAvatarDatabase.Create();
-
-    // Graphics
     UGraphic.Initialize3D(WindowTitle);
+    UAvatars.SetAvatarsList();
 
     UMusic.InitializeSound();
     UMusic.InitializeVideo();
@@ -192,16 +192,13 @@ begin
 
     // Playlist Manager
     PlaylistMan := TPlaylistManager.Create;
+    USongQueue.SongQueue := USongQueue.TSongQueue.Create();
 
     // GoldenStarsTwinkleMod
     GoldenRec := TEffectManager.Create;
 
     UJoystick.InitializeJoystick();
-
-    // Webcam
-    //Log.LogStatus('WebCam', 'Initialization');
-    //Webcam := TWebcam.Create;
-    UWebcam.IsEnabled:= false;
+    Webcam := TWebcam.Create();
 
     // Lua
     Party := TPartyGame.Create;
@@ -230,9 +227,12 @@ begin
     if (BadPlayer <> 0) then
     begin
       ScreenPopupError.ShowPopup(
-          Format(Language.Translate('ERROR_PLAYER_DEVICE_ASSIGNMENT'),
+          Format(Language.Translate('ERROR_MICROPHONE_DUPLICATED'),
           [BadPlayer]));
-      Display.CurrentScreen^.FadeTo( @ScreenOptionsMicrophones );
+      // these screens are not created yet and the microphones one returns to the options
+      UGraphic.ScreenOptions := TScreenOptions.Create();
+      UGraphic.ScreenOptionsMicrophones := TScreenOptionsMicrophones.Create();
+      Display.CurrentScreen^.FadeTo(@UGraphic.ScreenOptionsMicrophones);
     end;
 
     Log.LogBenchmark('Main load', 1);
@@ -262,7 +262,7 @@ begin
 
     Log.LogStatus('Finalize Media', 'Finalization');
     FinalizeMedia();
-
+    UWebcam.Webcam.Release();
     FinalizeJoyStick;
 
     Log.LogStatus('Uninitialize 3D', 'Finalization');
@@ -345,7 +345,7 @@ end;
 procedure DoQuit;
 begin
   // if question option is enabled then show exit popup
-  if (Ini.AskbeforeDel = 1) then
+  if (Ini.AskBeforeExit = 1) then
   begin
     Display.CurrentScreen^.CheckFadeTo(nil,'MSG_QUIT_USWP');
   end
@@ -365,10 +365,11 @@ var
   SimKey: LongWord;
   mouseDown: boolean;
   mouseBtn:  integer;
-  mouseX, mouseY: PInt;
+  mouseX, mouseY: Integer;
   KeepGoing: boolean;
   SuppressKey: boolean;
   UpdateMouse: boolean;
+  Current: TMenu;
 begin
   KeepGoing := true;
   SuppressKey := false;
@@ -420,8 +421,8 @@ begin
               // some menu buttons require proper mouse location for trying to
               // react to mouse wheel navigation simulation (see UMenu.ParseMouse)
               SDL_GetMouseState(@mouseX, @mouseY);
-              Event.button.x := longint(mouseX);
-              Event.button.y := longint(mouseY);
+              Event.button.x := mouseX;
+              Event.button.y := mouseY;
             end;
           end;
 
@@ -465,7 +466,6 @@ begin
       SDL_WINDOWEVENT://SDL_WINDOWEVENT_RESIZED:
       begin
         case Event.window.event of
-          SDL_WINDOWEVENT_MOVED: OnWindowMoved(Event.window.data1, Event.window.data2);
           SDL_WINDOWEVENT_RESIZED: OnWindowResized(Event.window.data1, Event.window.data2);
         end
       end;
@@ -482,7 +482,7 @@ begin
           //  Event.key.keysym.unicode := Ord('A') + Event.key.keysym.unicode - 1;
 
           // toggle in-game console if allowed
-          if boolean(Ini.Debug) and ((Event.key.keysym.sym = SInt32('~')) or (Event.key.keysym.sym = SDLK_CARET)) then
+          if boolean(Ini.Debug) and ((Event.key.keysym.sym = Integer('~')) or (Event.key.keysym.sym = SDLK_CARET)) then
           begin
             Display.ToggleConsole;
           end;
@@ -497,6 +497,34 @@ begin
 
               Break;
             end;
+          end;
+
+          // reload theme and translations in debug mode
+          if
+            ((UIni.Ini.Debug = 1) or UCommandLine.Params.Debug)
+            and (Event.type_ = SDL_KEYDOWN)
+            and (Event.key.keysym.sym = SDLK_F5)
+            and ((SDL_GetModState and KMOD_CTRL) <> 0)
+          then
+          begin
+            if (Event.key.repeat_ = 0) and (not Assigned(Display.NextScreen)) then
+            begin
+              Current := Display.CurrentScreen^;
+              Current.OnHide();
+              TextGL.KillFonts();
+              UGraphic.LoadTextures();
+              ULanguage.Language.ChangeLanguage(UIni.ILanguage[UIni.Ini.Language]);
+              UThemes.Theme.LoadTheme(UIni.Ini.Theme, UIni.Ini.Color);
+              Display.LoadCursor();
+              UAvatars.GetAvatarsList().LoadPlayersNo();
+              UThemes.LoadPlayersColors(UIni.Ini.SingColor);
+              UThemes.Theme.ThemeScoreLoad();
+              UMenu.ReloadMenus();
+              Current.OnShow();
+              Current.OnShowFinish();
+            end;
+
+            Break;
           end;
 
           // remap the "keypad enter" key to the "standard enter" key
@@ -593,8 +621,8 @@ begin
     // the next tick will poll the motion event and handle it just like a real input
     SDL_GetMouseState(@mouseX, @mouseY);
     SimEvent.user.type_ := SDL_MOUSEMOTION;
-    SimEvent.button.x := longint(mouseX);
-    SimEvent.button.y := longint(mouseY);
+    SimEvent.button.x := mouseX;
+    SimEvent.button.y := mouseY;
     SDL_PushEvent(@SimEvent);
   end;
 end;

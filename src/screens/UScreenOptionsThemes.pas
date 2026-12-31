@@ -44,10 +44,7 @@ type
     private
       procedure ReloadTheme;
     public
-      ActualTheme:  Integer;
-      ActualSkin:   Integer;
-      ActualColor:  Integer;
-      SkinSelect: integer;
+      ActualTheme, ActualSkin, ActualColor:  Integer;
       constructor Create; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean; override;
       procedure InteractInc; override;
@@ -58,6 +55,7 @@ implementation
 
 uses
   SysUtils,
+  UAvatars,
   UCommon,
   UGraphic,
   UMain,
@@ -80,43 +78,21 @@ begin
           AudioPlayback.PlaySound(SoundLib.Back);
 
           // select theme button in new created options screen
-          ScreenOptions.Interaction := 4;
+          ScreenOptions.InteractionName := 'ButtonThemes';
 
           FadeTo(@ScreenOptions);
         end;
       SDLK_RETURN:
         begin
-          if SelInteraction = 3 then
-          begin
-            Ini.Save;
-            AudioPlayback.PlaySound(SoundLib.Back);
-
-            // select theme button in new created options screen
-            ScreenOptions.Interaction := 4;
-
-            FadeTo(@ScreenOptions);
-          end;
+          if Self.IsSelected('ButtonExit') then
+            Self.ParseInput(SDLK_ESCAPE, 0, true);
         end;
       SDLK_DOWN:
         InteractNext;
       SDLK_UP :
         InteractPrev;
-      SDLK_RIGHT:
-        begin
-          if (SelInteraction >= 0) and (SelInteraction <= 2) then
-          begin
-            AudioPlayback.PlaySound(SoundLib.Option);
-            InteractInc;
-          end;
-        end;
-      SDLK_LEFT:
-        begin
-          if (SelInteraction >= 0) and (SelInteraction <= 2) then
-          begin
-            AudioPlayback.PlaySound(SoundLib.Option);
-            InteractDec;
-          end;
-        end;
+      SDLK_LEFT, SDLK_RIGHT:
+        Self.ChangeSelect(PressedKey = SDLK_RIGHT);
     end;
   end;
 end;
@@ -137,32 +113,32 @@ constructor TScreenOptionsThemes.Create;
 begin
   inherited Create;
 
-  LoadFromTheme(Theme.OptionsThemes);
-  AddSelectSlide(Theme.OptionsThemes.SelectTheme, Ini.Theme, ITheme);
-  Self.SkinSelect := AddSelectSlide(UThemes.Theme.OptionsThemes.SelectSkin, UIni.Ini.Skin, UThemes.Theme.Themes[UIni.Ini.Theme].Skins);
-  AddSelectSlide(Theme.OptionsThemes.SelectColor, UIni.Ini.Color, UIni.IColor, 'C_COLOR_');
-
-  AddButton(Theme.OptionsThemes.ButtonExit);
-
+  Self.LoadScreen('OptionsThemes');
+  Self.BindSelect('SelectTheme', UIni.Ini.Theme, UIni.ITheme);
+  Self.BindSelect('SelectSkin', UIni.Ini.Skin, UThemes.Theme.Themes[UIni.Ini.Theme].Skins);
+  Self.BindSelect('SelectColor', UIni.Ini.Color, UIni.IColor, 'C_COLOR_');
 end;
 
-procedure TScreenOptionsThemes.ReloadTheme;
+procedure TScreenOptionsThemes.ReloadTheme();
+var
+  CurrentInteraction: string;
 begin
-  if Self.SelInteraction = 0 then
-  begin
-    UpdateSelectSlideOptions(UThemes.Theme.OptionsThemes.SelectSkin, Self.SkinSelect, UThemes.Theme.Themes[UIni.Ini.Theme].Skins, UIni.Ini.Skin);
+  if Self.IsSelected('SelectTheme') then
     UIni.Ini.Skin := GetArrayIndex(UThemes.Theme.Themes[UIni.Ini.Theme].Skins, UThemes.Theme.Themes[UIni.Ini.Theme].DefaultSkin);
-  end;
 
-  if Self.SelInteraction < 2 then
+  if not Self.IsSelected('SelectColor') then
     UIni.Ini.Color := Skin.GetDefaultColor();
 
+  CurrentInteraction := Self.InteractionName;
   UGraphic.UnLoadScreens();
   UThemes.Theme.LoadTheme(UIni.Ini.Theme, UIni.Ini.Color);
+  UDisplay.Display.LoadCursor();
+  UAvatars.GetAvatarsList().LoadPlayersNo();
   UGraphic.LoadScreens();
   UGraphic.ScreenOptions := TScreenOptions.Create();
   UGraphic.ScreenOptionsThemes := TScreenOptionsThemes.Create();
   UGraphic.ScreenOptionsThemes.OnShow(); //to show video background
+  UGraphic.ScreenOptionsThemes.InteractionName := CurrentInteraction;
 end;
 
 end.

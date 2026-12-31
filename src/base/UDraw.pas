@@ -62,7 +62,7 @@ procedure SingDrawJukeboxTimeBar();
 procedure SingDrawLyricHelperJukebox(Left, LyricsMid: real);
 
 // Draw Webcam
-procedure SingDrawWebCamFrame;
+procedure SingDrawWebCamFrame(Position: UThemes.TThemePosition; Preview: boolean = false);
 
 type
   TRecR = record
@@ -79,6 +79,7 @@ type
   end;
 
 var
+  NR: TRecR; //lyrics area bounds (NR = NoteRec?)
   NotesW:   array [0..UIni.IMaxPlayerCount-1] of real;
   NotesH:   array [0..UIni.IMaxPlayerCount-1] of real;
   Starfr:   integer;
@@ -104,7 +105,6 @@ uses
   ULog,
   ULyrics,
   UNote,
-  UParty,
   UMusic,
   URecord,
   UScreenSingController,
@@ -114,9 +114,10 @@ uses
   UWebcam;
 
 
-procedure SingDrawWebCamFrame;
+procedure SingDrawWebCamFrame(Position: UThemes.TThemePosition; Preview: boolean = false);
+var
+  Z: Single;
 begin
-
   Webcam.GetWebcamFrame;
 
   if (Webcam.TextureCam.TexNum > 0) then
@@ -126,18 +127,18 @@ begin
     glEnable(GL_TEXTURE_2D);
 
     glBindTexture(GL_TEXTURE_2D, Webcam.TextureCam.TexNum);
+    glEnable(GL_DEPTH_TEST);
     glEnable(GL_BLEND);
     glBegin(GL_QUADS);
-
-      glTexCoord2f(0, 0);
-      glVertex2f(800,  0);
-      glTexCoord2f(0, Webcam.TextureCam.TexH);
-      glVertex2f(800,  600);
-      glTexCoord2f( Webcam.TextureCam.TexW, Webcam.TextureCam.TexH);
-      glVertex2f(0, 600);
-      glTexCoord2f( Webcam.TextureCam.TexW, 0);
-      glVertex2f(0, 0);
-
+    glTexCoord2f(0, 0);
+    Z := IfThen(Preview, 1, 0);
+    glVertex3f(Position.W, Position.X, Z);
+    glTexCoord2f(0, Webcam.TextureCam.TexH);
+    glVertex3f(Position.W, Position.H, Z);
+    glTexCoord2f(Webcam.TextureCam.TexW, Webcam.TextureCam.TexH);
+    glVertex3f(Position.Y, Position.H, Z);
+    glTexCoord2f(Webcam.TextureCam.TexW, 0);
+    glVertex3f(Position.Y, Position.X, Z);
     glEnd;
     glDisable(GL_TEXTURE_2D);
     glDisable(GL_BLEND);
@@ -359,10 +360,7 @@ begin;
   //  Log.LogStatus('Oscilloscope', 'SingDraw');
   //glColor3f(Skin_OscR, Skin_OscG, Skin_OscB);
 
-  if (Party.bPartyGame) then
-    Col := GetPlayerColor(Ini.TeamColor[NrSound])
-  else
-    Col := GetPlayerColor(Ini.PlayerColor[NrSound]);
+  Col := GetPlayerColor(UIni.Ini.SingColor[NrSound]);
 
   glColor3f(Col.R, Col.G, Col.B);
 {
@@ -741,8 +739,8 @@ begin
           begin
             // begin: 14, 20
             // easy: 6, 11
-            W := NotesW[PlayerIndex] * 2 + 2;
-            H := NotesH[PlayerIndex] * 1.5 + 3.5;
+            W := NotesW[PlayerIndex] * 1.25;
+            H := NotesH[PlayerIndex] * 1.2;
 
             {
             X2 := (Start-CurrentSong.Lines[NrLines].Line[CurrentSong.Lines[NrLines].Current].Note[0].Start) * TempR + Left + 0.5 + 10*ScreenX + 4;
@@ -753,7 +751,7 @@ begin
             }
 
             // left
-            Rec.Right := (Start-CurrentSong.Lines[NrLines].Line[CurrentSong.Lines[NrLines].Current].Note[0].Start) * TempR + Left + 0.5 + 10*ScreenX + 4;
+            Rec.Right := (Start-CurrentSong.Lines[NrLines].Line[CurrentSong.Lines[NrLines].Current].Note[0].Start) * TempR + Left + 0.5 + 10*ScreenX + 6;
             Rec.Left  := Rec.Right - W;
             Rec.Top := Top - (Tone-BaseNote)*Space/2 - H;
             Rec.Bottom := Rec.Top + 2 * H;
@@ -775,7 +773,7 @@ begin
 
             // middle part
             Rec.Left  := Rec.Right;
-            Rec.Right := (Start+Length-CurrentSong.Lines[NrLines].Line[CurrentSong.Lines[NrLines].Current].Note[0].Start) * TempR + Left - 0.5 + 10*ScreenX - 4;
+            Rec.Right := (Start+Length-CurrentSong.Lines[NrLines].Line[CurrentSong.Lines[NrLines].Current].Note[0].Start) * TempR + Left - 0.5 + 10*ScreenX - 6;
 
             // the left note is more right than the right note itself, sounds weird - so we fix that xD
             if Rec.Right <= Rec.Left then
@@ -845,8 +843,8 @@ var
   LyricEngine: TLyricEngine;
   Col: TRGB;
 const
-  BarWidth  = 17; // width  of the lyric helper bar
-  BarHeight = 20; // height of the lyric helper bar
+  BarWidth  = 15; // width  of the lyric helper bar
+  BarHeight = 17; // height of the lyric helper bar
   BarMoveLimit = 40; // max. number of beats remaining before the bar starts to move
 begin
   // get current lyrics line and the time in beats of its first note
@@ -926,23 +924,7 @@ begin
       glEnable(GL_TEXTURE_2D);
       glEnable(GL_BLEND);
 
-      Col := HexToRGB(UIni.Ini.LyricsSingColor);
-      if (CurrentSong.isDuet) then
-      begin
-        if (PlayersPlay = 1) or (PlayersPlay = 2) then
-          Col := GetLyricBarColor(Ini.SingColor[CP])
-        else
-        begin
-          if (PlayersPlay = 3) or (PlayersPlay = 6) then
-          begin
-            if (PlayersPlay = 3) then
-              Col := GetLyricBarColor(Ini.SingColor[CP]);
-
-            if (PlayersPlay = 6) then
-              Col := GetLyricBarColor(CP + 1);
-          end
-        end
-      end;
+      Col := LyricEngine.LineColor_act;
       glColor4f(Col.R, Col.G, Col.B, BarAlpha);
 
       glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -1066,21 +1048,7 @@ begin
 end;
 
 procedure SingDrawLines;
-var
-  NR: TRecR;         // lyrics area bounds (NR = NoteRec?)
 begin
-  // positions
-  if Ini.SingWindow = 0 then
-    NR.Left := 120
-  else
-    NR.Left := 20;
-
-  NR.Right := 780;
-
-  NR.Width := NR.Right - NR.Left;
-  NR.WMid  := NR.Width / 2;
-  NR.Mid   := NR.Left + NR.WMid;
-
   // draw note-lines
 
   // to-do : needs fix when party mode works w/ 2 screens
@@ -1167,22 +1135,9 @@ end;
 
 procedure SingDraw;
 var
-  NR: TRecR;         // lyrics area bounds (NR = NoteRec?)
   I: integer;
   Difficulty: integer;
 begin
-  // positions
-  if Ini.SingWindow = 0 then
-    NR.Left := 120
-  else
-    NR.Left := 20;
-
-  NR.Right := 780;
-
-  NR.Width := NR.Right - NR.Left;
-  NR.WMid  := NR.Width / 2;
-  NR.Mid   := NR.Left + NR.WMid;
-
   // draw time-bar
   SingDrawTimeBar();
 
@@ -1335,7 +1290,7 @@ begin
       Difficulty := Ini.Difficulty;
 
     case Difficulty of
-      0:
+      0, 3:
         begin
           NotesH[I - 1] := 11; // 9
           NotesW[I - 1] := 6; // 5
@@ -1770,21 +1725,8 @@ end;
 
 procedure SingDrawJukebox;
 var
-  NR: TRecR;         // lyrics area bounds (NR = NoteRec?)
   LyricEngine: TLyricEngine;
 begin
-  // positions
-  if Ini.SingWindow = 0 then
-    NR.Left := 120
-  else
-    NR.Left := 20;
-
-  NR.Right := 780;
-
-  NR.Width := NR.Right - NR.Left;
-  NR.WMid  := NR.Width / 2;
-  NR.Mid   := NR.Left + NR.WMid;
-
   // FIXME: accessing ScreenJukebox is not that generic
   LyricEngine := ScreenJukebox.Lyrics;
 

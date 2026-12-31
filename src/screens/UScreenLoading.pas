@@ -30,7 +30,7 @@ interface
 
 {$I switches.inc}
 
-uses UMenu, UThemes;
+uses UMenu;
 
 type
   TScreenLoading = class(TMenu)
@@ -43,7 +43,7 @@ implementation
 constructor TScreenLoading.Create;
 begin
   inherited Create;
-  LoadFromTheme(Theme.Loading);
+  Self.LoadScreen('Loading');
 end;
 
 end.

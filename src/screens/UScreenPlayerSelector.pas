@@ -25,868 +25,664 @@ unit UScreenPlayerSelector;
 
 interface
 
-{$IFDEF FPC}
-  {$MODE Delphi}
-{$ENDIF}
+{$MODE OBJFPC}
 
 {$I switches.inc}
 
 uses
-  dglOpenGL,
-  SysUtils,
-  sdl2,
-  UAvatars,
-  UDisplay,
-  UFiles,
-  md5,
-  UMenu,
   UIni,
-  UMusic,
-  UNote,
-  UScreenScore,
-  UScreenSingController,
-  ULog,
-  UTexture,
-  UThemes;
+  UMenu,
+  UScreenPlayerSelectorBase;
 
 type
-  TScreenPlayerSelector = class(TMenu)
+  TPlayerDraft = record
+    Name: UTF8String;
+    Color, Level, Avatar: integer;
+  end;
+
+  TScreenPlayerSelector = class(UScreenPlayerSelectorBase.TScreenPlayerSelectorBase)
     private
-      PlayersCount:  cardinal;
-      PlayerAvatar:  cardinal;
-      PlayerName:    cardinal;
-      PlayerColor:   cardinal;
-      PlayerSelect:  cardinal;
-      PlayerSelectLevel: cardinal;
-      SingButtonPressed: boolean; //only change the screen with click on sing button
-      SingButton: integer;
-      ExitButton: integer;
-      CountIndex:   integer;
-      PlayerIndex:  integer;
-      ColorIndex:   integer;
-      LevelIndex:   integer;
-      AvatarCurrent: real;
-      AvatarTarget:  integer;
-
-      NumVisibleAvatars:      integer;
-      DistanceVisibleAvatars: integer;
-
-      isScrolling: boolean;   // true if avatar flow is about to move
-
-      PlayerCurrent:       array [0..UIni.IMaxPlayerCount-1] of integer;
-      PlayerCurrentText:   array [0..UIni.IMaxPlayerCount-1] of integer;
-      PlayerCurrentAvatar: array [0..UIni.IMaxPlayerCount-1] of integer;
-
-      PlayerNames:   array [0..UIni.IMaxPlayerCount-1] of UTF8String;
-      PlayerAvatars: array [0..UIni.IMaxPlayerCount-1] of integer;
-      PlayerLevel:   array [0..UIni.IMaxPlayerCount-1] of integer;
-      Num: array[0..UIni.IMaxPlayerCount-1] of integer;
-      APlayerColor: array of integer;
-
-      PlayerAvatarButton: array of integer;
-      PlayerAvatarButtonMD5: array of UTF8String;
+      SelectionX, SelectionY: real; //position of ButtonPlayer from the frame of the selected player
+      ProfileOption: integer;
+      MicrophoneOption: integer;
+      MicrophoneOptions: array of integer;
+      SelectedMicrophones: array[0..UIni.IMaxPlayerCount-1] of integer; //0 is without microphone
+      CountIndex: integer; //position in IPlayers
+      ActivePlayers: integer; //number of players that are going to sing
+      ProfileOptions: array of integer;
+      SelectedProfiles: array[0..UIni.IMaxPlayerCount-1] of integer;
+      Drafts: array[0..UIni.IMaxPlayerCount-1] of TPlayerDraft; //values of the players without profile
+      ReturnButton: string; //button that opened an options screen, to keep the players that aren't saved yet when it returns from there
+      procedure ChangeSelectPlayerPosition(Player: integer);
+      procedure RefreshPlayers();
+      procedure RefreshProfile();
+      procedure SetPlayerAvatar(Player: integer);
+      procedure UpdateMicrophoneOptions();
+      procedure UpdateMicrophoneText();
+      procedure UpdateMicrophones();
+      procedure OpenMicrophones();
+      procedure LoadPlayers();
+      procedure UpdateProfileOptions();
+      procedure UpdatePlayersCount();
+      procedure SetPlayerMicrophone(Player: integer);
+      procedure SelectPlayer(Player: integer);
+      procedure SelectProfile(Profile: integer);
+      procedure SaveDraft();
+      procedure LoadProfile();
+      procedure CheckProfile();
+      procedure ReloadProfiles();
+      procedure Cancel();
+      function GetFreeMicrophone(): integer;
     public
-      OpenedInOptions: boolean;
-
+      ReturnScreen: PMenu; //screen to go on close, if it isn't set the selected song is sung. It must be set each time the screen is opened
       constructor Create; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean; override;
       function ParseMouse(MouseButton: integer; BtnDown: boolean; X, Y: integer): boolean; override;
-
       procedure OnShow; override;
-      procedure OnHide; override;
       function Draw: boolean; override;
-
-      procedure SetAnimationProgress(Progress: real); override;
-      procedure SetAvatarScroll;
-      procedure SkipTo(Target: cardinal);
-
-      procedure PlayerColorButton(K: integer);
-      function NoRepeatColors(ColorP: integer; Interaction: integer; Pos: integer):integer;
-      procedure RefreshPlayers();
-      procedure RefreshProfile();
-      procedure RefreshColor();
-
-      procedure ChangeSelectPlayerPosition(Player: integer);
-
-      procedure GenerateAvatars();
-      procedure SetPlayerAvatar(Player: integer);
   end;
-
-const
-  PlayerColors: array[0..16] of UTF8String = ('Blue', 'Red', 'Green', 'Yellow', 'Magenta', 'Orange', 'Pink',  'Violet', 'Brown', 'Gray', 'DarkBlue', 'Sky', 'Cyan', 'Flame', 'Orchid', 'Harlequin', 'GreenYellow');
 
 implementation
 
 uses
   Math,
+  sdl2,
+  StrUtils,
+  SysUtils,
+  UAvatars,
   UCommon,
   UGraphic,
   ULanguage,
-  UMenuButton,
-  UPath,
-  USkins,
-  USongs,
-  UTime,
+  ULog,
+  UMenuStatic,
+  UMenuText,
+  UNote,
+  URecord,
+  UScreenOptionsMicrophones,
+  UScreenOptionsProfiles,
+  UTexture,
+  UThemes,
   UUnicodeUtils;
 
 function TScreenPlayerSelector.ParseMouse(MouseButton: integer; BtnDown: boolean; X, Y: integer): boolean;
 var
-  I: integer;
+  I, MouseX, MouseY: integer;
+  AvatarClicked: boolean;
 begin
-  Result := true;
-  if BtnDown then
-    case MouseButton of
-      SDL_BUTTON_LEFT: //only change the screen if sing button is clicked
-        Self.SingButtonPressed := Self.Interaction in [6, 7];
-      SDL_BUTTON_MIDDLE:
-        begin
-          Result := Self.ParseInput(SDLK_RETURN, 0, true);
-          Exit();
-        end;
-      SDL_BUTTON_WHEELDOWN, SDL_BUTTON_WHEELUP: //rotate profile or avatar
-        if Self.Interaction in [1, 5] then
-        begin
-          Self.ParseInput(IfThen(MouseButton = SDL_BUTTON_WHEELDOWN, SDLK_RIGHT, SDLK_LEFT), 0, true);
-          Exit();
-        end;
-    end;
-
-  Result := inherited ParseMouse(MouseButton, BtnDown, X, Y);
-  Self.TransferMouseCords(X, Y);
-  for I := 0 to UIni.IMaxPlayerCount - 1 do //on click change to selected player settings or on mouse hover set the focus
-    if
-      Self.Statics[Self.PlayerCurrentAvatar[I]].Visible
-      and (
-        Self.InRegion(X, Y, Self.Statics[Self.PlayerCurrent[I]].GetMouseOverArea())
-        or Self.InRegion(X, Y, Self.Text[Self.PlayerCurrentText[I]].GetMouseOverArea())
-      )
-    then
-    begin
-      Self.Interaction := 1;
-      if BtnDown then
+  MouseX := X;
+  MouseY := Y;
+  Self.TransferMouseCords(MouseX, MouseY);
+  if (MouseButton = 0) or (BtnDown and (MouseButton = SDL_BUTTON_LEFT)) then //without button is a mouse movement
+    for I := 0 to Self.ActivePlayers - 1 do
+      if InRegion(MouseX, MouseY, Self.StaticByName('StaticPlayer'+IntToStr(I + 1)).GetMouseOverArea()) then
       begin
-        Self.PlayerIndex := I;
-        Self.SkipTo(Self.PlayerAvatars[I]);
-        Self.RefreshProfile();
+        Self.InteractionName := 'ButtonPlayer';
+        if I <> Self.PlayerIndex then
+          Self.SelectPlayer(I);
+
+        Exit(true);
       end;
-      Exit();
-    end;
-
-  for I := Self.PlayerAvatarButton[0] to High(Self.PlayerAvatarButton) + Self.PlayerAvatarButton[0] - 1 do //on click change avatar or on mouse hover set the focus
-    if Self.Button[I].Visible and InRegion(X, Y, Self.Button[I].GetMouseOverArea()) then
-    begin
-      Self.Interaction := 5;
-      if BtnDown then
-        Self.SkipTo(I - Self.PlayerAvatarButton[0]);
-
-      Exit();
-    end;
+  if Self.ParseAvatarMouse(MouseButton, BtnDown, MouseX, MouseY, AvatarClicked) then
+  begin
+    Self.CheckProfile();
+    Exit(true);
+  end;
+  if BtnDown and InRegion(MouseX, MouseY, Self.ButtonByName('ButtonPlayer').GetMouseOverArea()) and
+     ((MouseButton = SDL_BUTTON_WHEELDOWN) or (MouseButton = SDL_BUTTON_WHEELUP)) then
+  begin
+    Self.InteractionName := 'ButtonPlayer';
+    Self.ParseInput(IfThen(MouseButton = SDL_BUTTON_WHEELDOWN, SDLK_RIGHT, SDLK_LEFT), 0, true);
+    Exit(true);
+  end;
+  Result := inherited ParseMouse(MouseButton, BtnDown, X, Y);
 end;
 
 function TScreenPlayerSelector.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean;
 var
-  CurrentAvatar, PrevAvatar: integer;
+  I, J, NewAvatar, NewPlayer: integer;
+  UseMicrophones: boolean;
 begin
   Result := true;
-  if (PressedDown) then
-  begin // Key Down
-    if (not Button[PlayerName].Selected) then
+  if not PressedDown then
+    Exit;
+
+  if Self.IsSelected('ButtonName') and IsPrintableChar(CharCode) then
+  begin
+    if Length(Self.ButtonByName('ButtonName').Text[0].Text) < 12 then
     begin
-      // check normal keys
-      case UCS4UpperCase(CharCode) of
-        Ord('R'):
-          begin
-            Randomize();
-            PrevAvatar := Self.Interaction;
-            repeat
-              CurrentAvatar := Random(Length(UAvatars.AvatarsList));
-            until (CurrentAvatar <> PrevAvatar) and (CurrentAvatar <> 0);
-            Self.SkipTo(CurrentAvatar);
-          end;
-      end;
-    end
-    else if (Interaction = 2) and (IsPrintableChar(CharCode)) then //pass printable chars to button
-    begin
-      if Length(Button[PlayerName].Text[0].Text) < 12 then
-      begin
-        Button[PlayerName].Text[0].Text := Button[PlayerName].Text[0].Text +UCS4ToUTF8String(CharCode);
-        PlayerNames[PlayerIndex] := Button[PlayerName].Text[0].Text;
-      end;
-      Exit;
+      Self.ButtonByName('ButtonName').Text[0].Text := Self.ButtonByName('ButtonName').Text[0].Text + UCS4ToUTF8String(CharCode);
+      Self.Names[Self.PlayerIndex] := Self.ButtonByName('ButtonName').Text[0].Text;
+      Self.TextByName('TextPlayer'+IntToStr(Self.PlayerIndex + 1)).Text := Self.Names[Self.PlayerIndex];
+      Self.CheckProfile();
     end;
-    // check special keys
-    case PressedKey of
+    Exit;
+  end;
 
-      SDLK_BACKSPACE:
-        begin
-          if (Interaction = 2) then
-          begin
-            Button[PlayerName].Text[0].DeleteLastLetter();
-            PlayerNames[PlayerIndex] := Button[PlayerName].Text[0].Text;
-          end
-          else
-            Self.ParseInput(SDLK_ESCAPE, CharCode, PressedDown);
-        end;
-      SDLK_ESCAPE :
-          if Self.OpenedInOptions then
-            Self.FadeTo(@UGraphic.ScreenOptions, UMusic.SoundLib.Back)
-          else
-            Self.FadeTo(@UGraphic.ScreenSong);
-      SDLK_RETURN:
-        begin
-          if not Self.SingButtonPressed then
-            Exit();
+  if (not Self.IsSelected('ButtonName')) and (UCS4UpperCase(CharCode) = Ord('R')) and
+     (Length(Self.PlayerAvatarButton) > 1) then
+  begin
+    Randomize();
+    repeat //another photo different from the current one
+      NewAvatar := Random(High(Self.PlayerAvatarButton)) + 1;
+    until (NewAvatar <> Self.AvatarTarget) or (High(Self.PlayerAvatarButton) = 1);
+    Self.SkipTo(NewAvatar);
+    Self.CheckProfile();
+    Exit;
+  end;
 
-          if Self.SelInteraction in [6, 7] then
-            if Self.OpenedInOptions then
-              Self.FadeTo(@UGraphic.ScreenOptions, UMusic.SoundLib.Back)
-            else if UIni.Ini.OnSongClick = 0 then
-              Self.FadeTo(@UGraphic.ScreenSong)
-            else
-              Self.FadeTo(@UGraphic.ScreenSing);
-        end;
-
-      // Up and Down could be done at the same time,
-      // but I don't want to declare variables inside
-      // functions like this one, called so many times
-      SDLK_DOWN:
+  case PressedKey of
+    SDLK_BACKSPACE:
+      if Self.IsSelected('ButtonName') then
       begin
-        InteractNext;
-      end;
-
-      SDLK_UP:
+        Self.ButtonByName('ButtonName').Text[0].DeleteLastLetter();
+        Self.Names[Self.PlayerIndex] := Self.ButtonByName('ButtonName').Text[0].Text;
+        Self.TextByName('TextPlayer'+IntToStr(Self.PlayerIndex + 1)).Text := Self.Names[Self.PlayerIndex];
+      end
+      else
+        Self.Cancel();
+    SDLK_ESCAPE:
+      Self.Cancel();
+    SDLK_RETURN:
+      if Self.IsSelected('ButtonMicrophones') then
+        Self.OpenMicrophones()
+      else if Self.IsSelected('ButtonProfiles') then
       begin
-        InteractPrev;
+        if not Assigned(UGraphic.ScreenOptionsProfiles) then //load the screens only the first time
+          UGraphic.ScreenOptionsProfiles := UScreenOptionsProfiles.TScreenOptionsProfiles.Create();
+
+        UGraphic.ScreenOptionsProfiles.ReturnScreen := @UGraphic.ScreenPlayerSelector;
+        Self.ReturnButton := 'ButtonProfiles';
+        Self.FadeTo(@UGraphic.ScreenOptionsProfiles);
+      end
+      else if Self.IsSelected('ButtonSing') then
+      begin
+        //without devices there is nothing to assign, so it's still possible to go to song selection
+        UseMicrophones := (not Assigned(Self.ReturnScreen)) or (Length(URecord.AudioInputProcessor.DeviceList) > 0);
+        for I := 0 to Self.ActivePlayers - 1 do
+          if UseMicrophones and (Self.SelectedMicrophones[I] = 0) then
+          begin
+            UGraphic.ScreenPopupError.ShowPopup(ULanguage.Language.Translate('ERROR_MICROPHONE_MISSING'));
+            Exit;
+          end;
+
+        for I := 0 to Self.ActivePlayers - 1 do
+          for J := 0 to I - 1 do
+            if Self.Num[I] = Self.Num[J] then
+            begin
+              UGraphic.ScreenPopupError.ShowPopup(ULanguage.Language.Translate('SING_PLAYER_COLOR_USED'));
+              Exit;
+            end;
+
+        UIni.Ini.SavePlayers(Self.CountIndex, Self.Names, Self.Num, Self.Levels, Self.PlayerAvatarButtonMD5, Self.PlayerAvatars);
+        if UseMicrophones then
+          for I := 0 to UIni.IMaxPlayerCount - 1 do
+            UIni.Ini.PlayersMicrophones[I] := Self.SelectedMicrophones[I];
+        UNote.PlayersPlay := Self.ActivePlayers;
+        UAvatars.GetAvatarsList().LoadConfig();
+        if Assigned(Self.ReturnScreen) then
+          Self.FadeTo(Self.ReturnScreen)
+        else
+          Self.FadeTo(@UGraphic.ScreenSing);
       end;
-
-      SDLK_RIGHT:
+    SDLK_DOWN: Self.InteractNext();
+    SDLK_UP: Self.InteractPrev();
+    SDLK_LEFT, SDLK_RIGHT:
+    begin
+      Self.ChangeSelect(PressedKey = SDLK_RIGHT);
+      case Self.InteractionName of
+        'SelectPlayerCount':
+          Self.UpdatePlayersCount();
+        'ButtonPlayer':
         begin
-
-          if (Interaction in [0, 3, 4]) then
-            InteractInc;
-
-          if (Interaction = 1) then // Player selection
-            begin //TODO: adapt this to new playersize
-              if (PlayerIndex < UIni.IPlayersVals[CountIndex]-1) then
-            begin
-              PlayerIndex := PlayerIndex + 1;
-
-              RefreshProfile();
-
-              isScrolling := true;
-              AvatarTarget := PlayerAvatars[PlayerIndex];
-            end;
-          end;
-
-          if (Interaction = 0) then //Number of players
-            begin
-				RefreshPlayers();
-				AudioPlayback.PlaySound(SoundLib.Option);
-			end;
-
-          if (Interaction = 3) then //Player color
-          begin
-            RefreshColor();
-            SelectsS[PlayerColor].SetSelect(true);
-			AudioPlayback.PlaySound(SoundLib.Option);
-          end;
-
-
-          if (Interaction = 4) then //level color
-          begin
-            PlayerLevel[PlayerIndex] := LevelIndex;
-			AudioPlayback.PlaySound(SoundLib.Option);
-          end;
-
-          if (Interaction = 5) then  //avatar selection
-            Self.SkipTo(IfThen(Self.AvatarTarget + 1 >= Length(UAvatars.AvatarsList), 0, Round(Self.AvatarTarget) + 1));
-
+          NewPlayer := Self.PlayerIndex + IfThen(PressedKey = SDLK_RIGHT, 1, -1);
+          if (NewPlayer >= 0) and (NewPlayer < Self.ActivePlayers) then
+            Self.SelectPlayer(NewPlayer);
         end;
-      SDLK_LEFT:
+        'SelectMicrophone':
         begin
-
-          if (Interaction in [0, 3, 4]) then
-            InteractDec;
-
-          if (Interaction = 1) then
-          begin
-            if (PlayerIndex > 0) then
-            begin
-              PlayerIndex := PlayerIndex - 1;
-
-              RefreshProfile();
-
-              isScrolling := true;
-              AvatarTarget := PlayerAvatars[PlayerIndex];
-            end;
-          end;
-
-
-          if (Interaction = 0) then
-            begin
-				RefreshPlayers();
-				AudioPlayback.PlaySound(SoundLib.Option);
-			end;
-
-          if (Interaction = 3) then
-          begin
-            RefreshColor();
-            SelectsS[PlayerColor].SetSelect(true);
-			AudioPlayback.PlaySound(SoundLib.Option);
-          end;
-
-          if (Interaction = 4) then
-          begin
-            PlayerLevel[PlayerIndex] := LevelIndex;
-			AudioPlayback.PlaySound(SoundLib.Option);
-          end;
-
-
-          if (Interaction = 5) then
-            Self.SkipTo(IfThen(Self.AvatarTarget - 1 < 0, Length(UAvatars.AvatarsList) - 1, Round(Self.AvatarTarget) - 1));
-
+          Self.SelectedMicrophones[Self.PlayerIndex] := Self.MicrophoneOptions[Self.MicrophoneOption];
+          Self.SetPlayerMicrophone(Self.PlayerIndex);
+          Self.UpdateMicrophoneText();
         end;
-
+        'SelectProfile':
+          if Self.SelectedProfiles[Self.PlayerIndex] <> Self.ProfileOptions[Self.ProfileOption] then
+            Self.SelectProfile(Self.ProfileOptions[Self.ProfileOption]);
+        'SelectColor':
+        begin
+          Self.Num[Self.PlayerIndex] := Self.ColorIndex + 1;
+          Self.PlayerColorButton(Self.Num[Self.PlayerIndex]);
+        end;
+        'SelectLevel':
+          Self.Levels[Self.PlayerIndex] := Self.LevelIndex;
+        'ButtonAvatar':
+          Self.MoveAvatar(PressedKey = SDLK_RIGHT);
+        'ButtonSing', 'ButtonMicrophones', 'ButtonProfiles': //buttons without values to change, move to the next or previous element
+          if PressedKey = SDLK_RIGHT then
+            Self.InteractNext()
+          else
+            Self.InteractPrev();
+      end;
     end;
   end;
+  Self.CheckProfile();
 end;
 
-procedure TScreenPlayerSelector.GenerateAvatars();
-var
-  I: integer;
-  AvatarTexture: TTexture;
-  Avatar: TAvatar;
-  AvatarFile: IPath;
-  Hash: string;
+{ Close the screen without save the players }
+procedure TScreenPlayerSelector.Cancel();
 begin
-
-  SetLength(PlayerAvatarButton, Length(AvatarsList) + 1);
-  SetLength(PlayerAvatarButtonMD5, Length(AvatarsList) + 1);
-
-  // 1st no-avatar dummy
-  for I := 1 to UIni.IMaxPlayerCount do
-  begin
-    NoAvatarTexture[I] := Texture.LoadTexture(Skin.GetTextureFileName('NoAvatar_P' + IntToStr(I)), TEXTURE_TYPE_TRANSPARENT, $FFFFFF);
-  end;
-
-  // create no-avatar
-  Self.PlayerAvatarButton[0] := Self.AddButton(UThemes.Theme.PlayerSelector.PlayerAvatar);
-  Button[PlayerAvatarButton[0]].Texture := NoAvatarTexture[1];
-  Button[PlayerAvatarButton[0]].Selectable := false;
-  Button[PlayerAvatarButton[0]].Selected := false;
-  Button[PlayerAvatarButton[0]].Visible := false;
-
-  // create avatars buttons
-  for I := 1 to High(AvatarsList) do
-  begin
-    // create avatar
-    Self.PlayerAvatarButton[I] := Self.AddButton(UThemes.Theme.PlayerSelector.PlayerAvatar);
-
-    AvatarFile := AvatarsList[I];
-
-    Hash := MD5Print(MD5File(AvatarFile.ToNative));
-    PlayerAvatarButtonMD5[I] := UpperCase(Hash);
-
-    // load avatar and cache its texture
-    Avatar := Avatars.FindAvatar(AvatarFile);
-    if (Avatar = nil) then
-      Avatar := Avatars.AddAvatar(AvatarFile);
-
-    if (Avatar <> nil) then
-    begin
-      AvatarTexture := Avatar.GetTexture();
-      Button[PlayerAvatarButton[I]].Texture := AvatarTexture;
-
-      Button[PlayerAvatarButton[I]].Selectable := false;
-      Button[PlayerAvatarButton[I]].Selected := false;
-      Button[PlayerAvatarButton[I]].Visible := false;
-    end;
-
-    Avatar.Free;
-  end;
-
+  if Assigned(Self.ReturnScreen) then
+    Self.FadeTo(Self.ReturnScreen)
+  else
+    Self.FadeTo(@UGraphic.ScreenSong);
 end;
 
 procedure TScreenPlayerSelector.ChangeSelectPlayerPosition(Player: integer);
 begin
-  Self.Button[Self.PlayerSelect].X := UThemes.Theme.PlayerSelector.PlayerSelect[Player].X + UThemes.Theme.PlayerSelector.PlayerSelectCurrent.X;
-  Self.Button[Self.PlayerSelect].Y := UThemes.Theme.PlayerSelector.PlayerSelect[Player].Y;
+  with Self.StaticByName('StaticPlayer'+IntToStr(Player + 1)).Texture do
+  begin
+    Self.ButtonByName('ButtonPlayer').X := X + Self.SelectionX;
+    Self.ButtonByName('ButtonPlayer').Y := Y + Self.SelectionY;
+  end;
 end;
 
 procedure TScreenPlayerSelector.RefreshPlayers();
 var
-  Count, I: integer;
-  DesCol: TRGB;
+  I: integer;
 begin
-
-  Count := UIni.IPlayersVals[CountIndex];
-
-  while (PlayerIndex > Count-1) do
-    PlayerIndex := PlayerIndex - 1;
-
-  // Player Colors
-  for I := Count-1 downto 0 do
+  for I := 0 to UIni.IMaxPlayerCount - 1 do
   begin
-    if (Ini.PlayerColor[I] > 0) then
-      Num[I] := NoRepeatColors(Ini.PlayerColor[I], I, 1)
-    else
-      Num[I] := NoRepeatColors(1, I, 1);
-
-    DesCol := GetPlayerColor(Num[I]);
-
-    Statics[PlayerCurrent[I]].Texture.ColR := DesCol.R;
-    Statics[PlayerCurrent[I]].Texture.ColG := DesCol.G;
-    Statics[PlayerCurrent[I]].Texture.ColB := DesCol.B;
+    Self.TextByName('TextPlayer'+IntToStr(I + 1)).Text := Self.Names[I];
+    Self.SetPlayerMicrophone(I);
   end;
 
-  for I := 0 to UIni.IMaxPlayerCount-1 do
-  begin
-    Statics[PlayerCurrent[I]].Visible := I < Count;
-    Text[PlayerCurrentText[I]].Visible := I < Count;
-    Statics[PlayerCurrentAvatar[I]].Visible := I < Count;
-  end;
-
-  // list players
-  for I := 0 to Count -1 do
-  begin
-    Text[PlayerCurrentText[I]].Text := PlayerNames[I];
-    SetPlayerAvatar(I);
-  end;
-
-  RefreshProfile();
-
-  AvatarTarget := PlayerAvatars[PlayerIndex];
-  AvatarCurrent := AvatarTarget;
-
+  Self.RefreshProfile();
+  Self.AvatarTarget := Self.PlayerAvatars[Self.PlayerIndex];
+  Self.AvatarCurrent := Self.AvatarTarget;
 end;
 
 procedure TScreenPlayerSelector.RefreshProfile();
-var
-  ITmp: array of UTF8String;
-  Count, Max, I, J, Index: integer;
-  Used: boolean;
 begin
-  // no-avatar for current player
-  Button[PlayerAvatarButton[0]].Texture.TexNum := NoAvatarTexture[PlayerIndex + 1].TexNum;
-
-  Button[PlayerName].Text[0].Text := PlayerNames[PlayerIndex];
-
-  SelectsS[PlayerSelectLevel].SetSelectOpt(PlayerLevel[PlayerIndex]);
-
-  Count := UIni.IPlayersVals[CountIndex];
-
-  ChangeSelectPlayerPosition(PlayerIndex);
-  Self.Text[2].Text := ULanguage.Language.Translate('SING_PLAYER_EDIT')+': '+ULanguage.Language.Translate('OPTION_PLAYER_'+IntToStr(Self.PlayerIndex + 1));
-  PlayerColorButton(Num[PlayerIndex]);
-
-  Max := Length(PlayerColors) - Count + 1;
-  SetLength(ITmp, Max);
-
-  APlayerColor := nil;
-  SetLength(APlayerColor, Max);
-
-  Index := 0;
-  for I := 0 to High(PlayerColors) do      //for every color
-  begin
-    Used := false;
-
-    for J := 0 to Count -1 do      //for every active player
-    begin
-      if (Num[J] - 1 = I) and (J <> PlayerIndex) then   //check if color is already used for not current player
-      begin
-        Used := true;
-        break;
-      end;
-    end;
-
-    if not (Used) then
-    begin
-      ITmp[Index] := ULanguage.Language.Translate('C_COLOR_'+PlayerColors[I]);
-      APlayerColor[Index] := I + 1;
-      Index := Index + 1;
-    end;
-  end;
-
-  Self.UpdateSelectSlideOptions(UThemes.Theme.PlayerSelector.SelectPlayerColor, Self.PlayerColor, ITmp, Self.ColorIndex);
-
-  for I := 0 to High(APlayerColor) do
-  begin
-    if (Num[PlayerIndex] = APlayerColor[I]) then
-    begin
-      SelectsS[PlayerColor].SetSelectOpt(I);
-      break;
-    end;
-  end;
-
+  Self.Button[Self.PlayerAvatarButton[0]].Texture.TexNum := UAvatars.GetAvatarsList().GetPlayersNo()[Self.PlayerIndex + 1].TexNum;
+  Self.ButtonByName('ButtonName').Text[0].Text := Self.Names[Self.PlayerIndex];
+  Self.SelectByName('SelectLevel').SetSelectOpt(Self.Levels[Self.PlayerIndex]);
+  Self.ChangeSelectPlayerPosition(Self.PlayerIndex);
+  Self.PlayerColorButton(Self.Num[Self.PlayerIndex]);
+  Self.SelectByName('SelectColor').SetSelectOpt(Self.Num[Self.PlayerIndex] - 1);
+  Self.UpdateMicrophoneOptions();
+  Self.UpdateProfileOptions();
 end;
 
-procedure TScreenPlayerSelector.RefreshColor();
+{ Return the first microphone available for current player or 0 if there are none }
+function TScreenPlayerSelector.GetFreeMicrophone(): integer;
+var
+  FreeMicrophones: TIntegerDynArray;
 begin
-
-  PlayerColorButton(APlayerColor[ColorIndex]);
-
+  FreeMicrophones := URecord.AudioInputProcessor.GetFreeMicrophones(Self.SelectedMicrophones, Self.PlayerIndex);
+  if Length(FreeMicrophones) > 0 then
+    Result := FreeMicrophones[0]
+  else
+    Result := 0;
 end;
 
-function TScreenPlayerSelector.NoRepeatColors(ColorP:integer; Interaction:integer; Pos:integer):integer;
+{ Fill the microphone options with the free microphone profiles }
+procedure TScreenPlayerSelector.UpdateMicrophoneOptions();
 var
-  Z, Count:integer;
+  I: integer;
+  FreeMicrophones: TIntegerDynArray;
+  Options: array of UTF8String;
 begin
-  Count := UIni.IPlayersVals[CountIndex];
-
-  if (ColorP > Length(PlayerColors)) then
-    ColorP := NoRepeatColors(1, Interaction, Pos);
-
-  if (ColorP <= 0) then
-    ColorP := NoRepeatColors(High(PlayerColors), Interaction, Pos);
-
-  for Z := Count -1 downto 0 do
+  FreeMicrophones := URecord.AudioInputProcessor.GetFreeMicrophones(Self.SelectedMicrophones, Self.PlayerIndex);
+  SetLength(Options, Length(FreeMicrophones) + 1);
+  SetLength(Self.MicrophoneOptions, Length(FreeMicrophones) + 1);
+  Options[0] := '-';
+  Self.MicrophoneOptions[0] := 0;
+  Self.MicrophoneOption := 0;
+  for I := 1 to High(Options) do
   begin
-    if (Num[Z] = ColorP) and (Z <> Interaction) then
-      ColorP := NoRepeatColors(ColorP + Pos, Interaction, Pos)
+    Options[I] := IntToStr(FreeMicrophones[I - 1]);
+    Self.MicrophoneOptions[I] := FreeMicrophones[I - 1];
+    if Self.SelectedMicrophones[Self.PlayerIndex] = FreeMicrophones[I - 1] then
+      Self.MicrophoneOption := I;
   end;
-
-  Result := ColorP;
-
+  Self.BindSelect('SelectMicrophone', Self.MicrophoneOption, Options);
+  Self.UpdateMicrophoneText();
 end;
 
-procedure TScreenPlayerSelector.PlayerColorButton(K: integer);
+{ Show the channel and the device of the selected microphone next to its number }
+procedure TScreenPlayerSelector.UpdateMicrophoneText();
 var
-  Col, DesCol: TRGB;
+  Microphone: integer;
 begin
+  Microphone := Self.SelectedMicrophones[Self.PlayerIndex];
+  Self.TextByName('TextMicrophone').Visible := Microphone > 0;
+  Self.TextByName('TextMicrophone').Text := URecord.AudioInputProcessor.GetMicrophoneDescription(Microphone);
+end;
 
-  Col := GetPlayerLightColor(K);
-
-  Button[PlayerName].SelectColR:= Col.R;
-  Button[PlayerName].SelectColG:= Col.G;
-  Button[PlayerName].SelectColB:= Col.B;
-
-  Button[PlayerAvatar].SelectColR:= Col.R;
-  Button[PlayerAvatar].SelectColG:= Col.G;
-  Button[PlayerAvatar].SelectColB:= Col.B;
-
-  SelectsS[PlayerColor].SBGColR:= Col.R;
-  SelectsS[PlayerColor].SBGColG:= Col.G;
-  SelectsS[PlayerColor].SBGColB:= Col.B;
-
-  SelectsS[PlayerSelectLevel].SBGColR:= Col.R;
-  SelectsS[PlayerSelectLevel].SBGColG:= Col.G;
-  SelectsS[PlayerSelectLevel].SBGColB:= Col.B;
-
-  DesCol := GetPlayerColor(K);
-
-  Statics[PlayerCurrent[PlayerIndex]].Texture.ColR := DesCol.R;
-  Statics[PlayerCurrent[PlayerIndex]].Texture.ColG := DesCol.G;
-  Statics[PlayerCurrent[PlayerIndex]].Texture.ColB := DesCol.B;
-
-  Button[PlayerName].DeselectColR:= DesCol.R;
-  Button[PlayerName].DeselectColG:= DesCol.G;
-  Button[PlayerName].DeselectColB:= DesCol.B;
-
-  Button[PlayerAvatar].DeselectColR:= DesCol.R;
-  Button[PlayerAvatar].DeselectColG:= DesCol.G;
-  Button[PlayerAvatar].DeselectColB:= DesCol.B;
-
-  SelectsS[PlayerColor].SBGDColR := DesCol.R;
-  SelectsS[PlayerColor].SBGDColG:= DesCol.G;
-  SelectsS[PlayerColor].SBGDColB:= DesCol.B;
-
-  SelectsS[PlayerSelectLevel].SBGDColR := DesCol.R;
-  SelectsS[PlayerSelectLevel].SBGDColG:= DesCol.G;
-  SelectsS[PlayerSelectLevel].SBGDColB:= DesCol.B;
-
-  Button[PlayerAvatarButton[0]].Texture.ColR := DesCol.R;
-  Button[PlayerAvatarButton[0]].Texture.ColG := DesCol.G;
-  Button[PlayerAvatarButton[0]].Texture.ColB := DesCol.B;
-
-  if (PlayerAvatars[PlayerIndex] = 0) then
+{ Assign a free microphone to the players without it or with one that isn't available after change the microphones options }
+procedure TScreenPlayerSelector.UpdateMicrophones();
+var
+  I, Microphone, CurrentPlayer: integer;
+  Available: boolean;
+begin
+  CurrentPlayer := Self.PlayerIndex;
+  for I := 0 to Self.ActivePlayers - 1 do
   begin
-    Statics[PlayerCurrentAvatar[PlayerIndex]].Texture.ColR := DesCol.R;
-    Statics[PlayerCurrentAvatar[PlayerIndex]].Texture.ColG := DesCol.G;
-    Statics[PlayerCurrentAvatar[PlayerIndex]].Texture.ColB := DesCol.B;
+    Self.PlayerIndex := I;
+    Available := false;
+    for Microphone in URecord.AudioInputProcessor.GetFreeMicrophones(Self.SelectedMicrophones, I) do
+      if Microphone = Self.SelectedMicrophones[I] then
+        Available := true;
+
+    if not Available then
+      Self.SelectedMicrophones[I] := Self.GetFreeMicrophone();
   end;
+  Self.PlayerIndex := CurrentPlayer;
+end;
 
-  SelectsS[PlayerColor].SetSelect(false);
-  SelectsS[PlayerSelectLevel].SetSelect(false);
-  Button[PlayerName].SetSelect(false);
-  Button[PlayerAvatar].SetSelect(false);
+{ Open the microphones options to return here later }
+procedure TScreenPlayerSelector.OpenMicrophones();
+begin
+  if not Assigned(UGraphic.ScreenOptionsMicrophones) then //load the screens only the first time
+    UGraphic.ScreenOptionsMicrophones := TScreenOptionsMicrophones.Create();
 
-  Num[PlayerIndex] := K;
-  Ini.PlayerColor[PlayerIndex] := K;
+  UGraphic.ScreenOptionsMicrophones.ReturnScreen := @UGraphic.ScreenPlayerSelector;
+  Self.ReturnButton := 'ButtonMicrophones';
+  Self.FadeTo(@UGraphic.ScreenOptionsMicrophones);
+end;
+
+{ Prepare the players added or removed with the selected number of players.
+  The profile and the microphone of the removed ones are released, but they keep their values }
+procedure TScreenPlayerSelector.UpdatePlayersCount();
+var
+  I, CurrentPlayer, PreviousPlayers: integer;
+begin
+  CurrentPlayer := Self.PlayerIndex;
+  PreviousPlayers := Self.ActivePlayers;
+  Self.ActivePlayers := StrToInt(UIni.IPlayers[Self.CountIndex]);
+  for I := Min(PreviousPlayers, Self.ActivePlayers) to Max(PreviousPlayers, Self.ActivePlayers) - 1 do
+  begin
+    Self.PlayerIndex := I;
+    Self.SelectedMicrophones[I] := IfThen(I < Self.ActivePlayers, Self.GetFreeMicrophone(), 0);
+    Self.SelectedProfiles[I] := 0;
+    if I < Self.ActivePlayers then
+    begin
+      Self.UpdateProfileOptions();
+      Self.CheckProfile();
+    end;
+  end;
+  Self.PlayerIndex := Min(CurrentPlayer, Self.ActivePlayers - 1);
+  Self.RefreshPlayers();
+end;
+
+{ Show the number of the selected microphone below the name of the player }
+procedure TScreenPlayerSelector.SetPlayerMicrophone(Player: integer);
+begin
+  with Self.TextByName('TextMicrophone'+IntToStr(Player + 1)) do
+  begin
+    Visible := Self.SelectedMicrophones[Player] > 0;
+    Text := ULanguage.Language.Translate('C_MICROPHONE') + ' ' + IntToStr(Self.SelectedMicrophones[Player]);
+  end;
+end;
+
+procedure TScreenPlayerSelector.UpdateProfileOptions();
+var
+  I, J, N: integer;
+  Available: boolean;
+  Options: array of UTF8String;
+begin
+  SetLength(Options, 1);
+  SetLength(Self.ProfileOptions, 1);
+  Options[0] := ULanguage.Language.Translate('SING_PLAYER_NO_PROFILE');
+  Self.ProfileOptions[0] := 0;
+  Self.ProfileOption := 0;
+  for I := 0 to UIni.MaxProfiles do
+    if Trim(UIni.Ini.ProfilesNames[I]) <> '' then
+    begin
+      Available := true;
+      for J := 0 to UIni.IMaxPlayerCount - 1 do
+        if (J <> Self.PlayerIndex) and (Self.SelectedProfiles[J] = I + 1) then
+        begin
+          Available := false;
+          Break;
+        end;
+      if not Available then
+        Continue;
+      N := Length(Options);
+      SetLength(Options, N + 1);
+      SetLength(Self.ProfileOptions, N + 1);
+      Options[N] := IntToStr(I + 1);
+      Self.ProfileOptions[N] := I + 1;
+      if Self.SelectedProfiles[Self.PlayerIndex] = I + 1 then
+        Self.ProfileOption := N;
+    end;
+  Self.BindSelect('SelectProfile', Self.ProfileOption, Options);
+end;
+
+{ Keep the values of a player without profile to restore them if it leaves the selected profile }
+procedure TScreenPlayerSelector.SaveDraft();
+begin
+  if Self.SelectedProfiles[Self.PlayerIndex] > 0 then
+    Exit;
+
+  Self.Drafts[Self.PlayerIndex].Name := Self.Names[Self.PlayerIndex];
+  Self.Drafts[Self.PlayerIndex].Color := Self.Num[Self.PlayerIndex];
+  Self.Drafts[Self.PlayerIndex].Level := Self.Levels[Self.PlayerIndex];
+  Self.Drafts[Self.PlayerIndex].Avatar := Self.PlayerAvatars[Self.PlayerIndex];
+end;
+
+procedure TScreenPlayerSelector.SelectPlayer(Player: integer);
+begin
+  Self.PlayerIndex := Player;
+  Self.RefreshProfile();
+  Self.SkipTo(Self.PlayerAvatars[Player]);
+end;
+
+procedure TScreenPlayerSelector.SelectProfile(Profile: integer);
+begin
+  Self.SaveDraft();
+  Self.SelectedProfiles[Self.PlayerIndex] := Profile;
+  Self.LoadProfile();
+end;
+
+{ Show the saved values of the selected profile or the last ones used without profile }
+procedure TScreenPlayerSelector.LoadProfile();
+var
+  P: integer;
+begin
+  P := Self.SelectedProfiles[Self.PlayerIndex] - 1;
+  if P < 0 then
+  begin
+    Self.Names[Self.PlayerIndex] := Self.Drafts[Self.PlayerIndex].Name;
+    Self.Num[Self.PlayerIndex] := Self.Drafts[Self.PlayerIndex].Color;
+    Self.Levels[Self.PlayerIndex] := Self.Drafts[Self.PlayerIndex].Level;
+    Self.PlayerAvatars[Self.PlayerIndex] := Self.Drafts[Self.PlayerIndex].Avatar;
+  end
+  else
+  begin
+    if (UIni.Ini.ProfilesColors[P] < 0) or (UIni.Ini.ProfilesColors[P] >= Length(UIni.PlayerColors)) or
+       (UIni.Ini.ProfilesLevels[P] < 0) or (UIni.Ini.ProfilesLevels[P] > High(UIni.IDifficulty)) or
+       ((UIni.Ini.ProfilesAvatars[P] <> '') and (Self.GetAvatarIndex(UIni.Ini.ProfilesAvatars[P]) = 0)) then
+      ULog.Log.LogWarn('Profile contains unavailable values: ' + IntToStr(P + 1), 'TScreenPlayerSelector.LoadProfile');
+    Self.Names[Self.PlayerIndex] := UIni.Ini.ProfilesNames[P];
+    Self.Num[Self.PlayerIndex] := EnsureRange(UIni.Ini.ProfilesColors[P] + 1, 1, Length(UIni.PlayerColors));
+    Self.Levels[Self.PlayerIndex] := EnsureRange(UIni.Ini.ProfilesLevels[P], 0, High(UIni.IDifficulty));
+    Self.PlayerAvatars[Self.PlayerIndex] := Self.GetAvatarIndex(UIni.Ini.ProfilesAvatars[P]);
+  end;
+  Self.RefreshProfile();
+  Self.SkipTo(Self.PlayerAvatars[Self.PlayerIndex]);
+  Self.TextByName('TextPlayer'+IntToStr(Self.PlayerIndex + 1)).Text := Self.Names[Self.PlayerIndex];
+end;
+
+{ Select the available profile with the same values as current player or no profile if there are none }
+procedure TScreenPlayerSelector.CheckProfile();
+var
+  Profile, Found: integer;
+begin
+  Found := 0;
+  for Profile in Self.ProfileOptions do
+    if
+      (Profile > 0)
+      and (Self.Names[Self.PlayerIndex] = UIni.Ini.ProfilesNames[Profile - 1])
+      and (Self.Num[Self.PlayerIndex] = EnsureRange(UIni.Ini.ProfilesColors[Profile - 1] + 1, 1, Length(UIni.PlayerColors)))
+      and (Self.Levels[Self.PlayerIndex] = EnsureRange(UIni.Ini.ProfilesLevels[Profile - 1], 0, High(UIni.IDifficulty)))
+      and (Self.PlayerAvatars[Self.PlayerIndex] = Self.GetAvatarIndex(UIni.Ini.ProfilesAvatars[Profile - 1]))
+    then
+    begin
+      Found := Profile;
+      if Found = Self.SelectedProfiles[Self.PlayerIndex] then
+        Exit;
+    end;
+
+  if Found <> Self.SelectedProfiles[Self.PlayerIndex] then
+  begin
+    Self.SelectedProfiles[Self.PlayerIndex] := Found;
+    Self.UpdateProfileOptions();
+  end;
+end;
+
+{ Show the current values of the profiles in the players that have one selected, because they could be edited in the profiles options }
+procedure TScreenPlayerSelector.ReloadProfiles();
+var
+  I, CurrentPlayer: integer;
+begin
+  CurrentPlayer := Self.PlayerIndex;
+  for I := 0 to Self.ActivePlayers - 1 do
+    if Self.SelectedProfiles[I] > 0 then
+    begin
+      Self.PlayerIndex := I;
+      if Trim(UIni.Ini.ProfilesNames[Self.SelectedProfiles[I] - 1]) = '' then //deleted, so the player keeps its values without profile
+        Self.SelectedProfiles[I] := 0
+      else
+        Self.LoadProfile();
+    end;
+
+  Self.PlayerIndex := CurrentPlayer;
 end;
 
 constructor TScreenPlayerSelector.Create;
-var
-  I: integer;
 begin
   inherited Create;
 
-  Self.LoadFromTheme(UThemes.Theme.PlayerSelector);
-  Self.PlayersCount := Self.AddSelectSlide(UThemes.Theme.PlayerSelector.SelectPlayersCount, Self.CountIndex, UIni.IPlayers);
-  Self.PlayerSelect := Self.AddButton(UThemes.Theme.PlayerSelector.PlayerSelectCurrent);
+  Self.LoadScreen('Name');
+  Self.BindSelect('SelectPlayerCount', Self.CountIndex, UIni.IPlayers);
+  Self.BindSelect('SelectMicrophone', Self.MicrophoneOption, ['']);
+  Self.BindSelect('SelectProfile', Self.ProfileOption, ['']);
+  Self.BindSelect('SelectColor', Self.ColorIndex, UIni.PlayerColors, 'C_COLOR_');
+  Self.BindSelect('SelectLevel', Self.LevelIndex, UIni.IDifficulty, 'OPTION_VALUE_');
+  Self.ButtonByName('ButtonName').Text[0].Writable := true;
+  Self.SelectionX := Self.ButtonByName('ButtonPlayer').X;
+  Self.SelectionY := Self.ButtonByName('ButtonPlayer').Y;
+  Self.GenerateAvatars();
+end;
 
-  for I := 0 to UIni.IMaxPlayerCount -1 do
-  begin
-    Self.PlayerCurrentAvatar[I] := Self.AddStatic(UThemes.Theme.PlayerSelector.PlayerSelectAvatar[I]);
-    Self.PlayerCurrent[I] := Self.AddStatic(UThemes.Theme.PlayerSelector.PlayerSelect[I]);
-    Self.PlayerCurrentText[I] := Self.AddText(UThemes.Theme.PlayerSelector.PlayerSelectText[I]);
+procedure TScreenPlayerSelector.OnShow;
+begin
+  inherited;
+
+  case Self.ReturnButton of
+    'ButtonMicrophones':
+      Self.UpdateMicrophones();
+    'ButtonProfiles':
+      Self.ReloadProfiles();
+    else
+      Self.LoadPlayers();
   end;
 
+  Self.RefreshPlayers();
+  Self.InteractionName := IfThen(Self.ReturnButton <> '', Self.ReturnButton, 'ButtonSing');
+  Self.ButtonByName('ButtonPlayer').Selected := false;
+  Self.ReturnButton := '';
+end;
 
-  Self.PlayerName := Self.AddButton(UThemes.Theme.PlayerSelector.PlayerButtonName);
-  Button[PlayerName].Text[0].Writable := true;
-  Self.PlayerColor := AddSelectSlide(UThemes.Theme.PlayerSelector.SelectPlayerColor, Self.ColorIndex, PlayerColors, 'OPTION_VALUE_');
-  Self.PlayerSelectLevel := Self.AddSelectSlide(UThemes.Theme.PlayerSelector.SelectPlayerLevel, Self.LevelIndex, UIni.IDifficulty, 'OPTION_VALUE_');
-  Self.PlayerAvatar := Self.AddButton(UThemes.Theme.PlayerSelector.PlayerButtonAvatar);
-  Self.ExitButton := Self.AddButton(UThemes.Theme.PlayerSelector.ExitButton);
-  Self.SingButton := Self.AddButton(UThemes.Theme.PlayerSelector.SingButton);
+{ Load the saved players and assign them their profile and a microphone }
+procedure TScreenPlayerSelector.LoadPlayers();
+var
+  I: integer;
+begin
+  Self.CountIndex := UIni.Ini.Players;
+  Self.SelectByName('SelectPlayerCount').SetSelectOpt(Self.CountIndex);
+  Self.ActivePlayers := StrToInt(UIni.IPlayers[Self.CountIndex]);
+  for I := 0 to UIni.IMaxPlayerCount - 1 do
+  begin
+    Self.SelectedMicrophones[I] := 0;
+    Self.SelectedProfiles[I] := 0;
+  end;
 
-  isScrolling := false;
-  GenerateAvatars();
+  for I := 0 to UIni.IMaxPlayerCount - 1 do
+  begin
+    Self.Names[I] := ULanguage.Language.Translate('OPTION_PLAYER_' + IntToStr(I + 1));
+    Self.Num[I] := UIni.Ini.GetDefaultPlayerColor(I);
+    Self.Levels[I] := 0;
+    Self.PlayerAvatars[I] := 0;
+    Self.PlayerIndex := I;
+    Self.SaveDraft();
+    if UIni.Ini.IsPlayerSaved(I) then
+      Self.Names[I] := UIni.Ini.Name[I];
 
-  Self.NumVisibleAvatars := UThemes.Theme.PlayerSelector.PlayerScrollAvatar.NumAvatars;
-  Self.DistanceVisibleAvatars := UThemes.Theme.PlayerSelector.PlayerScrollAvatar.DistanceAvatars;
+    Self.Num[I] := EnsureRange(UIni.Ini.PlayerColor[I], 1, Length(UIni.PlayerColors));
+    Self.Levels[I] := EnsureRange(UIni.Ini.PlayerLevel[I], 0, High(UIni.IDifficulty));
+    Self.PlayerAvatars[I] := Self.GetAvatarIndex(UIni.Ini.PlayerAvatar[I]);
+    if I < Self.ActivePlayers then
+    begin
+      Self.SelectedMicrophones[I] := Self.GetFreeMicrophone();
+      Self.UpdateProfileOptions();
+      Self.CheckProfile();
+    end;
+  end;
+  Self.PlayerIndex := 0;
+end;
 
-  Interaction := 0;
+function TScreenPlayerSelector.Draw(): boolean;
+var
+  I: integer;
+begin
+  for I := 0 to UIni.IMaxPlayerCount - 1 do
+    Self.SetPlayerAvatar(I);
+
+  Result := inherited Draw();
 end;
 
 procedure TScreenPlayerSelector.SetPlayerAvatar(Player: integer);
 var
+  Avatar, Frame: TStatic;
+  NameText: TText;
+  Previous: TTexture;
+  Intensity: real;
   Col: TRGB;
 begin
-  if (PlayerAvatars[Player] = 0) then
+  Avatar := Self.StaticByName('StaticAvatar'+IntToStr(Player + 1));
+  Frame := Self.StaticByName('StaticPlayer'+IntToStr(Player + 1));
+  NameText := Self.TextByName('TextPlayer'+IntToStr(Player + 1));
+  Col := GetPlayerColor(Self.Num[Player]);
+  Frame.Texture.ColR := Col.R;
+  Frame.Texture.ColG := Col.G;
+  Frame.Texture.ColB := Col.B;
+
+  Previous := Avatar.Texture; //to keep its position
+  if Self.PlayerAvatars[Player] = 0 then
   begin
-    Statics[PlayerCurrentAvatar[Player]].Texture := NoAvatarTexture[Player + 1];
-
-    Col := GetPlayerColor(Num[Player]);
-
-    Statics[PlayerCurrentAvatar[Player]].Texture.ColR := Col.R;
-    Statics[PlayerCurrentAvatar[Player]].Texture.ColG := Col.G;
-    Statics[PlayerCurrentAvatar[Player]].Texture.ColB := Col.B;
+    Avatar.Texture := UAvatars.GetAvatarsList().GetPlayersNo()[Player + 1];
+    Avatar.Texture.ColR := Col.R;
+    Avatar.Texture.ColG := Col.G;
+    Avatar.Texture.ColB := Col.B;
   end
   else
-    Statics[PlayerCurrentAvatar[Player]].Texture := Button[PlayerAvatarButton[PlayerAvatars[Player]]].Texture;
+    Avatar.Texture := Self.Button[Self.PlayerAvatarButton[Self.PlayerAvatars[Player]]].Texture;
 
-  Self.Statics[Self.PlayerCurrentAvatar[Player]].Texture.X := UThemes.Theme.PlayerSelector.PlayerSelectAvatar[Player].X;
-  Self.Statics[Self.PlayerCurrentAvatar[Player]].Texture.Y := UThemes.Theme.PlayerSelector.PlayerSelectAvatar[Player].Y;
-  Self.Statics[Self.PlayerCurrentAvatar[Player]].Texture.W := UThemes.Theme.PlayerSelector.PlayerSelectAvatar[Player].W;
-  Self.Statics[Self.PlayerCurrentAvatar[Player]].Texture.H := UThemes.Theme.PlayerSelector.PlayerSelectAvatar[Player].H;
-  Self.Statics[Self.PlayerCurrentAvatar[Player]].Texture.Z := UThemes.Theme.PlayerSelector.PlayerSelectAvatar[Player].Z;
+  Avatar.Texture.X := Previous.X;
+  Avatar.Texture.Y := Previous.Y;
+  Avatar.Texture.W := Previous.W;
+  Avatar.Texture.H := Previous.H;
+  Avatar.Texture.Z := Previous.Z;
 
-  Statics[PlayerCurrentAvatar[Player]].Texture.Int := 1;
-
-end;
-
-procedure TScreenPlayerSelector.OnShow;
-var
-  I: integer;
-begin
-  inherited;
-  Self.SingButtonPressed := true;
-  Self.Button[Self.ExitButton].Visible := Self.OpenedInOptions;
-  Self.Button[Self.SingButton].Visible := not Self.OpenedInOptions;
-
-  CountIndex := Ini.Players;
-
-  for I := 0 to UIni.IMaxPlayerCount-1 do
-  begin
-    PlayerNames[I] := Ini.Name[I];
-    PlayerLevel[I] := Ini.PlayerLevel[I];
-    PlayerAvatars[I] := GetArrayIndex(PlayerAvatarButtonMD5, Ini.PlayerAvatar[I]);
-  end;
-
-  AvatarTarget := PlayerAvatars[PlayerIndex];
-  AvatarCurrent := AvatarTarget;
-
-  RefreshPlayers;
-
-  // list players
-  for I := 1 to PlayersPlay do
-  begin
-    Text[PlayerCurrentText[I - 1]].Text := Ini.Name[I - 1];
-    SetPlayerAvatar(I - 1);
-  end;
-
-  PlayerColorButton(Num[PlayerIndex]);
-
-  SelectsS[PlayersCount].SetSelectOpt(CountIndex);
-
-  Button[PlayerName].Text[0].Text := PlayerNames[PlayerIndex];
-
-  isScrolling := false;
-
-  Interaction := 0;
-end;
-
-procedure TScreenPlayerSelector.OnHide();
-var
-  Col: TRGB;
-  I: integer;
-begin
-  inherited;
-  UIni.Ini.Players := Self.CountIndex;
-  UNote.PlayersPlay := UIni.IPlayersVals[Self.CountIndex];
-  for I := 1 to UIni.IPlayersVals[Self.CountIndex] do
-  begin
-    UIni.Ini.Name[I - 1] := Self.PlayerNames[I - 1];
-    UIni.Ini.PlayerColor[I - 1] := Self.Num[I - 1];
-    UIni.Ini.SingColor[I - 1] := Self.Num[I - 1];
-    UIni.Ini.PlayerLevel[I - 1] := Self.PlayerLevel[I - 1];
-    UIni.Ini.PlayerAvatar[I - 1] := Self.PlayerAvatarButtonMD5[Self.PlayerAvatars[I - 1]];
-    if Self.PlayerAvatars[I - 1] = 0 then
-    begin
-      UAvatars.AvatarPlayerTextures[I] := UAvatars.NoAvatartexture[I];
-      Col := UThemes.GetPlayerColor(Self.Num[I - 1]);
-      UAvatars.AvatarPlayerTextures[I].ColR := Col.R;
-      UAvatars.AvatarPlayerTextures[I].ColG := Col.G;
-      UAvatars.AvatarPlayerTextures[I].ColB := Col.B;
-    end
-    else
-    begin
-      Self.Button[Self.PlayerAvatarButton[Self.PlayerAvatars[I-1]]].Texture.Int := 1;
-      UAvatars.AvatarPlayerTextures[I] := Self.Button[Self.PlayerAvatarButton[Self.PlayerAvatars[I-1]]].Texture;
-    end;
-  end;
-  UIni.Ini.SaveNumberOfPlayers();
-  UIni.Ini.SaveNames();
-  UIni.Ini.SavePlayerColors();
-  UIni.Ini.SavePlayerAvatars();
-  UIni.Ini.SavePlayerLevels();
-  UThemes.LoadPlayersColors();
-  UThemes.Theme.ThemeScoreLoad();
-  UGraphic.ScreenScore := UScreenScore.TScreenScore.Create();
-  UGraphic.ScreenSing := UScreenSingController.TScreenSingController.Create();
-end;
-
-procedure TScreenPlayerSelector.SetAvatarScroll;
-var
-  B:        integer;
-  Angle:    real;
-  Pos:      real;
-  VS:       integer;
-  Padding:  real;
-  X:        real;
-  Factor:   real;
-begin
-
-  VS := Length(AvatarsList);
-
-  case NumVisibleAvatars of
-    3: Factor := 1;
-    5: Factor := 1.5;
-    else Factor := 0;
-   end;
-
-  // Update positions of all avatars
-  for B := PlayerAvatarButton[0] to PlayerAvatarButton[High(AvatarsList)] do
-  begin
-    Button[B].Visible := true; // adjust visibility
-
-    // Pos is the distance to the centered avatar in the range [-VS/2..+VS/2]
-    Pos := (B - PlayerAvatarButton[0] - AvatarCurrent);
-    if (Pos < -VS/2) then
-      Pos := Pos + VS
-    else if (Pos > VS/2) then
-      Pos := Pos - VS;
-
-    // Avoid overlapping of the front avatars.
-    // Use an alternate position for the others.
-    if (Abs(Pos) < (NumVisibleAvatars/2)) then
-    begin
-      if (NumVisibleAvatars > 1) then
-      begin
-        Angle := Pi * (Pos / Min(VS, NumVisibleAvatars)); // Range: (-1/4*Pi .. +1/4*Pi)
-        Self.Button[B].H := Abs(UThemes.Theme.PlayerSelector.PlayerAvatar.H * cos(Angle*0.8));
-        Self.Button[B].W := Abs(UThemes.Theme.PlayerSelector.PlayerAvatar.W * cos(Angle*0.8));
-        Padding := (Self.Button[B].W - UThemes.Theme.PlayerSelector.PlayerAvatar.W)/2;
-        X := Sin(Angle*1.3) * 0.9;
-        Self.Button[B].X := UThemes.Theme.PlayerSelector.PlayerAvatar.X + (UThemes.Theme.PlayerSelector.PlayerAvatar.W * Factor + DistanceVisibleAvatars) * X - Padding;
-        Self.Button[B].Y := (UThemes.Theme.PlayerSelector.PlayerAvatar.Y  + (UThemes.Theme.PlayerSelector.PlayerAvatar.H - Abs(UThemes.Theme.PlayerSelector.PlayerAvatar.H * cos(Angle))) * 0.5);
-        Self.Button[B].Z := 0.95 - Abs(Pos) * 0.01;
-        Self.Button[B].Texture.Int := IfThen(B <> PlayerAvatarButton[PlayerAvatars[PlayerIndex]], 0.7, 1);
-      end
-      else
-      begin
-        Self.Button[B].X := UThemes.Theme.PlayerSelector.PlayerAvatar.X;
-        Self.Button[B].Y := UThemes.Theme.PlayerSelector.PlayerAvatar.Y;
-        AvatarCurrent := AvatarTarget;
-        isScrolling := false;
-      end
-    end
-    else
-      Self.Button[B].Visible := false;
-  end;
-end;
-
-procedure TScreenPlayerSelector.SetAnimationProgress(Progress: real);
-begin
-end;
-
-procedure TScreenPlayerSelector.SkipTo(Target: cardinal);
-begin
-  Self.IsScrolling := true;
-  if (Target = 0) and (Self.AvatarTarget = Length(UAvatars.AvatarsList) - 1) then //go to initial song if reach the end of subselection list
-    Self.AvatarCurrent := -1
-  else if (Target = Length(UAvatars.AvatarsList) - 1) and (Self.AvatarTarget = 0) then //go to final song if reach the start of subselection list
-    Self.AvatarCurrent := Length(UAvatars.AvatarsList);
-
-  Self.AvatarTarget := Target;
-  Self.PlayerAvatars[Self.PlayerIndex] := Self.AvatarTarget;
-  Self.SetPlayerAvatar(Self.PlayerIndex);
-end;
-
-function TScreenPlayerSelector.Draw: boolean;
-var
-  dx: real;
-  dt: real;
-  I: integer;
-begin
-  //inherited Draw;
-  //heres a little Hack, that causes the Statics
-  //are Drawn after the Buttons because of some Blending Problems.
-  //This should cause no Problems because all Buttons on this screen
-  //Has Z Position.
-  DrawBG;
-
-  if isScrolling then
-  begin
-    dx := AvatarTarget - AvatarCurrent;
-    dt := TimeSkip * 7;
-
-    if dt > 1 then
-      dt := 1;
-
-    AvatarCurrent := AvatarCurrent + dx*dt;
-
-    if SameValue(AvatarCurrent, AvatarTarget, 0.002) and (Length(AvatarsList) > 0) then
-    begin
-      isScrolling := false;
-      AvatarCurrent := AvatarTarget;
-    end;
-  end;
-
-  SetAvatarScroll;
-
-  // set current name = name in list
-  Text[PlayerCurrentText[PlayerIndex]].Text := Button[PlayerName].Text[0].Text;
-
-  //Instead of Draw FG Procedure:
-  //We draw Buttons for our own
-  for I := 0 to Length(Button) - 1 do
-    Button[I].Draw;
-
-  // SelectsS
-  for I := 0 to Length(SelectsS) - 1 do
-    SelectsS[I].Draw;
-
-  // Statics
-  for I := 0 to Length(Statics) - 1 do
-    Statics[I].Draw;
-
-  // and texts
-  for I := 0 to Length(Text) - 1 do
-    Text[I].Draw;
-
-  Result := true;
+  Intensity := IfThen(Player <> Self.PlayerIndex, 0.4, IfThen(Self.IsSelected('ButtonPlayer'), 1.0, 0.75));
+  Avatar.Texture.Int := Intensity;
+  Frame.Texture.Int := Intensity;
+  NameText.Int := Intensity;
+  Self.TextByName('TextMicrophone'+IntToStr(Player + 1)).Int := Intensity;
+  Avatar.Visible := Player < Self.ActivePlayers;
+  Frame.Visible := Avatar.Visible;
+  NameText.Visible := Avatar.Visible;
 end;
 
 end.

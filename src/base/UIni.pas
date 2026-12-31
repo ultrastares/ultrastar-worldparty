@@ -74,7 +74,7 @@ const
   DEFAULT_RESOLUTION = '800x600';
   IMaxPlayerCount = 6;
   IPlayers: array[0..4] of UTF8String = ('1', '2', '3', '4', '6');
-  IPlayersVals: array[0..4] of integer = (1, 2, 3, 4, 6);
+  MaxProfiles = 99;
 
 type
 
@@ -82,7 +82,7 @@ type
 
   TVisualizerOption      = (voOff, voWhenNoVideo, voWhenNoVideoAndImage, voOn);
   TBackgroundMusicOption = (bmoOff, bmoOn);
-  TSongMenuMode = ( smRoulette, smChessboard, smCarousel, smSlotMachine, smSlide, smList, smMosaic);
+  TSongMenuMode = (smRoulette, smChessboard, smCarousel, smSlotMachine, smSlide, smList, smCompactList, smMosaic);
 
   TIni = class
     private
@@ -96,19 +96,25 @@ type
       procedure TranslateOptionValues;
       procedure LoadInputDeviceCfg(IniFile: TMemIniFile);
       procedure SaveInputDeviceCfg(IniFile: TIniFile);
+      procedure LoadMicrophones(IniFile: TCustomIniFile);
+      procedure SaveMicrophones(IniFile: TCustomIniFile);
       procedure LoadThemes(IniFile: TCustomIniFile);
       procedure LoadPaths(IniFile: TCustomIniFile);
       procedure LoadScreenModes(IniFile: TCustomIniFile);
-      procedure LoadWebcamSettings(IniFile: TCustomIniFile);
+      procedure LoadNumericSettings(
+        var Setting: array of UTF8String;
+        const Limit: integer;
+        const Negative: boolean
+      );
     public
       // Players or Teams colors
-      SingColor:      array[0..(IMaxPlayerCount-1)] of integer;
+      SingColor:      array[0..(IMaxPlayerCount-1)] of integer; //FIXME remove this variable in all files
 
       Name: array[0..(IMaxPlayerCount-1)] of UTF8String;
       PlayerColor:    array[0..(IMaxPlayerCount-1)] of integer;
       TeamColor:      array[0..2] of integer;
 
-      PlayerAvatar:   array[0..(IMaxPlayerCount-1)] of UTF8String;
+      PlayerAvatar:   array[0..(IMaxPlayerCount-1)] of string;
       PlayerLevel:    array[0..(IMaxPlayerCount-1)] of integer;
 
       // Templates for Names Mod
@@ -118,12 +124,12 @@ type
       //Filename of the opened iniFile
       Filename:       IPath;
 
-      // Game
+      // General
       Players:        integer;
       Difficulty:     integer;
       Language:       integer;
       SongMenu:       integer;
-      ShowDuets: integer;
+      ShowDuets:      integer;
       Tabs:           integer;
       Sorting:        integer;
       ShowScores:     integer;
@@ -131,117 +137,147 @@ type
 
 
       // Graphics
-      MaxFramerate: integer;
-      Screens:        integer;
-      Split:          integer;
-      Resolution:     integer;             // Resolution for windowed mode
-      ResolutionFullscreen:     integer;   // Resolution for real fullscreen (changing Video mode)
-      EffectSing:     integer;
-      ScreenFade:     integer;
-      VisualizerOption: integer;
-      FullScreen:     integer;
-      TextureSize:    integer;
-      SingWindow:     integer;
-      // not used
-      //Spectrum:       integer;
-      //Spectrograph:   integer;
-      MovieSize:      integer;
-      VideoPreview:   integer;
-      VideoEnabled:   integer;
+      MaxFramerate:         integer;
+      Screens:              integer;
+      Split:                integer;
+      Resolution:           integer;   // Resolution for windowed mode
+      ResolutionFullscreen: integer;   // Resolution for real fullscreen (changing Video mode)
+      EffectSing:           integer;
+      ScreenFade:           integer;
+      VisualizerOption:     integer;
+      FullScreen:           integer;
+      TextureSize:          integer;
+      MovieSize:            integer;
+      VideoPreview:         integer;
+      VideoEnabled:         integer;
 
       // Sound
-      MicBoost:       integer;
-      ClickAssist:    integer;
-      BeatClick:      integer;
-      SavePlayback:   integer;
-      ThresholdIndex: integer;
+      MusicVolume:                integer;
+      ClickAssist:                integer;
+      BeatClick:                  integer;
+      SavePlayback:               integer;
       AudioOutputBufferSizeIndex: integer;
-      VoicePassthrough: integer;
-      MusicAutoGain:  integer;
-      SoundFont:      string;
+      VoicePassthrough:           integer;
+      MusicAutoGain:              integer;
+      SongVolume:                 integer;
+      SoundFont:                  string;
 
       SyncTo: integer;
 
       //Song Preview
-      PreviewVolume:  integer;
       PreviewFading:  integer;
 
       //lyrics
-      NoteLines: integer;
-      LyricsFont: integer;
-      LyricsEffect: integer;
-      LyricsTransparency: integer;
-      LyricsSingColor: string;
-      LyricsSingOutlineColor: string;
-      LyricsCurrentColor: string;
+      NoteLines:                 integer;
+      LyricsFont:                integer;
+      LyricsEffect:              integer;
+      LyricsTransparency:        integer;
+      LyricsSingColor:           string;
+      LyricsSingOutlineColor:    string;
+      LyricsCurrentColor:        string;
       LyricsCurrentOutlineColor: string;
-      LyricsNextColor: string;
-      LyricsNextOutlineColor: string;
+      LyricsNextColor:           string;
+      LyricsNextOutlineColor:    string;
 
       // Jukebox
-      JukeboxOffset: integer;
-      JukeboxSongMenu: integer;
-      JukeboxFont: integer;
-      JukeboxEffect: integer;
-      JukeboxTransparency: integer;
-      JukeboxSingColor: string;
-      JukeboxSingOutlineColor: string;
-      JukeboxCurrentColor: string;
+      JukeboxSongMenu:        integer;
+      JukeboxTimebarMode:     integer;
+      JukeboxRepeatSongList : integer;
+      JukeboxRandomMode:      integer;
+      JukeboxOrderMode:       integer;
+      JukeboxShowLyrics:      integer;
+
+      // JukeboxLyrics
+      JukeboxOffset:              integer;
+      JukeboxFont:                integer;
+      JukeboxEffect:              integer;
+      JukeboxTransparency:        integer;
+      JukeboxSingColor:           string;
+      JukeboxSingOutlineColor:    string;
+      JukeboxCurrentColor:        string;
       JukeboxCurrentOutlineColor: string;
-      JukeboxNextColor: string;
-      JukeboxNextOutlineColor: string;
+      JukeboxNextColor:           string;
+      JukeboxNextOutlineColor:    string;
 
       // Themes
-      Theme:          integer;
-      Skin:         integer;
-      Color:          integer;
-      BackgroundMusicOption: integer;
+      Theme:                 integer;
+      Skin:                  integer;
+      Color:                 integer;
 
       // Record
       InputDeviceConfig: array of TInputDeviceConfig;
+      MicrophonesDevices: array [0..MaxProfiles] of string;
+      MicrophonesInputs: array [0..MaxProfiles] of integer;
+      MicrophonesChannels: array [0..MaxProfiles] of integer;
+      MicrophonesBoosts: array [0..MaxProfiles] of integer; //index of IMicBoost
+      MicrophonesThresholds: array [0..MaxProfiles] of integer; //index of IThreshold
+      PlayersMicrophones: array [0..IMaxPlayerCount - 1] of integer; //microphone number of each player, 0 is without microphone
+      PlayersBoosts: array [0..IMaxPlayerCount - 1] of integer; //boost of the microphone in use by each player, set by ApplyMicrophones
+      PlayersThresholds: array [0..IMaxPlayerCount - 1] of integer; //same as PlayersBoosts with the threshold
 
       // Advanced
 
-	  Debug:          integer;
-      Oscilloscope:   integer;
-      AskBeforeDel:   integer;
-      OnSongClick:    integer;
-      LineBonus:      integer;
-      PartyPopup:     integer;
-      SingScores:     integer;
-      TopScores:      integer;
-      SingTimebarMode:       integer;
-      JukeboxTimebarMode:    integer;
-      FindUnsetMedley: integer;
+      Debug:              integer;
+      Oscilloscope:       integer;
+      AskBeforeExit:      integer;
+      OnSongClick:        integer;
+      LineBonus:          integer;
+      PartyPopup:         integer;
+      SingScores:         integer;
+      TopScores:          integer;
+      SingTimebarMode:    integer;
+      FindUnsetMedley:    integer;
 
       // WebCam
       WebCamID:         integer;
       WebcamResolution: integer;
-      WebCamFPS:        integer;
       WebCamFlip:       integer;
       WebCamBrightness: integer;
-      WebCamSaturation: integer;
-      WebCamHue:        integer;
       WebCamEffect:     integer;
 
+      ProfilesNames: array [0..MaxProfiles] of UTF8String;
+      ProfilesColors: array [0..MaxProfiles] of integer;
+      ProfilesLevels: array [0..MaxProfiles] of integer;
+      ProfilesAvatars: array [0..MaxProfiles] of string;
       // default encoding for texts (lyrics, song-name, ...)
       DefaultEncoding: TEncoding;
 
       procedure Load();
       procedure Save();
+      { Assigns to each player its microphone of PlayersMicrophones }
+      procedure ApplyMicrophones(); overload;
+      { Assigns to each player the microphone with the number in its position, 0 is without microphone }
+      procedure ApplyMicrophones(const Microphones: array of integer); overload;
+      { Check if there is any microphone configured, even if it is unplugged }
+      function HasMicrophones(): boolean;
       procedure SaveNames();
       procedure SaveLevel();
-      procedure SavePlayerColors();
-      procedure SavePlayerAvatars();
-      procedure SavePlayerLevels();
+      procedure SavePlayers(
+        TotalNumber: integer;
+        Names: array of UTF8String;
+        Colors: array of integer;
+        Levels: array of integer;
+        AvatarButtonsMd5: array of string;
+        Avatars: array of integer
+      );
+      procedure SaveProfiles(
+        Names: array of UTF8String;
+        Colors: array of integer;
+        Levels: array of integer;
+        Avatars: array of string
+      );
       procedure SaveTeamColors();
       procedure SaveShowWebScore();
       procedure SaveJukeboxSongMenu();
       procedure SaveSoundFont(Name: string);
       procedure SaveWebcamSettings();
-      procedure SaveNumberOfPlayers();
       procedure SaveSingTimebarMode();
       procedure SaveJukeboxTimebarMode();
+      procedure SaveJukeboxRepeatSongList();
+      procedure SaveJukeboxRandomMode();
+      procedure SaveJukeboxOrderMode();
+      procedure SaveJukeboxShowLyrics();
+      procedure SaveSongdirs();
 
       { Sets resolution.
         @return (@true when resolution was added, @false otherwise) }
@@ -262,6 +298,18 @@ type
 
       procedure ClearCustomResolutions();
 
+      { Return the position in the palette, starting from 1, of a color name }
+      function GetPlayerColorIndex(const Name: UTF8String): integer;
+      { Return the position in the palette, starting from 1, of the default color of a player or team (first is 0) }
+      function GetDefaultPlayerColor(Player: integer): integer;
+      { Check if a player (first is 0) has been saved or still has the default name }
+      function IsPlayerSaved(Player: integer): boolean;
+      { Return the first color not used by others from ColorIndex, going forward (Step = 1) or backward (Step = -1) }
+      function GetFreePlayerColor(ColorIndex, Current, Step: integer; const UsedColors: array of integer): integer;
+      { Return the translated names of all sorting options }
+      function GetSortingNames(): TUTF8StringDynArray;
+      function GetGreyScaleNames(): TUTF8StringDynArray;
+
   end;
 var
   Ini:         TIni;
@@ -277,54 +325,26 @@ var
  *}
 
 const
-  IDifficulty:  array[0..2] of UTF8String = ('Easy', 'Medium', 'Hard');
-  Switch: array[0..1] of UTF8String = ('Off', 'On');
-  ISorting:      array[0..8] of UTF8String = ('Edition', 'Genre', 'Language', 'Folder', 'Title', 'Artist', 'Artist2', 'Year', 'Decade');
-  ISongMenuMode: array[0..6] of UTF8String = ('Roulette', 'Chessboard', 'Carousel', 'Slot Machine', 'Slide', 'List', 'Mosaic');
+  IDifficulty: array[0..3] of UTF8String = ('Easy', 'Medium', 'Hard', 'Training');
+  Switch:             array[0..1] of UTF8String = ('Off', 'On');
+  ISorting:           array[0..16] of UTF8String = ('Edition', 'EditionDesc', 'Genre', 'GenreDesc', 'Language', 'LanguageDesc', 'Folder', 'FolderDesc', 'Title', 'TitleDesc', 'Artist', 'ArtistDesc', 'Year', 'YearDesc', 'Decade', 'DecadeDesc', 'LastAdded');
+  ISongMenuMode: array[0..7] of UTF8String = ('Roulette', 'Chessboard', 'Carousel', 'Slot Machine', 'Slide', 'List', 'Compact list', 'Mosaic');
 
 type
-  TSortingType = (sEdition, sGenre, sLanguage, sFolder, sTitle, sArtist, sArtist2, sYear, sDecade);
+  TSortingType = (sEdition, sEditionDesc, sGenre, sGenreDesc, sLanguage, sLanguageDesc, sFolder, sFolderDesc, sTitle, sTitleDesc, sArtist, sArtistDesc, sYear, sYearDesc, sDecade, sDecadeDesc, sLastAdded); //each reversed type (odd) is right after its normal one (even)
 
 const
-  IShowScores:       array[0..2] of UTF8String  = ('Off', 'When exists', 'On');
-
-  IDebug:            array[0..1] of UTF8String  = ('Off', 'On');
-
-  IScreens:          array[0..1] of UTF8String  = ('1', '2');
-  ISplit:            array[0..1] of UTF8String  = ('Off', 'On');
-  IFullScreen:       array[0..2] of UTF8String  = ('Off', 'On', 'Borderless');
-  IVisualizer:       array[0..3] of UTF8String  = ('Off', 'WhenNoVideo', 'WhenNoVideoAndImage', 'On');
-
-  IBackgroundMusic:  array[0..1] of UTF8String  = ('Off', 'On');
-
-  ITextureSize:      array[0..3] of UTF8String  = ('64', '128', '256', '512');
-  ITextureSizeVals:  array[0..3] of integer     = ( 64,   128,   256,   512);
-
-  ISingWindow:       array[0..1] of UTF8String  = ('Small', 'Big');
-
-  //SingBar Mod
-  IOscilloscope:     array[0..1] of UTF8String  = ('Off', 'On');
-
-  ISpectrum:         array[0..1] of UTF8String  = ('Off', 'On');
-  ISpectrograph:     array[0..1] of UTF8String  = ('Off', 'On');
-  IMovieSize:        array[0..2] of UTF8String  = ('Half', 'Full [Vid]', 'Full [BG+Vid]');
-  IVideoPreview:     array[0..1] of UTF8String  = ('Off', 'On');
-  IVideoEnabled:     array[0..1] of UTF8String  = ('Off', 'On');
-
-  IClickAssist:      array[0..1] of UTF8String  = ('Off', 'On');
-  IBeatClick:        array[0..1] of UTF8String  = ('Off', 'On');
-  ISavePlayback:     array[0..1] of UTF8String  = ('Off', 'On');
-
-  IThreshold:        array[0..3] of UTF8String  = ('5%', '10%', '15%', '20%');
-  IThresholdVals:    array[0..3] of single  = (0.05, 0.10,  0.15,  0.20);
-
-  IVoicePassthrough: array[0..1] of UTF8String  = ('Off', 'On');
-
-  IMusicAutoGain:        array[0..3] of UTF8String  = ('Off', 'Soft', 'Medium', 'Hard');
-  IMusicAutoGainVals:    array[0..3] of integer  = (-1, 0, 1, 2);
-
-
-const
+  IShowDuets:         array[0..2] of UTF8String  = ('Off', 'On', 'Both versions');
+  IShowScores:        array[0..2] of UTF8String  = ('Off', 'When exists', 'On');
+  IScreens:           array[0..1] of UTF8String  = ('1', '2');
+  IFullScreen:        array[0..2] of UTF8String  = ('Off', 'On', 'Borderless');
+  IVisualizer:        array[0..3] of UTF8String  = ('Off', 'WhenNoVideo', 'WhenNoVideoAndImage', 'On');
+  ITextureSize:       array[0..3] of UTF8String  = ('64', '128', '256', '512');
+  ITextureSizeVals:   array[0..3] of integer     = ( 64,   128,   256,   512);
+  IMovieSize:         array[0..2] of UTF8String  = ('Half', 'Full [Vid]', 'Full [BG+Vid]');
+  IThreshold:         array[0..3] of UTF8String  = ('5%', '10%', '15%', '20%');
+  IThresholdVals:     array[0..3] of single  = (0.05, 0.10,  0.15,  0.20);
+  THRESHOLD_DEFAULT = 1;
   ISyncTo: array[0..2] of UTF8String  = ('Music', 'Lyrics', 'Off');
 type
   TSyncToType = (stMusic, stLyrics, stOff);
@@ -335,82 +355,86 @@ const
 
   IAudioInputBufferSize:      array[0..9] of UTF8String  = ('Auto', '256', '512', '1024', '2048', '4096', '8192', '16384', '32768', '65536');
   IAudioInputBufferSizeVals:  array[0..9] of integer     = ( 0,      256,   512 ,  1024 ,  2048 ,  4096 ,  8192 ,  16384 ,  32768 ,  65536 );
-
-  //Song Preview
-  IPreviewVolume:             array[0..10] of UTF8String = ('Off', '10%', '20%', '30%', '40%', '50%', '60%', '70%', '80%', '90%', '100%');
-  IPreviewVolumeVals:         array[0..10] of single     = ( 0,   0.10,  0.20,  0.30,  0.40,  0.50,  0.60,  0.70,  0.80,  0.90,   1.00  );
-
+  Percentage: array[0..10] of UTF8String = ('Off', '10%', '20%', '30%', '40%', '50%', '60%', '70%', '80%', '90%', '100%');
+  PercentageValues: array[0..10] of single = ( 0, 0.10, 0.20, 0.30, 0.40, 0.50, 0.60, 0.70, 0.80, 0.90, 1.00);
   IPreviewFading:             array[0..5] of UTF8String  = ('Off', '1 Sec', '2 Secs', '3 Secs', '4 Secs', '5 Secs');
-  IPreviewFadingVals:         array[0..5] of integer     = ( 0,     1,       2,        3,        4,        5      );
 
-  ILyricsFont:    array[0..2] of UTF8String = ('Plain', 'OLine1', 'OLine2');
-  ILyricsEffect:  array[0..4] of UTF8String = ('Simple', 'Zoom', 'Slide', 'Ball', 'Shift');
-  ILyricsAlpha: array[0..19] of UTF8String = ('0.05', '0.10', '0.15', '0.20', '0.25', '0.30', '0.35', '0.40', '0.45', '0.50', '0.55', '0.60', '0.65', '0.70', '0.75', '0.80', '0.85', '0.90', '0.95', '1.00');
+  ILyricsFont:                array[0..2] of UTF8String = ('Plain', 'OLine1', 'OLine2');
+  ILyricsEffect:              array[0..4] of UTF8String = ('Simple', 'Zoom', 'Slide', 'Ball', 'Shift');
+  ILyricsAlpha:               array[0..19] of UTF8String = ('0.05', '0.10', '0.15', '0.20', '0.25', '0.30', '0.35', '0.40', '0.45', '0.50', '0.55', '0.60', '0.65', '0.70', '0.75', '0.80', '0.85', '0.90', '0.95', '1.00');
+
+  // game palette with HTML color codes (name, hexadecimal value)
+  Palette: array[0..28, 0..1] of UTF8String = (
+    ('Red', 'FF0000'),
+    ('Tomato', 'FF6347'),
+    ('Brown', 'A52A2A'),
+    ('Chocolate', 'D2691E'),
+    ('Orange', 'FFA500'),
+    ('Gold', 'FFD700'),
+    ('Yellow', 'FFFF00'),
+    ('GreenYellow', 'ADFF2F'),
+    ('LimeGreen', '32CD32'),
+    ('Green', '008000'),
+    ('Turquoise', '40E0D0'),
+    ('Cyan', '00FFFF'),
+    ('Teal', '008080'),
+    ('SkyBlue', '87CEEB'),
+    ('SteelBlue', '4682B4'),
+    ('DodgerBlue', '1E90FF'),
+    ('Blue', '0000FF'),
+    ('DarkBlue', '00008B'),
+    ('DarkViolet', 'B43FE6'),
+    ('Purple', '800080'),
+    ('Magenta', 'D7006F'),
+    ('Violet', 'EE82EE'),
+    ('DeepPink', 'FF1493'),
+    ('Pink', 'FFC0CB'),
+    ('Lavender', 'E6E6FA'),
+    ('Beige', 'F5F5DC'),
+    ('Silver', 'C0C0C0'),
+    ('Gray', '808080'),
+    ('Black', '000000')
+  );
+  DefaultPlayerColorNames: array[0..IMaxPlayerCount - 1] of UTF8String = ('DodgerBlue', 'Red', 'LimeGreen', 'Yellow', 'Magenta', 'Orange');
 
   //for lyric colors
-  ILine:             array[0..2] of UTF8String = ('Sing', 'Top', 'Bottom');
-  IProperty: array[0..1] of UTF8String = ('Fill', 'Outline');
-  LineColor: array[0..21] of UTF8String = ('Blue', 'Green', 'Pink', 'Red', 'Violet', 'Orange', 'Yellow', 'Magenta', 'Brown', 'Black', 'Turquoise', 'Salmon', 'GreenYellow', 'Lavender', 'Beige', 'Teal', 'Orchid', 'SteelBlue', 'Plum', 'Chocolate', 'Gold', 'Other');
-  LineInactiveColor: array[0..9] of UTF8String = ('Black', 'Gray +3', 'Gray +2', 'Gray +1', 'Gray', 'Gray -1', 'Gray -2', 'Gray -3', 'White', 'Other');
-  OutlineColor: array[0..2] of UTF8String = ('Black', 'White', 'Other');
+  ILine:                      array[0..2] of UTF8String = ('Sing', 'Top', 'Bottom');
+  IProperty:                  array[0..1] of UTF8String = ('Fill', 'Outline');
+  LineInactiveColor:          array[0..9] of UTF8String = ('Black', 'Gray +3', 'Gray +2', 'Gray +1', 'Gray', 'Gray -1', 'Gray -2', 'Gray -3', 'White', 'Other');
+  OutlineColor:               array[0..2] of UTF8String = ('Black', 'White', 'Other');
 
-  IHexSingColor: array[0..21] of UTF8String = ('0096FF', '3FBF3F', 'FF3FC0', 'DC0000', 'B43FE6', 'FF9000', 'FFFF00', 'D7006F', 'C07F1F', '000000', '00FFE6', 'FF7F66', '99FF66', 'CCCCFF', 'FFE6CC', '339999', '9900CC', '336699', 'FF99FF', '8A5C2E', 'FFCC33', '');
-  IHexGrayColor: array[0..9] of UTF8String = ('000000', '202020', '404040', '606060', '808080', 'A0A0A0', 'C0C0C0', 'D6D6D6', 'FFFFFF', '');
+  IHexGrayColor: array[0..9] of UTF8String = ('000000', '202020', '303030', '606060', '808080', 'A0A0A0', 'C0C0C0', 'D6D6D6', 'FFFFFF', '');
   IHexOColor:    array[0..2] of UTF8String = ('000000', 'FFFFFF', '');
-
-  IJukeboxSongMenu: array[0..1] of UTF8String = ('Off', 'On');
-  JukeboxOffsetLyric: array [0..100] of UTF8String = ('0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21', '22', '23', '24', '25', '26', '27', '28', '29', '30', '31', '32', '33', '34', '35', '36', '37', '38', '39', '40', '41', '42', '43', '44', '45', '46', '47', '48', '49',
-                                                        '50', '51', '52', '53', '54', '55', '56', '57', '58', '59', '60', '61', '62', '63', '64', '65', '66', '67', '68', '69', '70', '71', '72', '73', '74', '75', '76', '77', '78', '79', '80', '81', '82', '83', '84', '85', '86', '87', '88', '89', '90', '91', '92', '93', '94', '95', '96', '97', '98', '99', '100');
-  IColor:         array[0..9] of UTF8String = ('Blue', 'Green', 'Pink', 'Red', 'Violet', 'Orange', 'Yellow', 'Magenta', 'Brown', 'Black');
-
-  // Advanced
-  IEffectSing:    array[0..1] of UTF8String = ('Off', 'On');
-  IScreenFade:    array[0..1] of UTF8String = ('Off', 'On');
-  IAskbeforeDel:  array[0..1] of UTF8String = ('Off', 'On');
-  ISingScores:    array[0..1] of UTF8String = ('Off', 'On');
-  ITopScores:    array[0..1] of UTF8String = ('All', 'Player');
-  IOnSongClick:   array[0..2] of UTF8String = ('Sing', 'Select Players', 'Open Menu');
+  IColor:             array[0..9] of UTF8String = ('DodgerBlue', 'Green', 'Pink', 'Red', 'DarkViolet', 'Orange', 'Yellow', 'Magenta', 'Brown', 'Black');
+  IJukeboxTimebarMode:    array[0..2] of UTF8String = ('Current', 'Remaining', 'Total');
+  IJukeboxOrderMode:      array[0..9] of UTF8String = ('Edition', 'Genre', 'Language', 'Folder', 'Title', 'Artist', 'Year', 'Decade', 'Recents', 'LastAdded');
+  ITopScores:          array[0..1] of UTF8String = ('All players', 'Player');
+  IOnSongClick:        array[0..2] of UTF8String = ('Sing', 'Select Players', 'Open Menu');
   sStartSing = 0;
   sSelectPlayer = 1;
   sOpenMenu = 2;
-
-  ILineBonus:     array[0..1] of UTF8String = ('Off', 'On');
-  IPartyPopup:    array[0..1] of UTF8String = ('Off', 'On');
-
   ISingTimebarMode:    array[0..2] of UTF8String = ('Current', 'Remaining', 'Total');
-  IJukeboxTimebarMode: array[0..2] of UTF8String = ('Current', 'Remaining', 'Total');
-
-  // Recording options
-  IChannelPlayer: array[0..6] of UTF8String = ('Off', '1', '2', '3', '4', '5', '6');
-  IMicBoost:      array[0..3] of UTF8String = ('Off', '+6dB', '+12dB', '+18dB');
-
-  // Webcam
-  IWebcamResolution: array[0..5] of UTF8String = ('160x120', '176x144', '320x240', '352x288', '640x480', '800x600');
-  IWebcamFPS:        array[0..8] of UTF8String = ('10', '12', '15', '18', '20', '22', '25', '28', '30');
-  IWebcamFlip:       array[0..1] of UTF8String = ('Off', 'On');
+  IMicBoost:           array[0..6] of UTF8String = ('-18dB', '-12dB', '-6dB', 'Off', '+6dB', '+12dB', '+18dB');
+  IMicBoostVals:       array[0..6] of single = (0.125, 0.25, 0.5, 1, 2, 4, 8);
+  MIC_BOOST_OFF = 3; // index in IMicBoost without any change of volume
+  MIC_BOOST_DEFAULT = 4;
+  IWebcamResolution:   array[0..5] of UTF8String = ('640x360', '800x450', '960x540', '1280x720', '1600x900', '1920x1080');
 
 {*
  * Translated options
  *}
 
 var
-  GreyScaleColor: array[0..9] of UTF8String;
-  // Network
-  ISendNameTranslated:        array[0..1] of UTF8String = ('Off', 'On');
-  IAutoModeTranslated:        array[0..2] of UTF8String = ('Off', 'Send', 'Guardar');
-  IAutoPlayerTranslated: array[0..6] of UTF8String = ('Player 1', 'Player 2', 'Player 3', 'Player 4', 'Player 5', 'Player 6', 'All');
-  IAutoScoreEasyTranslated:   array of UTF8String;
-  IAutoScoreMediumTranslated: array of UTF8String;
-  IAutoScoreHardTranslated:   array of UTF8String;
-
-  // Webcam
+  // lists filled from Palette on load
+  PlayerColors: array[0..High(Palette)] of UTF8String;
+  PlayerColorHex: array[0..High(Palette)] of UTF8String;
+  PlayerColorRGB: array[1..High(Palette) + 1] of TRGB;
+  LineColor: array[0..High(Palette) + 1] of UTF8String;
   IWebcamBrightness: array [0..200] of UTF8String;
-  IWebcamSaturation: array [0..200] of UTF8String;
-  IWebcamHue:        array [0..360] of UTF8String;
-
   IRed:       array[0..255] of UTF8String;
   IGreen:     array[0..255] of UTF8String;
   IBlue:      array[0..255] of UTF8String;
+  JukeboxOffsetLyric: array [0..100] of UTF8String;
 
 implementation
 
@@ -439,13 +463,41 @@ uses
 const
   IGNORE_INDEX = -1;
 
+function TIni.GetSortingNames(): TUTF8StringDynArray;
+var
+  I: integer;
+begin
+  SetLength(Result, Length(ISorting));
+  for I := 0 to High(ISorting) do
+  begin
+    Result[I] := ULanguage.Language.Translate('OPTION_VALUE_'+ReplaceStr(ISorting[I], 'Desc', ''));
+    if Odd(I) then
+      Result[I] := Result[I]+IfThen(TSortingType(I) in [sYearDesc, sDecadeDesc], ' (9-0)', ' (Z-A)');
+  end;
+end;
+
+{ Get the translated names of the colors in IHexGrayColor }
+function TIni.GetGreyScaleNames(): TUTF8StringDynArray;
+const
+  GRAYS: array[1..7] of UTF8String = (' +3', ' +2', ' +1', '', ' -1', ' -2', ' -3');
+var
+  I: integer;
+begin
+  SetLength(Result, Length(IHexGrayColor));
+  Result[0] := ULanguage.Language.Translate('C_COLOR_BLACK');
+  for I := 1 to High(GRAYS) do
+    Result[I] := ULanguage.Language.Translate('C_COLOR_GRAY') + GRAYS[I];
+
+  Result[8] := ULanguage.Language.Translate('C_COLOR_WHITE');
+  Result[9] := ULanguage.Language.Translate('C_COLOR_OTHER');
+end;
+
 (**
  * Translate and set the values of options, which need translation.
  *)
 procedure TIni.TranslateOptionValues;
 var
   I: integer;
-  Zeros: string;
 begin
   // Load Languagefile, fallback to config language if param is invalid
   if (Params.Language > -1) and (Params.Language < Length(ILanguage)) then
@@ -459,75 +511,18 @@ begin
     IGreen[I] := IntToStr(I);
     IBlue[I]  := IntToStr(I);
   end;
-
-  GreyScaleColor[0] := ULanguage.Language.Translate('OPTION_VALUE_BLACK');
-  GreyScaleColor[1] := ULanguage.Language.Translate('OPTION_VALUE_GRAY') + ' +3';
-  GreyScaleColor[2] := ULanguage.Language.Translate('OPTION_VALUE_GRAY') + ' +2';
-  GreyScaleColor[3] := ULanguage.Language.Translate('OPTION_VALUE_GRAY') + ' +1';
-  GreyScaleColor[4] := ULanguage.Language.Translate('OPTION_VALUE_GRAY');
-  GreyScaleColor[5] := ULanguage.Language.Translate('OPTION_VALUE_GRAY') + ' -1';
-  GreyScaleColor[6] := ULanguage.Language.Translate('OPTION_VALUE_GRAY') + ' -2';
-  GreyScaleColor[7] := ULanguage.Language.Translate('OPTION_VALUE_GRAY') + ' -3';
-  GreyScaleColor[8] := ULanguage.Language.Translate('OPTION_VALUE_WHITE');
-  GreyScaleColor[9] := ULanguage.Language.Translate('OPTION_VALUE_OTHER');
-
-  // Network
-  IAutoModeTranslated[0]         := ULanguage.Language.Translate('OPTION_VALUE_OFF');
-  IAutoModeTranslated[1]         := ULanguage.Language.Translate('OPTION_VALUE_SEND');
-  IAutoModeTranslated[2]         := ULanguage.Language.Translate('OPTION_VALUE_SAVE');
-
-  for I:=0 to IMaxPlayerCount-1 do
-    IAutoPlayerTranslated[I]       :=ULanguage.Language.Translate('OPTION_PLAYER_' + IntToStr(I));
-
-  IAutoPlayerTranslated[6] := ULanguage.Language.Translate('OPTION_ALL_PLAYERS');
-
-  SetLength(IAutoScoreEasyTranslated, 10000);
-  SetLength(IAutoScoreMediumTranslated, 10000);
-  SetLength(IAutoScoreHardTranslated, 10000);
-
-  for I := 0 to 9999 do
-  begin
-    case (I) of
-      0..9 : Zeros := '000';
-      10..99 : Zeros := '00';
-      100..999 : Zeros := '0';
-      else Zeros := ''; //1000..9999
-    end;
-
-    IAutoScoreEasyTranslated[I]   := '+' + Zeros + IntToStr(I);
-    IAutoScoreMediumTranslated[I] := '+' + Zeros + IntToStr(I);
-    IAutoScoreHardTranslated[I]   := '+' + Zeros + IntToStr(I);
-  end;
-
 end;
 
-procedure TIni.LoadWebcamSettings(IniFile: TCustomIniFile);
+procedure TIni.LoadNumericSettings(
+  var Setting: array of UTF8String;
+  const Limit: integer;
+  const Negative: boolean
+);
 var
   I: integer;
 begin
-  for I:= 100 downto 1 do
-  begin
-    IWebcamBrightness[100 - I]   := '-' + IntToStr(I);
-    IWebcamSaturation[100 - I]   := '-' + IntToStr(I);
-  end;
-
-  IWebcamBrightness[100]   := '0';
-  IWebcamSaturation[100]   := '0';
-
-  for I:= 1 to 100 do
-  begin
-    IWebcamBrightness[I + 100]   := '+' + IntToStr(I);
-    IWebcamSaturation[I + 100]   := '+' + IntToStr(I);
-  end;
-
-  for I:= 180 downto 1 do
-    IWebcamHue[180 - I]   := '-' + IntToStr(I);
-
-  IWebcamHue[180]   := '0';
-
-  for I:= 1 to 180 do
-    IWebcamHue[I + 180]   := '+' + IntToStr(I);
-
+  for I:= IfThen(Negative, (-1 * Limit), 0) to Limit do
+    Setting[IfThen(Negative, I + Limit, I)] := IntToStr(I);
 end;
 
 (**
@@ -662,11 +657,6 @@ begin
   end;
 
   RecordKeys.Free();
-
-  // MicBoost
-  MicBoost := ReadArrayIndex(IMicBoost, IniFile, 'Record', 'MicBoost', IGNORE_INDEX, 'Off');
-  // Threshold
-  ThresholdIndex := ReadArrayIndex(IThreshold, IniFile, 'Record', 'Threshold', 1);
 end;
 
 procedure TIni.SaveInputDeviceCfg(IniFile: TIniFile);
@@ -693,10 +683,120 @@ begin
     end;
   end;
 
-  // MicBoost
-  IniFile.WriteString('Record', 'MicBoost', IMicBoost[MicBoost]);
-  // Threshold
-  IniFile.WriteString('Record', 'Threshold', IThreshold[ThresholdIndex]);
+  // old boost and threshold common to all microphones, now each one has its own
+  IniFile.DeleteKey('Record', 'MicBoost');
+  IniFile.DeleteKey('Record', 'Threshold');
+end;
+
+procedure TIni.LoadMicrophones(IniFile: TCustomIniFile);
+var
+  I, J, Player, OldBoost, OldThreshold: integer;
+begin
+  // old values common to all microphones, used by the ones without their own
+  OldBoost := ReadArrayIndex(IMicBoost, IniFile, 'Record', 'MicBoost', MIC_BOOST_DEFAULT);
+  OldThreshold := ReadArrayIndex(IThreshold, IniFile, 'Record', 'Threshold', THRESHOLD_DEFAULT);
+
+  // by default each player uses the microphone with the same number
+  for I := 0 to High(Self.PlayersMicrophones) do
+    Self.PlayersMicrophones[I] := I + 1;
+
+  for I := 0 to MaxProfiles do
+  begin
+    Self.MicrophonesDevices[I] := IniFile.ReadString('Microphones', Format('Device%d', [I + 1]), '');
+    Self.MicrophonesInputs[I] := Max(IniFile.ReadInteger('Microphones', Format('Input%d', [I + 1]), 0), 0);
+    Self.MicrophonesChannels[I] := Max(IniFile.ReadInteger('Microphones', Format('Channel%d', [I + 1]), 1) - 1, 0);
+    Self.MicrophonesBoosts[I] := ReadArrayIndex(IMicBoost, IniFile, 'Microphones', Format('Boost%d', [I + 1]), OldBoost);
+    Self.MicrophonesThresholds[I] := ReadArrayIndex(IThreshold, IniFile, 'Microphones', Format('Threshold%d', [I + 1]), OldThreshold);
+  end;
+
+  // convert the old channel to player assignments
+  if not IniFile.SectionExists('Microphones') then
+    for I := 0 to High(Self.InputDeviceConfig) do
+      for J := 0 to High(Self.InputDeviceConfig[I].ChannelToPlayerMap) do
+      begin
+        Player := Self.InputDeviceConfig[I].ChannelToPlayerMap[J];
+        if (Player > CHANNEL_OFF) and (Player <= IMaxPlayerCount) and (Self.MicrophonesDevices[Player - 1] = '') then
+        begin
+          Self.MicrophonesDevices[Player - 1] := Self.InputDeviceConfig[I].Name;
+          Self.MicrophonesInputs[Player - 1] := Max(Self.InputDeviceConfig[I].Input, 0);
+          Self.MicrophonesChannels[Player - 1] := J;
+        end;
+      end;
+end;
+
+procedure TIni.SaveMicrophones(IniFile: TCustomIniFile);
+var
+  I: integer;
+begin
+  IniFile.EraseSection('Microphones');
+  for I := 0 to MaxProfiles do
+    if Self.MicrophonesDevices[I] <> '' then
+    begin
+      IniFile.WriteString('Microphones', Format('Device%d', [I + 1]), Self.MicrophonesDevices[I]);
+      IniFile.WriteInteger('Microphones', Format('Input%d', [I + 1]), Self.MicrophonesInputs[I]);
+      IniFile.WriteInteger('Microphones', Format('Channel%d', [I + 1]), Self.MicrophonesChannels[I] + 1);
+      IniFile.WriteString('Microphones', Format('Boost%d', [I + 1]), IMicBoost[Self.MicrophonesBoosts[I]]);
+      IniFile.WriteString('Microphones', Format('Threshold%d', [I + 1]), IThreshold[Self.MicrophonesThresholds[I]]);
+    end;
+end;
+
+function TIni.HasMicrophones(): boolean;
+var
+  I: integer;
+begin
+  Result := false;
+  for I := 0 to High(Self.MicrophonesDevices) do
+    if Self.MicrophonesDevices[I] <> '' then
+      Exit(true);
+end;
+
+procedure TIni.ApplyMicrophones();
+begin
+  Self.ApplyMicrophones(Self.PlayersMicrophones);
+end;
+
+procedure TIni.ApplyMicrophones(const Microphones: array of integer);
+var
+  I, J, Microphone: integer;
+  DeviceCfg: PInputDeviceConfig;
+  InputAssigned: boolean;
+begin
+  for I := 0 to High(Self.PlayersBoosts) do
+  begin
+    Self.PlayersBoosts[I] := MIC_BOOST_OFF;
+    Self.PlayersThresholds[I] := THRESHOLD_DEFAULT;
+  end;
+
+  for I := 0 to High(Self.InputDeviceConfig) do
+  begin
+    DeviceCfg := @Self.InputDeviceConfig[I];
+    for J := 0 to High(DeviceCfg.ChannelToPlayerMap) do
+      DeviceCfg.ChannelToPlayerMap[J] := CHANNEL_OFF;
+
+    InputAssigned := false;
+    for J := 0 to High(Microphones) do
+    begin
+      Microphone := Microphones[J] - 1;
+      if
+        (Microphone >= 0)
+        and (Self.MicrophonesDevices[Microphone] <> '')
+        and (Self.MicrophonesDevices[Microphone] = DeviceCfg.Name)
+        and (Self.MicrophonesChannels[Microphone] <= High(DeviceCfg.ChannelToPlayerMap))
+        and (DeviceCfg.ChannelToPlayerMap[Self.MicrophonesChannels[Microphone]] = CHANNEL_OFF)
+      then
+      begin
+        DeviceCfg.ChannelToPlayerMap[Self.MicrophonesChannels[Microphone]] := J + 1;
+        if J <= High(Self.PlayersBoosts) then
+        begin
+          Self.PlayersBoosts[J] := Self.MicrophonesBoosts[Microphone];
+          Self.PlayersThresholds[J] := Self.MicrophonesThresholds[Microphone];
+        end;
+        if not InputAssigned then // a device only can record from one input at the same time
+          DeviceCfg.Input := Self.MicrophonesInputs[Microphone];
+        InputAssigned := true;
+      end;
+    end;
+  end;
 end;
 
 procedure TIni.LoadPaths(IniFile: TCustomIniFile);
@@ -709,7 +809,7 @@ begin
   IniFile.ReadSection('Directories', PathStrings);
   for I := 0 to PathStrings.Count - 1 do
     if (Pos('SONGDIR', UpperCase(PathStrings[I])) = 1) then
-      UPathUtils.AddSongPath(UPath.Path(IniFile.ReadString('Directories', PathStrings[I], '')));
+      UPathUtils.AddSongPath(UPath.Path(IniFile.ReadString('Directories', PathStrings[I], '')),false);
 
   PathStrings.Free();
 end;
@@ -738,27 +838,24 @@ var
   CurrentMode, ModeIter, MaxMode: TSDL_DisplayMode;
   CurrentRes, ResString: string;
 begin
-  MaxFramerate := IniFile.ReadInteger('Graphics', 'MaxFramerate', 60);
+  MaxFramerate := IniFile.ReadInteger('Graphics', 'MaxFramerate', 100);
   // Screens
   Screens := ReadArrayIndex(IScreens, IniFile, 'Graphics', 'Screens', 0);
-
-  // Split mode
-  Split := ReadArrayIndex(ISplit, IniFile, 'Graphics', 'Split', 0);
-
+  Self.Split := ReadArrayIndex(Switch, IniFile, 'Graphics', 'Split', 0);
   FullScreen := ReadArrayIndex(IFullScreen, IniFile, 'Graphics', 'FullScreen', IGNORE_INDEX, 'Borderless');
 
   // standard fallback resolutions
   SetLength(IResolution, 27);
-  IResolution[0] := '640x480'; // VGA
-  IResolution[1] := '720x480'; // SDTV 480i, EDTV 480p [TV]
-  IResolution[2] := '720x576'; // SDTV 576i, EDTV 576p [TV]
-  IResolution[3] := '768x576'; // SDTV 576i, EDTV 576p [TV]
-  IResolution[4] := '800x600'; // SVGA
-  IResolution[5] := '960x540'; // Quarter FHD
-  IResolution[6] := '1024x768'; // XGA
-  IResolution[7] := '1152x666';
-  IResolution[8] := '1152x864'; // XGA+
-  IResolution[9] := '1280x720'; // WXGA-H
+  IResolution[0]  := '640x480'; // VGA
+  IResolution[1]  := '720x480'; // SDTV 480i, EDTV 480p [TV]
+  IResolution[2]  := '720x576'; // SDTV 576i, EDTV 576p [TV]
+  IResolution[3]  := '768x576'; // SDTV 576i, EDTV 576p [TV]
+  IResolution[4]  := '800x600'; // SVGA
+  IResolution[5]  := '960x540'; // Quarter FHD
+  IResolution[6]  := '1024x768'; // XGA
+  IResolution[7]  := '1152x666';
+  IResolution[8]  := '1152x864'; // XGA+
+  IResolution[9]  := '1280x720'; // WXGA-H
   IResolution[10] := '1280x800'; // WXGA
   IResolution[11] := '1280x960'; // WXGA
   IResolution[12] := '1280x1024'; // SXGA
@@ -881,10 +978,13 @@ end;
 procedure TIni.Load();
 var
   IniFile: TMemIniFile;
+  Keys: TStringList;
+  Key: string;
   I: integer;
   IShowWebScore: array of UTF8String;
   LanguageIsoCode: integer;
   Lang, FallbackLang: string;
+  Profile: TStringDynArray;
 begin
   GamePath := Platform.GetGameUserPath;
 
@@ -897,22 +997,43 @@ begin
 
   Log.LogStatus('Using config : ' + FileName.ToNative, 'Ini');
   IniFile := TMemIniFile.Create(FileName.ToNative);
+  if IniFile.SectionExists('Game') then //move options of the old section to General without overwriting the existing ones
+  begin
+    Keys := TStringList.Create();
+    IniFile.ReadSection('Game', Keys);
+    for Key in Keys do
+      if not IniFile.ValueExists('General', Key) then
+        IniFile.WriteString('General', Key, IniFile.ReadString('Game', Key, ''));
+    Keys.Free();
+    IniFile.EraseSection('Game');
+    //old color numbers don't match the current palette, so use the default colors
+    IniFile.EraseSection('PlayerColor');
+    IniFile.EraseSection('TeamColor');
+    if not Filename.IsReadOnly() then
+      IniFile.UpdateFile();
+  end;
+
+  for I := 0 to High(Palette) do
+  begin
+    PlayerColors[I] := Palette[I, 0];
+    PlayerColorHex[I] := Palette[I, 1];
+    PlayerColorRGB[I + 1] := HexToRGB(Palette[I, 1]);
+    LineColor[I] := Palette[I, 0];
+  end;
+  LineColor[High(LineColor)] := 'Other';
 
   for I := 0 to IMaxPlayerCount-1 do
   begin
-    // Name
     Name[I] := IniFile.ReadString('Name', 'P'+IntToStr(I+1), 'Player'+IntToStr(I+1));
-    // Color Player
-    PlayerColor[I] := IniFile.ReadInteger('PlayerColor', 'P'+IntToStr(I+1), I + 1);
-    // Avatar Player
-    PlayerAvatar[I] := IniFile.ReadString('PlayerAvatar', 'P'+IntToStr(I+1), '');
-    // Level Player
+    PlayerColor[I] := IniFile.ReadInteger('PlayerColor', 'P'+IntToStr(I+1), Self.GetDefaultPlayerColor(I));
+    Self.SingColor[I] := Self.PlayerColor[I];
+    PlayerAvatar[I] := LowerCase(IniFile.ReadString('PlayerAvatar', 'P'+IntToStr(I+1), ''));
     PlayerLevel[I] := IniFile.ReadInteger('PlayerLevel', 'P'+IntToStr(I+1), 0);
   end;
 
   // Color Team
   for I := 0 to 2 do
-    TeamColor[I] := IniFile.ReadInteger('TeamColor', 'T'+IntToStr(I+1), I + 1);
+    TeamColor[I] := IniFile.ReadInteger('TeamColor', 'T'+IntToStr(I+1), Self.GetDefaultPlayerColor(I));
 
   // Templates for Names Mod
   for I := 0 to 2 do
@@ -921,29 +1042,29 @@ begin
     NameTemplate[I] := IniFile.ReadString('NameTemplate', 'Name'+IntToStr(I+1), 'Template'+IntToStr(I+1));
 
   // Players
-  Players := ReadArrayIndex(IPlayers, IniFile, 'Game', 'Players', 0);
+  Players := ReadArrayIndex(IPlayers, IniFile, 'General', 'Players', 0);
 
   // Difficulty
-  Difficulty := ReadArrayIndex(IDifficulty, IniFile, 'Game', 'Difficulty', IGNORE_INDEX, 'Easy');
+  Difficulty := ReadArrayIndex(IDifficulty, IniFile, 'General', 'Difficulty', IGNORE_INDEX, 'Easy');
 
   //if language is unset try to find system language or load english at default
   GetLanguageIDs(Lang, FallbackLang);
   LanguageIsoCode := GetArrayIndex(LanguageIso, IfThen(Length(Lang) = 2, Lang, Copy(FallbackLang, 1, 2)));
-  Language := ReadArrayIndex(ILanguage, IniFile, 'Game', 'Language', IGNORE_INDEX, ILanguage[IfThen(LanguageIsoCode > -1, LanguageIsoCode, GetArrayIndex(LanguageIso, 'en'))]);
+  Language := ReadArrayIndex(ILanguage, IniFile, 'General', 'Language', IGNORE_INDEX, ILanguage[IfThen(LanguageIsoCode > -1, LanguageIsoCode, GetArrayIndex(LanguageIso, 'en'))]);
 
   // SongMenu
-  SongMenu := ReadArrayIndex(ISongMenuMode, IniFile, 'Game', 'SongMenu', Ord(smChessboard));
+  SongMenu := ReadArrayIndex(ISongMenuMode, IniFile, 'General', 'SongMenu', Ord(smChessboard));
 
   // Tabs
-  ShowDuets := Self.ReadArrayIndex(Switch, IniFile, 'Game', 'ShowDuets', 1);
-  Self.Tabs := Self.ReadArrayIndex(Switch, IniFile, 'Game', 'Tabs', 0);
-  Self.FindUnsetMedley := ReadArrayIndex(Switch, IniFile, 'Game', 'FindUnsetMedley', 0);
+  ShowDuets := Self.ReadArrayIndex(IShowDuets, IniFile, 'General', 'ShowDuets', 1);
+  Self.Tabs := Self.ReadArrayIndex(Switch, IniFile, 'General', 'Tabs', 0);
+  Self.FindUnsetMedley := ReadArrayIndex(Switch, IniFile, 'General', 'FindUnsetMedley', 0);
 
   // Song Sorting
-  Sorting := ReadArrayIndex(ISorting, IniFile, 'Game', 'Sorting', Ord(sTitle));
+  Sorting := ReadArrayIndex(ISorting, IniFile, 'General', 'Sorting', Ord(sTitle));
 
   // Show Score
-  ShowScores := ReadArrayIndex(IShowScores, IniFile, 'Game', 'ShowScores', IGNORE_INDEX, 'On');
+  ShowScores := ReadArrayIndex(IShowScores, IniFile, 'General', 'ShowScores', IGNORE_INDEX, 'On');
 
   // Read Users Info (Network)
   DataBase.ReadUsers;
@@ -962,62 +1083,43 @@ begin
     SetLength(IShowWebScore, Length(DLLMan.Websites));
     for I:= 0 to High(DllMan.Websites) do
       IShowWebScore[I] := DllMan.Websites[I].Name;
-    ShowWebScore := ReadArrayIndex(IShowWebScore, IniFile, 'Game', 'ShowWebScore', 0);
+    ShowWebScore := ReadArrayIndex(IShowWebScore, IniFile, 'General', 'ShowWebScore', 0);
     if (ShowWebScore = -1) then
       ShowWebScore := 0;
   end;
 
   LoadScreenModes(IniFile);
 
-  LoadWebcamSettings(IniFile);
+  LoadNumericSettings(IWebcamBrightness, 100, true);
+  LoadNumericSettings(JukeboxOffsetLyric, 100, false);
+  Self.ScreenFade := ReadArrayIndex(Switch, IniFile, 'Graphics', 'ScreenFade', IGNORE_INDEX, 'On');
 
-  // ScreenFade
-  ScreenFade := ReadArrayIndex(IScreenFade, IniFile, 'Graphics', 'ScreenFade', IGNORE_INDEX, 'On');
+  // Resolution (Window mode)
+  Resolution := ReadArrayIndex(IResolution, IniFile, 'Graphics', 'Resolution', IGNORE_INDEX, '1280x720');
 
   // TextureSize (aka CachedCoverSize)
   TextureSize := ReadArrayIndex(ITextureSize, IniFile, 'Graphics', 'TextureSize', IGNORE_INDEX, '256');
 
-  // SingWindow
-  SingWindow := ReadArrayIndex(ISingWindow, IniFile, 'Graphics', 'SingWindow', IGNORE_INDEX, 'Big');
-
-  // Spectrum
-  //Spectrum := ReadArrayIndex(ISpectrum, IniFile, 'Graphics', 'Spectrum', IGNORE_INDEX, 'Off');
-
-  // Spectrograph
-  //Spectrograph := ReadArrayIndex(ISpectrograph, IniFile, 'Graphics', 'Spectrograph', IGNORE_INDEX, 'Off');
-
   // MovieSize
   MovieSize := ReadArrayIndex(IMovieSize, IniFile, 'Graphics', 'MovieSize', 2);
-
-  // VideoPreview
-  VideoPreview := ReadArrayIndex(IVideoPreview, IniFile, 'Graphics', 'VideoPreview', 1);
-
-  // VideoEnabled
-  VideoEnabled := ReadArrayIndex(IVideoEnabled, IniFile, 'Graphics', 'VideoEnabled', 1);
-
-  // ClickAssist
-  ClickAssist := ReadArrayIndex(IClickAssist, IniFile, 'Sound', 'ClickAssist', IGNORE_INDEX, 'Off');
-
-  // BeatClick
-  BeatClick := ReadArrayIndex(IBeatClick, IniFile, 'Sound', 'BeatClick', 0);
-
-  // SavePlayback
-  SavePlayback := ReadArrayIndex(ISavePlayback, IniFile, 'Sound', 'SavePlayback', 0);
+  Self.VideoPreview := ReadArrayIndex(Switch, IniFile, 'Graphics', 'VideoPreview', 1);
+  Self.VideoEnabled := ReadArrayIndex(Switch, IniFile, 'Graphics', 'VideoEnabled', 1);
+  Self.ClickAssist := ReadArrayIndex(Switch, IniFile, 'Sound', 'ClickAssist', IGNORE_INDEX, 'Off');
+  Self.BeatClick := ReadArrayIndex(Switch, IniFile, 'Sound', 'BeatClick', 0);
+  MusicVolume := ReadArrayIndex(Percentage, IniFile, 'Sound', 'BackgroundMusic', 2);
+  Self.SavePlayback := ReadArrayIndex(Switch, IniFile, 'Sound', 'SavePlayback', 0);
 
   // AudioOutputBufferSize
   AudioOutputBufferSizeIndex := ReadArrayIndex(IAudioOutputBufferSize, IniFile, 'Sound', 'AudioOutputBufferSize', 0);
-
-  //Preview Volume
-  PreviewVolume := ReadArrayIndex(IPreviewVolume, IniFile, 'Sound', 'PreviewVolume', 6);
-
+  SongVolume := ReadArrayIndex(Percentage, IniFile, 'Sound', 'SongVolume', 6);
   //Preview Fading
   PreviewFading := ReadArrayIndex(IPreviewFading, IniFile, 'Sound', 'PreviewFading', 1);
 
   //AudioRepeat aka VoicePassthrough
-  VoicePassthrough := ReadArrayIndex(IVoicePassthrough, IniFile, 'Sound', 'VoicePassthrough', 0);
+  VoicePassthrough := ReadArrayIndex(Switch, IniFile, 'Sound', 'VoicePassthrough', 0);
 
-  // ReplayGain aka MusicAutoGain
-  MusicAutoGain := ReadArrayIndex(IMusicAutoGain, IniFile, 'Sound', 'MusicAutoGain', 0);
+  // volume normalization
+  MusicAutoGain := ReadArrayIndex(Switch, IniFile, 'Sound', 'MusicAutoGain', 1);
 
   SoundFont := IniFile.ReadString('Sound', 'SoundFont', '');
 
@@ -1026,25 +1128,32 @@ begin
   Self.LyricsFont := ReadArrayIndex(ILyricsFont, IniFile, 'Lyrics', 'Font', 0);
   Self.LyricsEffect := ReadArrayIndex(ILyricsEffect, IniFile, 'Lyrics', 'Effect', 2);
   Self.LyricsTransparency := ReadArrayIndex(ILyricsAlpha, IniFile, 'Lyrics', 'Transparency', 19);
-  Self.LyricsSingColor := IniFile.ReadString('Lyrics', 'SingColor', IHexSingColor[7]);
+  Self.LyricsSingColor := IniFile.ReadString('Lyrics', 'SingColor', PlayerColorHex[Self.GetPlayerColorIndex('Magenta') - 1]);
   Self.LyricsSingOutlineColor := IniFile.ReadString('Lyrics', 'SingOutlineColor', IHexOColor[0]);
-  Self.LyricsCurrentColor := IniFile.ReadString('Lyrics', 'CurrentColor', IHexGrayColor[6]);
+  Self.LyricsCurrentColor := IniFile.ReadString('Lyrics', 'CurrentColor', IHexGrayColor[8]);
   Self.LyricsCurrentOutlineColor := IniFile.ReadString('Lyrics', 'CurrentOutlineColor', IHexOColor[0]);
-  Self.LyricsNextColor := IniFile.ReadString('Lyrics', 'NextColor', IHexGrayColor[5]);
+  Self.LyricsNextColor := IniFile.ReadString('Lyrics', 'NextColor', IHexGrayColor[7]);
   Self.LyricsNextOutlineColor := IniFile.ReadString('Lyrics', 'NextOutlineColor', IHexOColor[0]);
 
   // Jukebox
-  Self.JukeboxOffset := IniFile.ReadInteger('Jukebox', 'Position', 100);
-  Self.JukeboxFont := ReadArrayIndex(ILyricsFont, IniFile, 'Jukebox', 'Font', 2);
-  Self.JukeboxEffect := ReadArrayIndex(ILyricsEffect, IniFile, 'Jukebox', 'Effect', 2);
-  Self.JukeboxTransparency := ReadArrayIndex(ILyricsAlpha, IniFile, 'Jukebox', 'Transparency', 19);
-  Self.JukeboxSingColor := IniFile.ReadString('Jukebox', 'SingColor', IHexSingColor[7]);
-  Self.JukeboxSingOutlineColor := IniFile.ReadString('Jukebox', 'SingOutlineColor', IHexOColor[0]);
-  Self.JukeboxCurrentColor := IniFile.ReadString('Jukebox', 'CurrentColor', IHexGrayColor[6]);
-  Self.JukeboxCurrentOutlineColor := IniFile.ReadString('Jukebox', 'CurrentOutlineColor', IHexOColor[0]);
-  Self.JukeboxNextColor := IniFile.ReadString('Jukebox', 'NextColor', IHexGrayColor[5]);
-  Self.JukeboxNextOutlineColor := IniFile.ReadString('Jukebox', 'NextOutlineColor', IHexOColor[0]);
-  Self.JukeboxSongMenu := ReadArrayIndex(IJukeboxSongMenu, IniFile, 'Jukebox', 'SongMenu', IGNORE_INDEX, 'On');
+  Self.JukeboxSongMenu := ReadArrayIndex(Switch, IniFile, 'Jukebox', 'JukeboxSongMenu', IGNORE_INDEX, 'Off');
+  Self.JukeboxTimebarMode := ReadArrayIndex(IJukeboxTimebarMode, IniFile, 'Jukebox', 'JukeboxTimebarMode', IGNORE_INDEX, 'Current');
+  Self.JukeboxRepeatSongList := ReadArrayIndex(Switch, IniFile, 'Jukebox', 'JukeboxRepeatSongList', IGNORE_INDEX, 'Off');
+  Self.JukeboxRandomMode := ReadArrayIndex(Switch, IniFile, 'Jukebox', 'JukeboxRandomMode', IGNORE_INDEX, 'Off');
+  Self.JukeboxOrderMode := ReadArrayIndex(IJukeboxOrderMode, IniFile, 'Jukebox', 'JukeboxOrderMode', IGNORE_INDEX, 'Title');
+  Self.JukeboxShowLyrics := ReadArrayIndex(Switch, IniFile, 'Jukebox', 'JukeboxShowLyrics', IGNORE_INDEX, 'On');
+
+  // JukeboxLyrics
+  Self.JukeboxOffset := IniFile.ReadInteger('JukeboxLyrics', 'Position', 100);
+  Self.JukeboxFont := ReadArrayIndex(ILyricsFont, IniFile, 'JukeboxLyrics', 'Font', 2);
+  Self.JukeboxEffect := ReadArrayIndex(ILyricsEffect, IniFile, 'JukeboxLyrics', 'Effect', 2);
+  Self.JukeboxTransparency := ReadArrayIndex(ILyricsAlpha, IniFile, 'JukeboxLyrics', 'Transparency', 19);
+  Self.JukeboxSingColor := IniFile.ReadString('JukeboxLyrics', 'SingColor', PlayerColorHex[Self.GetPlayerColorIndex('Magenta') - 1]);
+  Self.JukeboxSingOutlineColor := IniFile.ReadString('JukeboxLyrics', 'SingOutlineColor', IHexOColor[1]);
+  Self.JukeboxCurrentColor := IniFile.ReadString('JukeboxLyrics', 'CurrentColor', IHexGrayColor[1]);
+  Self.JukeboxCurrentOutlineColor := IniFile.ReadString('JukeboxLyrics', 'CurrentOutlineColor', IHexOColor[1]);
+  Self.JukeboxNextColor := IniFile.ReadString('JukeboxLyrics', 'NextColor', IHexGrayColor[1]);
+  Self.JukeboxNextOutlineColor := IniFile.ReadString('JukeboxLyrics', 'NextOutlineColor', IHexOColor[1]);
 
   // DefaultEncoding
   DefaultEncoding := ParseEncoding(IniFile.ReadString('Lyrics', 'Encoding', ''), encAuto);
@@ -1052,47 +1161,17 @@ begin
   LoadThemes(IniFile);
 
   LoadInputDeviceCfg(IniFile);
-
-    // Debug
-  Debug := ReadArrayIndex(IDebug, IniFile, 'Advanced', 'Debug', 0);
-
-    // Oscilloscope
-  Oscilloscope := ReadArrayIndex(IOscilloscope, IniFile, 'Advanced', 'Oscilloscope', 0);
-
-
-  // Visualizations
-  // <mog> this could be of use later..
-  //  VisualizerOption :=
-  //    TVisualizerOption(GetEnumValue(TypeInfo(TVisualizerOption),
-  //            IniFile.ReadString('Graphics', 'Visualization', 'Off')));
-  // || VisualizerOption := TVisualizerOption(GetArrayIndex(IVisualizer, IniFile.ReadString('Graphics', 'Visualization', 'Off')));
+  Self.LoadMicrophones(IniFile);
+  Self.Debug := ReadArrayIndex(Switch, IniFile, 'Advanced', 'Debug', 0);
+  Self.Oscilloscope := ReadArrayIndex(Switch, IniFile, 'Advanced', 'Oscilloscope', 0);
   VisualizerOption := ReadArrayIndex(IVisualizer, IniFile, 'Graphics', 'Visualization', IGNORE_INDEX, 'Off');
-
-{**
- * Background music
- *}
-  BackgroundMusicOption := ReadArrayIndex(IBackgroundMusic, IniFile, 'Sound', 'BackgroundMusic', IGNORE_INDEX, 'On');
-
-  // EffectSing
-  EffectSing := ReadArrayIndex(IEffectSing, IniFile, 'Advanced', 'EffectSing', IGNORE_INDEX, 'On');
-
-  // AskbeforeDel
-  AskBeforeDel := ReadArrayIndex(IAskbeforeDel, IniFile, 'Advanced', 'AskbeforeDel', IGNORE_INDEX, 'On');
-
-  // OnSongClick
+  Self.EffectSing := ReadArrayIndex(Switch, IniFile, 'Advanced', 'EffectSing', IGNORE_INDEX, 'On');
+  Self.AskBeforeExit := ReadArrayIndex(Switch, IniFile, 'Advanced', 'AskBeforeExit', IGNORE_INDEX, 'On');
   OnSongClick := ReadArrayIndex(IOnSongClick, IniFile, 'Advanced', 'OnSongClick', IGNORE_INDEX, 'Sing');
-
-  // Linebonus
-  LineBonus := ReadArrayIndex(ILineBonus, IniFile, 'Advanced', 'LineBonus', 1);
-
-  // PartyPopup
-  PartyPopup := ReadArrayIndex(IPartyPopup, IniFile, 'Advanced', 'PartyPopup', IGNORE_INDEX, 'On');
-
-  // SingScores
-  SingScores := ReadArrayIndex(ISingScores, IniFile, 'Advanced', 'SingScores', IGNORE_INDEX, 'Off');
-
-  // TopScores
-  TopScores := ReadArrayIndex(ITopScores, IniFile, 'Advanced', 'TopScores', IGNORE_INDEX, 'All');
+  Self.LineBonus := ReadArrayIndex(Switch, IniFile, 'Advanced', 'LineBonus', 1);
+  Self.PartyPopup := ReadArrayIndex(Switch, IniFile, 'Advanced', 'PartyPopup', IGNORE_INDEX, 'On');
+  Self.SingScores := ReadArrayIndex(Switch, IniFile, 'Advanced', 'SingScores', IGNORE_INDEX, 'Off');
+  TopScores := ReadArrayIndex(ITopScores, IniFile, 'Advanced', 'TopScores', IGNORE_INDEX, 'All players');
 
   // SyncTo
   SyncTo := ReadArrayIndex(ISyncTo, IniFile, 'Advanced', 'SyncTo', Ord(stMusic));
@@ -1100,22 +1179,27 @@ begin
   // SingTimebarMode
   SingTimebarMode := ReadArrayIndex(ISingTimebarMode, IniFile, 'Advanced', 'SingTimebarMode', IGNORE_INDEX, 'Remaining');
 
-  // JukeboxTimebarMode
-  JukeboxTimebarMode := ReadArrayIndex(IJukeboxTimebarMode, IniFile, 'Advanced', 'JukeboxTimebarMode', IGNORE_INDEX, 'Current');
-
   // WebCam
   WebCamID := IniFile.ReadInteger('Webcam', 'ID', 0);
-  WebCamResolution := ReadArrayIndex(IWebcamResolution, IniFile, 'Webcam', 'Resolution', IGNORE_INDEX, '320x240');
+  WebCamResolution := ReadArrayIndex(IWebcamResolution, IniFile, 'Webcam', 'Resolution', IGNORE_INDEX, '1280x720');
   if (WebCamResolution = -1) then
-    WebcamResolution := 2;
-  WebCamFPS := ReadArrayIndex(IWebcamFPS, IniFile, 'Webcam', 'FPS', 4);
-  WebCamFlip := ReadArrayIndex(IWebcamFlip, IniFile, 'Webcam', 'Flip', IGNORE_INDEX, 'On');
+    WebcamResolution := 0;
+  Self.WebCamFlip := ReadArrayIndex(Switch, IniFile, 'Webcam', 'Flip', IGNORE_INDEX, 'On');
   WebCamBrightness := ReadArrayIndex(IWebcamBrightness, IniFile, 'Webcam', 'Brightness', IGNORE_INDEX, '0');
-  WebCamSaturation := ReadArrayIndex(IWebcamSaturation, IniFile, 'Webcam', 'Saturation', IGNORE_INDEX, '0');
-  WebCamHue := ReadArrayIndex(IWebcamHue, IniFile, 'Webcam', 'Hue', IGNORE_INDEX, '0');
   WebCamEffect := IniFile.ReadInteger('Webcam', 'Effect', 0);
 
-  JukeboxSongMenu := ReadArrayIndex(IJukeboxSongMenu, IniFile, 'Jukebox', 'SongMenu', IGNORE_INDEX, 'On');
+  for I := 0 to MaxProfiles do
+  begin
+      ProfilesColors[I] := Self.GetDefaultPlayerColor(0) - 1;
+      Profile := SplitString(IniFile.ReadString('Profiles', 'Profile' + IntToStr(I + 1), ''), '|');
+      if (Length(Profile) = 4) and (Trim(Profile[0]) <> '') then //profiles without name are free and keep the default values
+      begin
+        ProfilesNames[I] := Profile[0];
+        ProfilesColors[I] := StrToInt(Profile[1]);
+        ProfilesLevels[I] := StrToInt(Profile[2]);
+        ProfilesAvatars[I] := Profile[3];
+      end
+  end;
 
   LoadPaths(IniFile);
 
@@ -1139,36 +1223,34 @@ begin
   IniFile := TIniFile.Create(Filename.ToNative);
 
   // Players
-  IniFile.WriteString('Game', 'Players', IPlayers[Players]);
+  IniFile.WriteString('General', 'Players', IPlayers[Players]);
 
   // Difficulty
-  IniFile.WriteString('Game', 'Difficulty', IDifficulty[Difficulty]);
+  IniFile.WriteString('General', 'Difficulty', IDifficulty[Difficulty]);
 
   // Language
-  IniFile.WriteString('Game', 'Language', ILanguage[Language]);
+  IniFile.WriteString('General', 'Language', ILanguage[Language]);
 
-  IniFile.WriteString('Game', 'ShowDuets', Switch[Self.ShowDuets]);
+  IniFile.WriteString('General', 'ShowDuets', IShowDuets[Self.ShowDuets]);
   // Tabs
-  IniFile.WriteString('Game', 'Tabs', Switch[Tabs]);
+  IniFile.WriteString('General', 'Tabs', Switch[Tabs]);
 
   // SongMenu
-  IniFile.WriteString('Game', 'SongMenu', ISongMenuMode[Ord(SongMenu)]);
+  IniFile.WriteString('General', 'SongMenu', ISongMenuMode[Ord(SongMenu)]);
 
   // Sorting
-  IniFile.WriteString('Game', 'Sorting', ISorting[Sorting]);
+  IniFile.WriteString('General', 'Sorting', ISorting[Sorting]);
 
   // Show Scores
-  IniFile.WriteString('Game', 'ShowScores', IShowScores[ShowScores]);
-  IniFile.WriteString('Game', 'FindUnsetMedley', Switch[Self.FindUnsetMedley]);
+  IniFile.WriteString('General', 'ShowScores', IShowScores[ShowScores]);
+  IniFile.WriteString('General', 'FindUnsetMedley', Switch[Self.FindUnsetMedley]);
 
   // MaxFramerate
   IniFile.WriteInteger('Graphics', 'MaxFramerate', MaxFramerate);
 
   // Screens
   IniFile.WriteString('Graphics', 'Screens', IScreens[Screens]);
-
-  // Split
-  IniFile.WriteString('Graphics', 'Split', ISplit[Split]);
+  IniFile.WriteString('Graphics', 'Split', Switch[Split]);
 
   // FullScreen
   IniFile.WriteString('Graphics', 'FullScreen', IFullScreen[FullScreen]);
@@ -1179,60 +1261,27 @@ begin
   // Resolution
   IniFile.WriteString('Graphics', 'Resolution', GetResolution);
   IniFile.WriteString('Graphics', 'ResolutionFullscreen', GetResolutionFullscreen);
-
-  //EffectSing
-  IniFile.WriteString('Graphics', 'EffectSing', IEffectSing[EffectSing]);
-
-  //ScreenFade
-  IniFile.WriteString('Graphics', 'ScreenFade', IScreenFade[ScreenFade]);
+  IniFile.WriteString('Graphics', 'EffectSing', Switch[EffectSing]);
+  IniFile.WriteString('Graphics', 'ScreenFade', Switch[ScreenFade]);
 
   // TextureSize
   IniFile.WriteString('Graphics', 'TextureSize', ITextureSize[TextureSize]);
 
-  // Sing Window
-  IniFile.WriteString('Graphics', 'SingWindow', ISingWindow[SingWindow]);
-
-  // Spectrum
-  //IniFile.WriteString('Graphics', 'Spectrum', ISpectrum[Spectrum]);
-
-  // Spectrograph
-  //IniFile.WriteString('Graphics', 'Spectrograph', ISpectrograph[Spectrograph]);
-
   // Movie Size
   IniFile.WriteString('Graphics', 'MovieSize', IMovieSize[MovieSize]);
-
-  // VideoPreview
-  IniFile.WriteString('Graphics', 'VideoPreview', IVideoPreview[VideoPreview]);
-
-  // VideoEnabled
-  IniFile.WriteString('Graphics', 'VideoEnabled', IVideoEnabled[VideoEnabled]);
-
-  // ClickAssist
-  IniFile.WriteString('Sound', 'ClickAssist', IClickAssist[ClickAssist]);
-
-  // BeatClick
-  IniFile.WriteString('Sound', 'BeatClick', IBeatClick[BeatClick]);
-
-  // AudioOutputBufferSize
+  IniFile.WriteString('Graphics', 'VideoPreview', Switch[VideoPreview]);
+  IniFile.WriteString('Graphics', 'VideoEnabled', Switch[VideoEnabled]);
+  IniFile.WriteString('Sound', 'ClickAssist', Switch[ClickAssist]);
+  IniFile.WriteString('Sound', 'BeatClick', Switch[BeatClick]);
   IniFile.WriteString('Sound', 'AudioOutputBufferSize', IAudioOutputBufferSize[AudioOutputBufferSizeIndex]);
-
-  // Background music
-  IniFile.WriteString('Sound', 'BackgroundMusic', IBackgroundMusic[BackgroundMusicOption]);
-
-  // Song Preview
-  IniFile.WriteString('Sound', 'PreviewVolume', IPreviewVolume[PreviewVolume]);
+  IniFile.WriteString('Sound', 'BackgroundMusic', Percentage[MusicVolume]);
+  IniFile.WriteString('Sound', 'SongVolume', Percentage[SongVolume]);
 
   // PreviewFading
   IniFile.WriteString('Sound', 'PreviewFading', IPreviewFading[PreviewFading]);
-
-  // SavePlayback
-  IniFile.WriteString('Sound', 'SavePlayback', ISavePlayback[SavePlayback]);
-
-  // VoicePasstrough
-  IniFile.WriteString('Sound', 'VoicePassthrough', IVoicePassthrough[VoicePassthrough]);
-
-  // MusicAutoGain
-  IniFile.WriteString('Sound', 'MusicAutoGain', IMusicAutoGain[MusicAutoGain]);
+  IniFile.WriteString('Sound', 'SavePlayback', Switch[SavePlayback]);
+  IniFile.WriteString('Sound', 'VoicePassthrough', Switch[VoicePassthrough]);
+  IniFile.WriteString('Sound', 'MusicAutoGain', Switch[MusicAutoGain]);
 
   //lyrics
   IniFile.WriteString('Lyrics', 'NoteLines', Switch[Self.NoteLines]);
@@ -1246,17 +1295,17 @@ begin
   IniFile.WriteString('Lyrics', 'NextColor', Self.LyricsNextColor);
   IniFile.WriteString('Lyrics', 'NextOutlineColor', Self.LyricsNextOutlineColor);
 
-  // Jukebox
-  IniFile.WriteInteger('Jukebox', 'Position', Self.JukeboxOffset);
-  IniFile.WriteString('Jukebox', 'Font', ILyricsFont[Self.JukeboxFont]);
-  IniFile.WriteString('Jukebox', 'Effect', ILyricsEffect[Self.JukeboxEffect]);
-  IniFile.WriteString('Jukebox', 'Transparency', ILyricsAlpha[Self.JukeboxTransparency]);
-  IniFile.WriteString('Jukebox', 'SingColor', Self.JukeboxSingColor);
-  IniFile.WriteString('Jukebox', 'SingOutlineColor', Self.JukeboxSingOutlineColor);
-  IniFile.WriteString('Jukebox', 'CurrentColor', Self.JukeboxCurrentColor);
-  IniFile.WriteString('Jukebox', 'CurrentOutlineColor', Self.JukeboxCurrentOutlineColor);
-  IniFile.WriteString('Jukebox', 'NextColor', Self.JukeboxNextColor);
-  IniFile.WriteString('Jukebox', 'NextOutlineColor', Self.JukeboxNextOutlineColor);
+  // JukeboxLyrics
+  IniFile.WriteInteger('JukeboxLyrics', 'Position', Self.JukeboxOffset);
+  IniFile.WriteString('JukeboxLyrics', 'Font', ILyricsFont[Self.JukeboxFont]);
+  IniFile.WriteString('JukeboxLyrics', 'Effect', ILyricsEffect[Self.JukeboxEffect]);
+  IniFile.WriteString('JukeboxLyrics', 'Transparency', ILyricsAlpha[Self.JukeboxTransparency]);
+  IniFile.WriteString('JukeboxLyrics', 'SingColor', Self.JukeboxSingColor);
+  IniFile.WriteString('JukeboxLyrics', 'SingOutlineColor', Self.JukeboxSingOutlineColor);
+  IniFile.WriteString('JukeboxLyrics', 'CurrentColor', Self.JukeboxCurrentColor);
+  IniFile.WriteString('JukeboxLyrics', 'CurrentOutlineColor', Self.JukeboxCurrentOutlineColor);
+  IniFile.WriteString('JukeboxLyrics', 'NextColor', Self.JukeboxNextColor);
+  IniFile.WriteString('JukeboxLyrics', 'NextOutlineColor', Self.JukeboxNextOutlineColor);
 
   //Encoding default
   IniFile.WriteString('Lyrics', 'Encoding', EncodingName(DefaultEncoding));
@@ -1271,29 +1320,14 @@ begin
   IniFile.WriteString('Themes', 'Color', IColor[Color]);
 
   SaveInputDeviceCfg(IniFile);
-
-  // Debug
-  IniFile.WriteString('Advanced', 'Debug', IDebug[Debug]);
-
-  // Oscilloscope
-  IniFile.WriteString('Advanced', 'Oscilloscope', IOscilloscope[Oscilloscope]);
-
-  //AskbeforeDel
-  IniFile.WriteString('Advanced', 'AskbeforeDel', IAskbeforeDel[AskBeforeDel]);
-
-  //OnSongClick
+  Self.SaveMicrophones(IniFile);
+  IniFile.WriteString('Advanced', 'Debug', Switch[Debug]);
+  IniFile.WriteString('Advanced', 'Oscilloscope', Switch[Oscilloscope]);
+  IniFile.WriteString('Advanced', 'AskBeforeExit', Switch[AskBeforeExit]);
   IniFile.WriteString('Advanced', 'OnSongClick', IOnSongClick[OnSongClick]);
-
-  //Line Bonus
-  IniFile.WriteString('Advanced', 'LineBonus', ILineBonus[LineBonus]);
-
-  //Party Popup
-  IniFile.WriteString('Advanced', 'PartyPopup', IPartyPopup[PartyPopup]);
-
-  //SingScores
-  IniFile.WriteString('Advanced', 'SingScores', ISingScores[SingScores]);
-
-  //TopScores
+  IniFile.WriteString('Advanced', 'LineBonus', Switch[LineBonus]);
+  IniFile.WriteString('Advanced', 'PartyPopup', Switch[PartyPopup]);
+  IniFile.WriteString('Advanced', 'SingScores', Switch[SingScores]);
   IniFile.WriteString('Advanced', 'TopScores', ITopScores[TopScores]);
 
   //SyncTo
@@ -1301,9 +1335,12 @@ begin
 
   // SingTimebarMode
   IniFile.WriteString('Advanced', 'SingTimebarMode', ISingTimebarMode[SingTimebarMode]);
-
-  // JukeboxTimebarMode
-  IniFile.WriteString('Advanced', 'JukeboxTimebarMode', IJukeboxTimebarMode[JukeboxTimebarMode]);
+  IniFile.WriteString('Jukebox', 'JukeboxSongMenu', Switch[JukeboxSongMenu]);
+  IniFile.WriteString('Jukebox', 'JukeboxTimebarMode', IJukeboxTimebarMode[JukeboxTimebarMode]);
+  IniFile.WriteString('Jukebox', 'JukeboxRepeatSongList', Switch[JukeboxRepeatSongList]);
+  IniFile.WriteString('Jukebox', 'JukeboxRandomMode', Switch[JukeboxRandomMode]);
+  IniFile.WriteString('Jukebox', 'JukeboxOrderMode', IJukeboxOrderMode[JukeboxOrderMode]);
+  IniFile.WriteString('Jukebox', 'JukeboxShowLyrics', Switch[JukeboxShowLyrics]);
 
   // Directories (add a template if section is missing)
   // Note: Value must be ' ' and not '', otherwise no key is generated on Linux
@@ -1351,7 +1388,7 @@ begin
     IniFile := TIniFile.Create(Filename.ToNative);
 
     // Difficulty
-    IniFile.WriteString('Game', 'Difficulty', IDifficulty[Difficulty]);
+    IniFile.WriteString('General', 'Difficulty', IDifficulty[Difficulty]);
 
     IniFile.Free;
   end;
@@ -1364,9 +1401,7 @@ begin
   if not Filename.IsReadOnly() then
   begin
     IniFile := TIniFile.Create(Filename.ToNative);
-
-    IniFile.WriteString('Jukebox', 'SongMenu', IJukeboxSongMenu[JukeboxSongMenu]);
-
+    IniFile.WriteString('Jukebox', 'JukeboxSongMenu', Switch[JukeboxSongMenu]);
     IniFile.Free;
   end;
 end;
@@ -1381,61 +1416,81 @@ begin
     IniFile := TIniFile.Create(Filename.ToNative);
 
     // ShowWebScore
-    IniFile.WriteString('Game', 'ShowWebScore', DllMan.Websites[ShowWebScore].Name);
+    IniFile.WriteString('General', 'ShowWebScore', DllMan.Websites[ShowWebScore].Name);
 
     IniFile.Free;
   end;
 end;
 
 
-procedure TIni.SavePlayerColors;
-
+procedure TIni.SavePlayers(
+  TotalNumber: integer;
+  Names: array of UTF8String;
+  Colors: array of integer;
+  Levels: array of integer;
+  AvatarButtonsMd5: array of string;
+  Avatars: array of integer
+);
 var
   IniFile: TIniFile;
-  I: integer;
+  I, J: integer;
+  PlayerNumber: string;
 begin
+  Self.Players := TotalNumber;
+  for I := 0 to IMaxPlayerCount - 1 do
+  begin
+    Self.Name[I] := Names[I];
+    Self.PlayerAvatar[I] := AvatarButtonsMd5[Avatars[I]];
+    Self.PlayerColor[I] := Colors[I];
+    Self.PlayerLevel[I] := Levels[I];
+    Self.SingColor[I] := Colors[I];
+  end;
   if not Filename.IsReadOnly() then
   begin
     IniFile := TIniFile.Create(Filename.ToNative);
-
-    //Colors for Names Mod
+    IniFile.WriteString('General', 'Players', IPlayers[Players]);
     for I := 1 to IMaxPlayerCount do
-      IniFile.WriteString('PlayerColor', 'P' + IntToStr(I), IntToStr(PlayerColor[I-1]));
-
-    IniFile.Free;
+    begin
+      J := I - 1;
+      PlayerNumber := 'P' + IntToStr(I);
+      IniFile.WriteString('Name', PlayerNumber, Self.Name[J]);
+      IniFile.WriteString('PlayerAvatar', PlayerNumber, Self.PlayerAvatar[J]);
+      IniFile.WriteString('PlayerColor', PlayerNumber, IntToStr(Self.PlayerColor[J]));
+      IniFile.WriteInteger('PlayerLevel', PlayerNumber, Levels[J]);
+    end;
+    IniFile.Free();
   end;
 end;
 
-procedure TIni.SavePlayerAvatars;
+procedure TIni.SaveProfiles(
+  Names: array of UTF8String;
+  Colors: array of integer;
+  Levels: array of integer;
+  Avatars: array of string
+);
 var
   IniFile: TIniFile;
   I: integer;
 begin
   if not Filename.IsReadOnly() then
   begin
-    IniFile := TIniFile.Create(Filename.ToNative);
-
-    //Colors for Names Mod
-    for I := 1 to IMaxPlayerCount do
-      IniFile.WriteString('PlayerAvatar', 'P' + IntToStr(I), PlayerAvatar[I-1]);
-
-    IniFile.Free;
-  end;
-end;
-
-procedure TIni.SavePlayerLevels;
-var
-  IniFile: TIniFile;
-  I: integer;
-begin
-  if not Filename.IsReadOnly() then
-  begin
-    IniFile := TIniFile.Create(Filename.ToNative);
-
-    for I := 1 to IMaxPlayerCount do
-      IniFile.WriteInteger('PlayerLevel', 'P' + IntToStr(I), PlayerLevel[I-1]);
-
-    IniFile.Free;
+    IniFile := TIniFile.Create(Filename.ToNative());
+    for I := 0 to MaxProfiles do
+    begin
+      if Trim(Names[I]) = '' then //a profile without name is deleted, so restore its default values
+      begin
+        Names[I] := '';
+        Colors[I] := Self.GetDefaultPlayerColor(0) - 1;
+        Levels[I] := 0;
+        Avatars[I] := '';
+      end;
+      Self.ProfilesNames[I] := Names[I];
+      Self.ProfilesColors[I] := Colors[I];
+      Self.ProfilesLevels[I] := Levels[I];
+      Self.ProfilesAvatars[I] := Avatars[I];
+      IniFile.WriteString('Profiles', 'Profile' + IntToStr(I + 1), Names[I] + '|' + IntToStr(Colors[I]) + '|' + IntToStr(Levels[I]) + '|' + Avatars[I]);
+    end;
+    IniFile.Free();
   end;
 end;
 
@@ -1477,36 +1532,14 @@ begin
   if not Filename.IsReadOnly() then
   begin
     IniFile := TIniFile.Create(Filename.ToNative);
-
-    // WebCam
     IniFile.WriteInteger('Webcam', 'ID', WebCamID);
     IniFile.WriteString('Webcam', 'Resolution', IWebcamResolution[WebcamResolution]);
-    IniFile.WriteInteger('Webcam', 'FPS', StrToInt(IWebcamFPS[WebCamFPS]));
-
-    IniFile.WriteString('Webcam', 'Flip', IWebcamFlip[WebcamFlip]);
+    IniFile.WriteString('Webcam', 'Flip', Switch[WebcamFlip]);
     IniFile.WriteString('Webcam', 'Brightness', IWebcamBrightness[WebcamBrightness]);
-    IniFile.WriteString('Webcam', 'Saturation', IWebcamSaturation[WebcamSaturation]);
-    IniFile.WriteString('Webcam', 'Hue', IWebcamHue[WebcamHue]);
     IniFile.WriteInteger('Webcam', 'Effect', WebcamEffect);
-
     IniFile.Free;
   end;
 
-end;
-
-procedure TIni.SaveNumberOfPlayers;
-var
-  IniFile: TIniFile;
-begin
-  if not Filename.IsReadOnly() then
-  begin
-    IniFile := TIniFile.Create(Filename.ToNative);
-
-    // Players
-    IniFile.WriteString('Game', 'Players', IPlayers[Players]);
-
-    IniFile.Free;
-  end;
 end;
 
 procedure TIni.SaveSingTimebarMode;
@@ -1533,12 +1566,93 @@ begin
     IniFile := TIniFile.Create(Filename.ToNative);
 
     // Players
-    IniFile.WriteString('Advanced', 'JukeboxTimebarMode', IJukeboxTimebarMode[JukeboxTimebarMode]);
+    IniFile.WriteString('Jukebox', 'JukeboxTimebarMode', IJukeboxTimebarMode[JukeboxTimebarMode]);
 
     IniFile.Free;
   end;
 end;
 
+procedure TIni.SaveJukeboxRepeatSongList;
+var
+  IniFile: TIniFile;
+begin
+  if not Filename.IsReadOnly() then
+  begin
+    IniFile := TIniFile.Create(Filename.ToNative);
+    IniFile.WriteString('Jukebox', 'JukeboxRepeatSongList', Switch[JukeboxRepeatSongList]);
+    IniFile.Free;
+  end;
+end;
+
+
+procedure TIni.SaveJukeboxRandomMode;
+var
+  IniFile: TIniFile;
+begin
+  if not Filename.IsReadOnly() then
+  begin
+    IniFile := TIniFile.Create(Filename.ToNative);
+    IniFile.WriteString('Jukebox', 'JukeboxRandomMode', Switch[JukeboxRandomMode]);
+    IniFile.Free;
+  end;
+end;
+
+procedure TIni.SaveJukeboxOrderMode;
+var
+  IniFile: TIniFile;
+begin
+  if not Filename.IsReadOnly() then
+  begin
+    IniFile := TIniFile.Create(Filename.ToNative);
+
+    // Players
+    IniFile.WriteString('Jukebox', 'JukeboxOrderMode', IJukeboxOrderMode[JukeboxOrderMode]);
+
+    IniFile.Free;
+  end;
+end;
+
+procedure TIni.SaveJukeboxShowLyrics;
+var
+  IniFile: TIniFile;
+begin
+  if not Filename.IsReadOnly() then
+  begin
+    IniFile := TIniFile.Create(Filename.ToNative);
+    IniFile.WriteString('Jukebox', 'JukeboxShowLyrics', Switch[JukeboxShowLyrics]);
+    IniFile.Free;
+  end;
+end;
+
+procedure TIni.SaveSongdirs;
+var
+  I, J: integer;
+  IniFile: TIniFile;
+  CurrentPath: IPath;
+  PathStrings: TStringList;
+begin
+  if not Filename.IsReadOnly() then
+  begin
+    IniFile := TIniFile.Create(Filename.ToNative);
+
+    //Delete all Songdirs in file
+    PathStrings := TStringList.Create();
+    IniFile.ReadSection('Directories', PathStrings);
+    for I := 0 to PathStrings.Count - 1 do
+      if (Pos('SONGDIR', UpperCase(PathStrings[I])) = 1) then
+        IniFile.DeleteKey('Directories', PathStrings[I]);
+
+    // Save new Songdirs
+    for I := 0 to UPathUtils.SongPaths.Count-1 do
+    begin
+      J := I + 1;
+      CurrentPath := UPathUtils.SongPaths[I] as IPath;
+      IniFile.WriteString('Directories', 'SongDir' + J.ToString(), CurrentPath.GetPath().ToUTF8());
+    end;
+
+    IniFile.Free;
+  end;
+end;
 
 function TIni.SetResolution(ResolutionString: string; RemoveCurrent: boolean; NoSave: boolean): boolean;
   var
@@ -1677,6 +1791,45 @@ begin
 
   // update index
   Resolution := GetArrayIndex(IResolution, ResString);
+end;
+
+function TIni.GetPlayerColorIndex(const Name: UTF8String): integer;
+begin
+  Result := GetArrayIndex(PlayerColors, Name) + 1;
+  if Result = 0 then
+    raise Exception.Create('Unknown palette color: ' + Name);
+end;
+
+function TIni.GetDefaultPlayerColor(Player: integer): integer;
+begin
+  Result := Self.GetPlayerColorIndex(DefaultPlayerColorNames[Player]);
+end;
+
+function TIni.IsPlayerSaved(Player: integer): boolean;
+begin
+  Result := Self.Name[Player] <> 'Player' + IntToStr(Player + 1);
+end;
+
+function TIni.GetFreePlayerColor(ColorIndex, Current, Step: integer; const UsedColors: array of integer): integer;
+var
+  I: integer;
+  Used: boolean;
+begin
+  Result := ColorIndex;
+  repeat
+    if Result > Length(PlayerColors) then
+      Result := 1
+    else if Result < 1 then
+      Result := Length(PlayerColors);
+
+    Used := false;
+    for I := 0 to High(UsedColors) do
+      if (I <> Current) and (UsedColors[I] = Result) then
+        Used := true;
+
+    if Used then
+      Result := Result + Step;
+  until not Used;
 end;
 
 end.

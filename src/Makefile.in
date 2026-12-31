@@ -60,6 +60,8 @@ RM_REC    ?= $(RM) -r
 
 USDXWP_PACKAGE_NAME := @PACKAGE_NAME@
 USDXWP_VERSION := @PACKAGE_VERSION@
+# embedded in the executable by base/UConfig.pas
+export USWP_VERSION := $(USDXWP_VERSION)
 USDXWP_TARNAME := @PACKAGE_TARNAME@
 
 #################################################

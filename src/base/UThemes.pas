@@ -44,8 +44,7 @@ type
     (bgtNone, bgtColor, bgtTexture, bgtVideo, bgtFade, bgtAuto);
 
 const
-  ThemeMinVersion = 19.12;
-  DefaultTheme = 'Argon';
+  DefaultTheme = 'Xenon';
   BGT_Names: array [TBackgroundType] of string =
     ('none', 'color', 'texture', 'video', 'fade', 'auto');
 
@@ -157,19 +156,8 @@ type
     FadeTex:    string;
     FadeTexPos: integer;
 
-    //Button Collection Mod
-    Parent: byte; //Number of the Button Collection this Button is assigned to. IF 0: No Assignement
+    Description: UTF8String; //shown in the text TextDescription of the screen when the button is selected
   end;
-
-  //Button Collection Mod
-  TThemeButtonCollection = record
-    Style: TThemeButton;
-    ChildCount: byte; //No of assigned Childs
-    FirstChild: byte; //No of Child on whose Interaction Position the Button should be
-  end;
-
-  AThemeButtonCollection = array of TThemeButtonCollection;
-  PAThemeButtonCollection = ^AThemeButtonCollection;
 
   TThemeSelectSlide = record
     Tex:    string;
@@ -217,59 +205,16 @@ type
     Reflectionspacing:    real;
   end;
 
-  PThemeBasic = ^TThemeBasic;
   TThemeBasic = class
     Background:       TThemeBackground;
     Text:             AThemeText;
     Statics:           AThemeStatic;
-
-    //Button Collection Mod
-    ButtonCollection: AThemeButtonCollection;
   end;
 
-  TThemeLoading = class(TThemeBasic)
-    StaticAnimation:  TThemeStatic;
-    TextLoading:      TThemeText;
-  end;
-
-  TThemeMain = class(TThemeBasic)
-    ButtonSolo:       TThemeButton;
-    ButtonMulti:      TThemeButton;
-    ButtonJukebox:    TThemeButton;
-    ButtonStat:       TThemeButton;
-    ButtonOptions:    TThemeButton;
-    ButtonExit:       TThemeButton;
-    ButtonAbout:      TThemeButton;
-    ProgressSongsText: TThemeText;
-
-    TextDescription:      TThemeText;
-    TextDescriptionLong:  TThemeText;
-    Description:          array[0..7] of UTF8String;
-    DescriptionLong:      array[0..7] of UTF8String;
-
-  end;
-
-  TThemePlayerSelector = class(TThemeBasic)
-    PlayerButtonName:          TThemeButton;
-    PlayerButtonAvatar:        TThemeButton;
-
-    PlayerScrollAvatar: record
-      NumAvatars: integer;
-      DistanceAvatars: integer;
-    end;
-
-    PlayerAvatar:        TThemeButton;
-
-    PlayerSelect:        array [0..UIni.IMaxPlayerCount-1] of TThemeStatic;
-    PlayerSelectText:    array [0..UIni.IMaxPlayerCount-1] of TThemeText;
-    PlayerSelectAvatar:  array [0..UIni.IMaxPlayerCount-1] of TThemeStatic;
-    PlayerSelectCurrent: TThemeButton;
-
-    SelectPlayersCount:  TThemeSelectSlide;
-    SelectPlayerColor:   TThemeSelectSlide;
-    SelectPlayerLevel:   TThemeSelectSlide;
-    SingButton: TThemeButton;
-    ExitButton: TThemeButton;
+  TThemeAvatarList = record
+    Avatar: TThemeButton; //its position is from the frame of the screen
+    Count: integer; //visible avatars
+    Distance: integer;
   end;
 
   TThemeSong = class(TThemeBasic)
@@ -283,6 +228,9 @@ type
     SearchIcon: TThemeStatic;
     SearchText: TThemeText;
     SearchTextPlaceholder: TThemeText;
+    TextShortcuts: TThemeText;
+    TextShortcutsLeft: TThemeText;
+    TextShortcutsKey: TThemeText;
 
     //Song icons
     VideoIcon: TThemeStatic;
@@ -313,7 +261,6 @@ type
       Padding: integer;
       Reflections: boolean;
       ReflectionSpacing: integer;
-      ZoomThumbW: integer;
       ZoomThumbH: integer;
     end;
 
@@ -396,6 +343,7 @@ type
     StaticTimeProgress:   TThemeStatic;
     TextTimeText      :   TThemeText;
     //eoa TimeBar mod
+    Webcam: TThemePosition;
 
     StaticP1:         TThemeStatic;
     TextP1:           TThemeText;
@@ -664,21 +612,24 @@ type
     SongDescription:      TThemeButton;
     FindSong:             TThemeButton;
     RepeatSongList:       TThemeButton;
-    SongListOrder:        TThemeButton;
+    SelectOrder:          TThemeSelectSlide;
     RandomSongList:       TThemeButton;
     Lyric:                TThemeButton;
     Options:              TThemeButton;
     SongListClose:        TThemeButton;
     SongListFixPin:       TThemeButton;
     TextListText:         TThemeText;
+    SelectFilterType:     TThemeSelectSlide;
+    SelectFilterValue:    TThemeSelectSlide;
     TextCountText:        TThemeText;
     SongCover:            TThemeStatic;
     SongListPlayPause:    TThemeButton;
-
+    Webcam: TThemePosition;
     StaticActualSongStatics:    AThemeStatic;
     StaticActualSongCover:      TThemeStatic;
     TextActualSongArtist:       TThemeText;
     TextActualSongTitle:        TThemeText;
+    TextActualSongDescription:  TThemeText;
 
     SongListUp:   TThemeButton;
     SongListDown: TThemeButton;
@@ -693,6 +644,9 @@ type
     SongMenuPlaylist:      TThemeButton;
     SongMenuTextTime:      TThemeText;
     SongMenuOptions:       TThemeButton;
+    SongMenuVolume: TThemeButton;
+    SongMenuVolumeUp: TThemeButton;
+    SongMenuVolumeDown: TThemeButton;
 
     //Jukebox SongOptions
     StaticSongOptionsBackground: TThemeStatic;
@@ -712,11 +666,6 @@ type
     PointerR:           TThemeStatic;
     PointerG:           TThemeStatic;
     PointerB:           TThemeStatic;
-  end;
-
-  TThemeJukeboxPlaylist = class(TThemeBasic)
-    SelectPlayList: TThemeSelectSlide;
-    SelectPlayListItems: TThemeSelectSlide;
   end;
 
   TThemeLyricBar = record
@@ -759,431 +708,9 @@ type
     StaticLevelRound:       array[1..UIni.IMaxPlayerCount] of TThemeStatic;
 
     ButtonSend:  array[1..UIni.IMaxPlayerCount] of TThemeButton;
-  end;
 
-  TThemeTop5 = class(TThemeBasic)
-    TextLevel:        TThemeText;
-    TextArtistTitle:  TThemeText;
+	ButtonContinue:      TThemeButton;
 
-    StaticNumber:     AThemeStatic;
-    TextNumber:       AThemeText;
-    TextName:         AThemeText;
-    TextScore:        AThemeText;
-    TextDate:         AThemeText;
-  end;
-
-  TThemeOptions = class(TThemeBasic)
-    ButtonGame:        TThemeButton;
-    ButtonGraphics:    TThemeButton;
-    ButtonSound:       TThemeButton;
-    ButtonLyrics:      TThemeButton;
-    ButtonThemes:      TThemeButton;
-    ButtonMicrophones: TThemeButton;
-    ButtonAdvanced:    TThemeButton;
-    ButtonNetwork:     TThemeButton;
-    ButtonWebcam:      TThemeButton;
-    ButtonProfiles:    TThemeButton;
-    ButtonExit:        TThemeButton;
-
-    TextDescription:      TThemeText;
-    Description:          array[0..10] of UTF8String;
-  end;
-
-  TThemeOptionsGame = class(TThemeBasic)
-    SelectLanguage: TThemeSelectSlide;
-    SelectSongMenu: TThemeSelectSlide;
-    SelectDuets: TThemeSelectSlide;
-    SelectTabs: TThemeSelectSlide;
-    SelectSorting: TThemeSelectSlide;
-    SelectShowScores: TThemeSelectSlide;
-    SelectSingScores: TThemeSelectSlide;
-    SelectFindUnsetMedley: TThemeSelectSlide;
-    ButtonExit:TThemeButton;
-  end;
-
-  TThemeOptionsGraphics = class(TThemeBasic)
-    SelectFullscreen:       TThemeSelectSlide;
-    SelectResolution:       TThemeSelectSlide;
-    SelectEffectSing:     	TThemeSelectSlide;
-    SelectScreenFade:     	TThemeSelectSlide;
-    SelectVisualizer:       TThemeSelectSlide;
-    SelectMovieSize:        TThemeSelectSlide;
-    ButtonExit:             TThemeButton;
-  end;
-
-  TThemeOptionsSound = class(TThemeBasic)
-    SelectBackgroundMusic:       TThemeSelectSlide;
-    SelectClickAssist:           TThemeSelectSlide;
-    SelectBeatClick:             TThemeSelectSlide;
-    SelectSlidePreviewVolume:    TThemeSelectSlide;
-    SelectSlidePreviewFading:    TThemeSelectSlide;
-    SelectSlideVoicePassthrough: TThemeSelectSlide;
-    SelectSlideMusicAutoGain:    TThemeSelectSlide;
-    ButtonExit:                  TThemeButton;
-  end;
-
-  TThemeOptionsLyrics = class(TThemeBasic)
-    SelectMode: TThemeSelectSlide;
-    SelectModeProperty: TThemeSelectSlide;
-    SelectFont: TThemeSelectSlide;
-    SelectEffect: TThemeSelectSlide;
-    SelectTransparency: TThemeSelectSlide;
-    SelectLines: TThemeSelectSlide;
-    SelectProperty: TThemeSelectSlide;
-    SelectColor: TThemeSelectSlide;
-    SelectR: TThemeSelectSlide;
-    SelectG: TThemeSelectSlide;
-    SelectB: TThemeSelectSlide;
-    PointerR: TThemeStatic;
-    PointerG: TThemeStatic;
-    PointerB: TThemeStatic;
-    TexColor: TThemeStatic;
-    LyricBar: TThemeLyricBar;
-    ButtonExit: TThemeButton;
-  end;
-
-  TThemeOptionsThemes = class(TThemeBasic)
-    SelectTheme:        TThemeSelectSlide;
-    SelectSkin:         TThemeSelectSlide;
-    SelectColor:        TThemeSelectSlide;
-    ButtonExit:         TThemeButton;
-  end;
-
-  TThemeOptionsMicrophones = class(TThemeBasic)
-    SelectSlideCard:       TThemeSelectSlide;
-    SelectSlideInput:      TThemeSelectSlide;
-    SelectSlideChannel:    TThemeSelectSlide;
-    SelectThreshold:       TThemeSelectSlide;
-    SelectMicBoost:        TThemeSelectSlide;
-    ButtonExit:            TThemeButton;
-  end;
-
-  TThemeOptionsAdvanced = class(TThemeBasic)
-    SelectDebug:          TThemeSelectSlide;
-    SelectOscilloscope:   TThemeSelectSlide;
-    SelectAskbeforeDel:   TThemeSelectSlide;
-    SelectOnSongClick:    TThemeSelectSlide;
-    SelectPartyPopup:     TThemeSelectSlide;
-    SelectTopScores:      TThemeSelectSlide;
-    ButtonExit:           TThemeButton;
-  end;
-
-  TThemeOptionsNetwork = class(TThemeBasic)
-    SelectWebsite:        TThemeSelectSlide;
-    SelectUsername:       TThemeSelectSlide;
-    SelectSendName:       TThemeSelectSlide;
-    SelectAutoMode:       TThemeSelectSlide;
-    SelectAutoPlayer:     TThemeSelectSlide;
-    SelectAutoScoreEasy:   TThemeSelectSlide;
-    SelectAutoScoreMedium: TThemeSelectSlide;
-    SelectAutoScoreHard:   TThemeSelectSlide;
-    TextInsertUser:       TThemeText;
-    ButtonInsert:         TThemeButton;
-    ButtonExit:           TThemeButton;
-  end;
-
-  TThemeOptionsWebcam = class(TThemeBasic)
-    SelectWebcam:         TThemeSelectSlide;
-    SelectResolution:     TThemeSelectSlide;
-    SelectFPS:            TThemeSelectSlide;
-    SelectFlip:           TThemeSelectSlide;
-    SelectBrightness:     TThemeSelectSlide;
-    SelectSaturation:     TThemeSelectSlide;
-    SelectHue:            TThemeSelectSlide;
-    SelectEffect:         TThemeSelectSlide;
-
-    ButtonPreVisualization: TThemeButton;
-    ButtonExit:           TThemeButton;
-  end;
-
-  TThemeOptionsProfiles = class(TThemeBasic)
-    ButtonExit:           TThemeButton;
-  end;
-
-  //Error- and Check-Popup
-  TThemeError = class(TThemeBasic)
-    Button1: TThemeButton;
-    TextError: TThemeText;
-  end;
-
-  TThemeCheck = class(TThemeBasic)
-    Button1: TThemeButton;
-    Button2: TThemeButton;
-    TextCheck: TThemeText;
-  end;
-
-  TThemeInsertUser = class(TThemeBasic)
-    TextInsertUser: TThemeText;
-    ButtonUsername: TThemeButton;
-    ButtonPassword: TThemeButton;
-    Button1: TThemeButton;
-    Button2: TThemeButton;
-  end;
-
-  TThemeSendScore = class(TThemeBasic)
-    SelectSlide1: TThemeSelectSlide;
-    SelectSlide2: TThemeSelectSlide;
-    SelectSlide3: TThemeSelectSlide;
-    ButtonUsername: TThemeButton;
-    ButtonPassword: TThemeButton;
-    Button1:  TThemeButton;
-    Button2:  TThemeButton;
-  end;
-
-  TThemeScoreDownload = class(TThemeBasic)
-    Button1: TThemeButton;
-    TextSongScoreDownload: TThemeText;
-    TextWebScoreDownload: TThemeText;
-    DownloadProgressSong: TThemeStatic;
-    DownloadProgressWeb: TThemeStatic;
-  end;
-
-  //ScreenSong Menu
-  TThemeSongMenu = class(TThemeBasic)
-    Button1: TThemeButton;
-    Button2: TThemeButton;
-    Button3: TThemeButton;
-    Button4: TThemeButton;
-    Button5: TThemeButton;
-    Button6: TThemeButton;
-    SelectSlide1: TThemeSelectSlide;
-    SelectSlide2: TThemeSelectSlide;
-    SelectSlide3: TThemeSelectSlide;
-    TextMenu: TThemeText;
-  end;
-
-  //Party Screens
-  TThemePartyNewRound = class(TThemeBasic)
-    TextRound1:        TThemeText;
-    TextRound2:        TThemeText;
-    TextRound3:        TThemeText;
-    TextRound4:        TThemeText;
-    TextRound5:        TThemeText;
-    TextRound6:        TThemeText;
-    TextRound7:        TThemeText;
-    TextWinner1:       TThemeText;
-    TextWinner2:       TThemeText;
-    TextWinner3:       TThemeText;
-    TextWinner4:       TThemeText;
-    TextWinner5:       TThemeText;
-    TextWinner6:       TThemeText;
-    TextWinner7:       TThemeText;
-    TextNextRound:     TThemeText;
-    TextNextRoundNo:   TThemeText;
-    TextNextPlayer1:   TThemeText;
-    TextNextPlayer2:   TThemeText;
-    TextNextPlayer3:   TThemeText;
-
-    StaticRound1:      TThemeStatic;
-    StaticRound2:      TThemeStatic;
-    StaticRound3:      TThemeStatic;
-    StaticRound4:      TThemeStatic;
-    StaticRound5:      TThemeStatic;
-    StaticRound6:      TThemeStatic;
-    StaticRound7:      TThemeStatic;
-
-    TextScoreTeam1:    TThemeText;
-    TextScoreTeam2:    TThemeText;
-    TextScoreTeam3:    TThemeText;
-    TextNameTeam1:     TThemeText;
-    TextNameTeam2:     TThemeText;
-    TextNameTeam3:     TThemeText;
-    TextTeam1Players:  TThemeText;
-    TextTeam2Players:  TThemeText;
-    TextTeam3Players:  TThemeText;
-
-    StaticTeam1:       TThemeStatic;
-    StaticTeam2:       TThemeStatic;
-    StaticTeam3:       TThemeStatic;
-    StaticNextPlayer1: TThemeStatic;
-    StaticNextPlayer2: TThemeStatic;
-    StaticNextPlayer3: TThemeStatic;
-  end;
-
-  TThemePartyScore = class(TThemeBasic)
-    TextScoreTeam1:    TThemeText;
-    TextScoreTeam2:    TThemeText;
-    TextScoreTeam3:    TThemeText;
-    TextNameTeam1:     TThemeText;
-    TextNameTeam2:     TThemeText;
-    TextNameTeam3:     TThemeText;
-    StaticTeam1:       TThemeStatic;
-    StaticTeam1BG:     TThemeStatic;
-    StaticTeam1Deco:   TThemeStatic;
-    StaticTeam2:       TThemeStatic;
-    StaticTeam2BG:     TThemeStatic;
-    StaticTeam2Deco:   TThemeStatic;
-    StaticTeam3:       TThemeStatic;
-    StaticTeam3BG:     TThemeStatic;
-    StaticTeam3Deco:   TThemeStatic;
-
-    DecoTextures:      record
-      ChangeTextures:  boolean;
-
-      FirstTexture:    string;
-      FirstTyp:        TTextureType;
-      FirstColor:      string;
-
-      SecondTexture:   string;
-      SecondTyp:       TTextureType;
-      SecondColor:     string;
-
-      ThirdTexture:    string;
-      ThirdTyp:        TTextureType;
-      ThirdColor:      string;
-    end;
-
-
-    TextWinner:        TThemeText;
-  end;
-
-  TThemePartyWin = class(TThemeBasic)
-    TextScoreTeam1:    TThemeText;
-    TextScoreTeam2:    TThemeText;
-    TextScoreTeam3:    TThemeText;
-    TextNameTeam1:     TThemeText;
-    TextNameTeam2:     TThemeText;
-    TextNameTeam3:     TThemeText;
-    StaticTeam1:       TThemeStatic;
-    StaticTeam1BG:     TThemeStatic;
-    StaticTeam1Deco:   TThemeStatic;
-    StaticTeam2:       TThemeStatic;
-    StaticTeam2BG:     TThemeStatic;
-    StaticTeam2Deco:   TThemeStatic;
-    StaticTeam3:       TThemeStatic;
-    StaticTeam3BG:     TThemeStatic;
-    StaticTeam3Deco:   TThemeStatic;
-
-    TextWinner:        TThemeText;
-  end;
-
-  TThemePartyOptions = class(TThemeBasic)
-    SelectMode:  TThemeSelectSlide;
-    SelectLevel: TThemeSelectSlide;
-    SelectPlayList: TThemeSelectSlide;
-    SelectPlayListItems: TThemeSelectSlide;
-
-    {ButtonNext: TThemeButton;
-    ButtonPrev: TThemeButton;}
-  end;
-
-  TThemePartyPlayer = class(TThemeBasic)
-    SelectTeams: TThemeSelectSlide;
-    SelectPlayers1: TThemeSelectSlide;
-    SelectPlayers2: TThemeSelectSlide;
-    SelectPlayers3: TThemeSelectSlide;
-
-    Team1Name: TThemeButton;
-    Player1Name: TThemeButton;
-    Player2Name: TThemeButton;
-    Player3Name: TThemeButton;
-    Player4Name: TThemeButton;
-
-    Team2Name: TThemeButton;
-    Player5Name: TThemeButton;
-    Player6Name: TThemeButton;
-    Player7Name: TThemeButton;
-    Player8Name: TThemeButton;
-
-    Team3Name: TThemeButton;
-    Player9Name: TThemeButton;
-    Player10Name: TThemeButton;
-    Player11Name: TThemeButton;
-    Player12Name: TThemeButton;
-
-    {ButtonNext: TThemeButton;
-    ButtonPrev: TThemeButton;}
-  end;
-
-  TThemePartyRounds = class(TThemeBasic)
-    SelectRoundCount: TThemeSelectSlide;
-    SelectRound: array [0..6] of TThemeSelectSlide;
-  end;
-
-  TThemePartyTournamentPlayer = class(TThemeBasic)
-    SelectPlayers: TThemeSelectSlide;
-
-    Player1Name: TThemeButton;
-    Player2Name: TThemeButton;
-    Player3Name: TThemeButton;
-    Player4Name: TThemeButton;
-    Player5Name: TThemeButton;
-    Player6Name: TThemeButton;
-    Player7Name: TThemeButton;
-    Player8Name: TThemeButton;
-    Player9Name: TThemeButton;
-    Player10Name: TThemeButton;
-    Player11Name: TThemeButton;
-    Player12Name: TThemeButton;
-    Player13Name: TThemeButton;
-    Player14Name: TThemeButton;
-    Player15Name: TThemeButton;
-    Player16Name: TThemeButton;
-  end;
-
-  TThemePartyTournamentOptions = class(TThemeBasic)
-    SelectRoundsFinal:  TThemeSelectSlide;
-    SelectRounds2Final: TThemeSelectSlide;
-    SelectRounds4Final: TThemeSelectSlide;
-    SelectRounds8Final: TThemeSelectSlide;
-  end;
-
-  TThemePartyTournamentRounds = class(TThemeBasic)
-    TextNamePlayer: array[0..1, 0..7] of TThemeButton;
-    TextWinner: TThemeText;
-    TextResult: TThemeText;
-    NextPlayers: TThemeText;
-  end;
-
-  TThemePartyTournamentWin = class(TThemeBasic)
-    TextScorePlayer1:    TThemeText;
-    TextScorePlayer2:    TThemeText;
-    TextNamePlayer1:     TThemeText;
-    TextNamePlayer2:     TThemeText;
-    StaticBGPlayer1:     TThemeStatic;
-    StaticBGPlayer2:     TThemeStatic;
-  end;
-
-  //About
-  TThemeAboutMain = class(TThemeBasic)
-  	StaticBghelper:	  TThemeStatic;
-    ButtonDevelopers: TThemeButton;
-    ButtonExit:       TThemeButton;
-    TextOverview:     TThemeText;
-  end;
-
-  //Developers
-  TThemeDevelopers = class(TThemeBasic)
-    ButtonExit:       TThemeButton;
-
-    TextOverview:     TThemeText;
-  end;
-
-  //Stats Screens
-  TThemeStatMain = class(TThemeBasic)
-    ButtonScores:     TThemeButton;
-    ButtonSingers:    TThemeButton;
-    ButtonSongs:      TThemeButton;
-    ButtonBands:      TThemeButton;
-    ButtonExit:       TThemeButton;
-
-    TextOverview:     TThemeText;
-  end;
-
-  TThemeStatDetail = class(TThemeBasic)
-    ButtonNext:       TThemeButton;
-    ButtonPrev:       TThemeButton;
-    ButtonReverse:    TThemeButton;
-    ButtonExit:       TThemeButton;
-
-    TextDescription:  TThemeText;
-    TextPage:         TThemeText;
-    TextList:         AThemeText;
-
-    Description:      array[0..3] of UTF8String;
-    DescriptionR:     array[0..3] of UTF8String;
-    FormatStr:        array[0..3] of UTF8String;
-    PageStr:          UTF8String;
   end;
 
   TThemeEntry = record
@@ -1193,83 +720,37 @@ type
     Skins: array of UTF8String;
   end;
 
-  TInheritance = record
-    Section: string;
-    Base: boolean;
-  end;
-
   TTheme = class
   private
-    Inheritance: array of TInheritance;
     ThemeBase: TMemIniFile;
     ThemeIni: TMemIniFile;
-    LastThemeBasic:   TThemeBasic;
+    CurrentSection: string;
+    Properties: TStringList; //properties of the current section and its ancestors
     procedure CreateThemeObjects();
+    procedure FreeThemeObjects();
     function SectionExists(const Section: string): boolean;
-    procedure SetInheritance(const Section: string);
-    procedure ReadProperty(const Section: string; const Identifier: string; const Default: integer; var Field: integer);
-    procedure ReadProperty(const Section: string; const Identifier: string; const Default: real; var Field: real);
-    procedure ReadProperty(const Section: string; const Identifier: string; const Default: boolean; var Field: boolean);
-    procedure ReadProperty(const Section: string; const Identifier: string; const Default: string; var Field: string);
-    procedure ReadProperty(const Section: string; const Identifier: string; const Default: UTF8String; var Field: UTF8String; const FieldType: integer = 0);
+    procedure SetSection(const Section: string);
+    procedure ReadProperty(const Identifier: string; const Default: string; out Field: string);
+    procedure ReadProperty(const Identifier: string; const Default: UTF8String; out Field: UTF8String);
+    procedure ReadProperty(const Identifier: string; const Default: integer; out Field: integer);
+    procedure ReadProperty(const Identifier: string; const Default: real; out Field: real);
+    procedure ReadProperty(const Identifier: string; const Default: boolean; out Field: boolean);
+    procedure ReadProperty(const Identifier: string; const Default: TTextureType; out Field: TTextureType);
+    procedure ReadColor(const Identifier: string; out Name: string; out R, G, B: real; const Default: real = 0);
   public
     Themes:           array of TThemeEntry;
-    Loading:          TThemeLoading;
-    Main:             TThemeMain;
-    PlayerSelector:             TThemePlayerSelector;
-    Song:             TThemeSong;
-    Sing:             TThemeSing;
-    LyricBar:         TThemeLyricBar;
-    LyricBarDuetP1:   TThemeLyricBar;
-    LyricBarDuetP2:   TThemeLyricBar;
-    LyricBarJukebox:  TThemeLyricBar;
-    Jukebox:          TThemeJukebox;
-    JukeboxPlaylist:  TThemeJukeboxPlaylist;
-    Score:            TThemeScore;
-    Top5:             TThemeTop5;
-    Options:          TThemeOptions;
-    OptionsGame:      TThemeOptionsGame;
-    OptionsGraphics:  TThemeOptionsGraphics;
-    OptionsSound:     TThemeOptionsSound;
-    OptionsLyrics:    TThemeOptionsLyrics;
-    OptionsThemes:    TThemeOptionsThemes;
-    OptionsMicrophones:    TThemeOptionsMicrophones;
-    OptionsAdvanced:  TThemeOptionsAdvanced;
-    OptionsNetwork:   TThemeOptionsNetwork;
-    OptionsWebcam:    TThemeOptionsWebcam;
-	OptionsProfiles:  TThemeOptionsProfiles;
-    //error and check popup
-    ErrorPopup:         TThemeError;
-    CheckPopup:         TThemeCheck;
-    InsertUserPopup:    TThemeInsertUser;
-    SendScorePopup:     TThemeSendScore;
-    ScoreDownloadPopup: TThemeScoreDownload;
-    //ScreenSong extensions
-    SongMenu:         TThemeSongMenu;
-    //Party Screens:
-    PartyNewRound:    TThemePartyNewRound;
-    PartyScore:       TThemePartyScore;
-    PartyWin:         TThemePartyWin;
-    PartyOptions:     TThemePartyOptions;
-    PartyPlayer:      TThemePartyPlayer;
-    PartyRounds:      TThemePartyRounds;
-
-    //Tournament
-    PartyTournamentPlayer: TThemePartyTournamentPlayer;
-    PartyTournamentOptions: TThemePartyTournamentOptions;
-    PartyTournamentRounds: TThemePartyTournamentRounds;
-    PartyTournamentWin: TThemePartyTournamentWin;
-
-    // About
-    AboutMain:        TThemeAboutMain;
-	Developers:       TThemeDevelopers;
-
-    //Stats Screens:
-    StatMain:         TThemeStatMain;
-    StatDetail:       TThemeStatDetail;
+    AvatarList:             TThemeAvatarList;
+    PlayerColorFields:      boolean; //fields of the player selector and the profiles with the color of the player
+    Song:                   TThemeSong;
+    Sing:                   TThemeSing;
+    LyricBar:               TThemeLyricBar;
+    LyricBarDuetP1:         TThemeLyricBar;
+    LyricBarDuetP2:         TThemeLyricBar;
+    LyricBarJukebox:        TThemeLyricBar;
+    Jukebox:                TThemeJukebox;
+    Score:                  TThemeScore;
 
     ILevel: array[0..2] of UTF8String;
-    IMode:  array[0..2] of UTF8String;
 
     constructor Create();
 
@@ -1279,21 +760,20 @@ type
 
     procedure LoadColors;
 
+    procedure GetElements(const Screen: string; Elements: TStringList);
+
     procedure ThemeLoadBasic(Theme: TThemeBasic; const Name: string);
     procedure ThemeLoadBackground(var ThemeBackground: TThemeBackground; const Name: string);
     procedure ThemeLoadText(var ThemeText: TThemeText; const Name: string);
     procedure ThemeLoadTexts(var ThemeText: AThemeText; const Name: string);
     procedure ThemeLoadStatic(var ThemeStatic: TThemeStatic; const Name: string);
     procedure ThemeLoadStatics(var ThemeStatic: AThemeStatic; const Name: string);
-    procedure ThemeLoadButton(var ThemeButton: TThemeButton; const Name: string; Collections: PAThemeButtonCollection = nil);
-    procedure ThemeLoadButtonCollection(var Collection: TThemeButtonCollection; const Name: string);
-    procedure ThemeLoadButtonCollections(var Collections: AThemeButtonCollection; const Name: string);
+    procedure ThemeLoadButton(var ThemeButton: TThemeButton; const Name: string);
     procedure ThemeLoadSelectSlide(var ThemeSelectS: TThemeSelectSlide; const Name: string);
     procedure ThemeLoadEqualizer(var ThemeEqualizer: TThemeEqualizer; const Name: string);
-    procedure ThemeLoadLyricBar(var ThemeLyricBar: TThemeLyricBar; Name: string);
+    procedure ThemeLoadLyricBar(var ThemeLyricBar: TThemeLyricBar; const Name: string);
     procedure ThemeLoadPosition(var ThemePosition: TThemePosition; const Name: string);
     procedure ThemeScoreLoad;
-    procedure ThemePartyLoad;
     procedure ThemeSongLoad;
   end;
 
@@ -1311,14 +791,9 @@ function ColorExists(Name: string): integer;
 procedure LoadColor(var R, G, B: real; ColorName: string);
 function GetSystemColor(Color: integer): TRGB;
 function ColorSqrt(RGB: TRGB): TRGB;
-
-function GetLyricColor(Color: integer): TRGB;
-function GetLyricBarColor(Color: integer): TRGB;
-
 function GetPlayerColor(Color: integer): TRGB;
 function GetPlayerLightColor(Color: integer): TRGB;
-procedure LoadPlayersColors;
-procedure LoadTeamsColors;
+procedure LoadPlayersColors(const ColorIndexes: array of integer);
 
 var
   //Skin:         TSkin;
@@ -1329,6 +804,7 @@ var
 implementation
 
 uses
+  UConfig,
   ULanguage,
   UPathUtils,
   UFileSystem,
@@ -1364,6 +840,7 @@ end;
 constructor TTheme.Create();
 begin
   inherited Create();
+  Self.Properties := TStringList.Create();
   LoadList;
 end;
 
@@ -1400,14 +877,11 @@ begin
 
     if Entry.DefaultSkin = '' then
       Log.CriticalError('Could not find the default skin '+DefaultSkin+' of theme '+Entry.Name)
-    else if Ini.ReadFloat('Theme', 'Version', 0) < ThemeMinVersion then
-      Log.CriticalError('The theme '+Entry.Name+' must be updated to be compatible with the '+FormatFloat('00.00', ThemeMinVersion)+' version themes style')
+    else if Trim(Ini.ReadString('Theme', 'Version', '')) <> USWPVersionNumber() then
+      Log.CriticalError('The theme '+Entry.Name+' is not for this version of the game, it must have Version = '+USWPVersionNumber())
     else
     begin
       Log.LogStatus('Found theme '+Entry.Name, 'Theme.LoadList');
-      if Entry.Name = DefaultTheme then
-        Self.ThemeBase := TMemIniFile.Create(Entry.Filename.ToNative());
-
       Len := Length(Themes);
       SetLength(Themes, Len + 1);
       SetLength(ITheme, Len + 1);
@@ -1416,7 +890,7 @@ begin
     end;
     Ini.Free();
   end;
-  if not Assigned(Self.ThemeBase) then
+  if not ThemePath.Append(DefaultTheme+'.ini').IsFile() then
     Log.CriticalError('Could not find the default theme '+DefaultTheme);
 end;
 
@@ -1426,109 +900,107 @@ begin
   Result := Self.ThemeIni.SectionExists(Section) or Self.ThemeBase.SectionExists(Section);
 end;
 
-{ Try to search a section inheritance in current theme or, if don't exists, in the base theme }
-procedure TTheme.SetInheritance(const Section: string);
+{ Load the properties of a section followed by the ones of its ancestors, to read them with ReadProperty and ReadColor.
+  Each section is taken from the current theme or, if it doesn't have it, from the base theme }
+procedure TTheme.SetSection(const Section: string);
+var
+  Values: TStringList;
+  Ancestor: string;
+  I: integer;
+begin
+  Self.CurrentSection := Section;
+  Self.Properties.Clear();
+  Ancestor := Section;
+  Values := TStringList.Create();
+  try
+    for I := 1 to 50 do
+    begin
+      Self.ThemeIni.ReadSectionValues(Ancestor, Values);
+      if Values.Count = 0 then
+        Self.ThemeBase.ReadSectionValues(Ancestor, Values);
+
+      Self.Properties.AddStrings(Values);
+      Ancestor := Values.Values['Inheritance'];
+      if Ancestor = '' then
+        Exit;
+    end;
+    Log.CriticalError('Inheritance loop error in section '+Section+' of current theme');
+  finally
+    Values.Free();
+  end;
+end;
+
+{ Read a property of the current section. The first one found is the nearest in the inheritance }
+procedure TTheme.ReadProperty(const Identifier: string; const Default: string; out Field: string);
 var
   I: integer;
-  CurrentInheritance: string;
 begin
-  I := 1;
-  SetLength(Self.Inheritance, 1);
-  Self.Inheritance[0].Section := Section;
-  Self.Inheritance[0].Base := not Self.ThemeIni.SectionExists(Section);
-  CurrentInheritance := Section;
-  repeat
-    CurrentInheritance := IfThen(
-      Self.Inheritance[I - 1].Base,
-      Self.ThemeBase.ReadString(CurrentInheritance, 'Inheritance', ''),
-      Self.ThemeIni.ReadString(CurrentInheritance, 'Inheritance', '')
-    );
-    if CurrentInheritance <> '' then
-    begin
-      SetLength(Self.Inheritance, I + 1);
-      Self.Inheritance[I].Section := CurrentInheritance;
-      Self.Inheritance[I].Base := not Self.ThemeIni.SectionExists(CurrentInheritance);
-      Inc(I);
-    end;
-  until (CurrentInheritance = '') or (I > 50);
-  if I > 50 then
-    Log.CriticalError('Inheritance loop error in section '+Section+' of current theme');
+  I := Self.Properties.IndexOfName(Identifier);
+  if I = -1 then
+    Field := Default
+  else
+    Field := Self.Properties.ValueFromIndex[I];
 end;
 
-{ Integer type overload of ReadProperty }
-procedure TTheme.ReadProperty(const Section: string; const Identifier: string; const Default: integer; var Field: integer);
+procedure TTheme.ReadProperty(const Identifier: string; const Default: UTF8String; out Field: UTF8String);
 var
-  TempString: UTF8String;
+  Value: string;
 begin
-  Self.ReadProperty(Section, Identifier, UTF8String(IntToStr(Default)), TempString, 1);
-  Field := StrToInt(TempString);
+  Self.ReadProperty(Identifier, string(Default), Value);
+  Field := Value;
 end;
 
-{ Real type overload of ReadProperty }
-procedure TTheme.ReadProperty(const Section: string; const Identifier: string; const Default: real; var Field: real);
+procedure TTheme.ReadProperty(const Identifier: string; const Default: integer; out Field: integer);
 var
-  TempString: UTF8String;
+  Value: string;
 begin
-  Self.ReadProperty(Section, Identifier, UTF8String(FloatToStr(Default)), TempString, 2);
-  Field := StrToFloat(TempString);
+  Self.ReadProperty(Identifier, '', Value);
+  Field := StrToIntDef(Value, Default);
 end;
 
-{ Boolean type overload of ReadProperty }
-procedure TTheme.ReadProperty(const Section: string; const Identifier: string; const Default: boolean; var Field: boolean);
+procedure TTheme.ReadProperty(const Identifier: string; const Default: real; out Field: real);
 var
-  TempString: UTF8String;
+  Value: string;
 begin
-  Self.ReadProperty(Section, Identifier, UTF8String(BoolToStr(Default)), TempString, 3);
-  Field := StrtoBool(TempString);
+  Self.ReadProperty(Identifier, '', Value);
+  Field := StrToFloatDef(Value, Default);
 end;
 
-{ String overload of ReadProperty }
-procedure TTheme.ReadProperty(const Section: string; const Identifier: string; const Default: string; var Field: string);
+procedure TTheme.ReadProperty(const Identifier: string; const Default: boolean; out Field: boolean);
 var
-  TempString: UTF8String;
+  Value: string;
 begin
-  Self.ReadProperty(Section, Identifier, Default, TempString);
-  Field := TempString;
+  Self.ReadProperty(Identifier, '', Value);
+  Field := (Value = '1') or ((Value = '') and Default);
 end;
 
-{ Read a property from a section of a ini file using inheritance. It's mandatory call SetInheritance before read anything }
-procedure TTheme.ReadProperty(const Section: string; const Identifier: string; const Default: UTF8String; var Field: UTF8String; const FieldType: integer = 0);
+procedure TTheme.ReadProperty(const Identifier: string; const Default: TTextureType; out Field: TTextureType);
 var
-  ExitValue: UTF8String;
-  I, MaxDeep, RealFieldType: integer;
+  Value: string;
 begin
-  MaxDeep := High(Self.Inheritance);
-  I := 0;
-  repeat
-    RealFieldType := IfThen(Self.Inheritance[I].Base, FieldType, FieldType + 4);
-    ExitValue := '-9999';
-    case RealFieldType of
-      0: Field := Self.ThemeBase.ReadString(Self.Inheritance[I].Section, Identifier, ExitValue);
-      1: Field := IntToStr(Self.ThemeBase.ReadInteger(Self.Inheritance[I].Section, Identifier, StrToInt(ExitValue)));
-      2: Field := FloatToStr(Self.ThemeBase.ReadFloat(Self.Inheritance[I].Section, Identifier, StrToFloat(ExitValue)));
-      3:
-        begin
-          Field := BoolToStr(Self.ThemeBase.ReadBool(Self.Inheritance[I].Section, Identifier, StrtoBool(Default)));
-          ExitValue := IfThen(Self.ThemeBase.ValueExists(Self.Inheritance[I].Section, Identifier), BoolToStr(not StrtoBool(Field)), Field);
-        end;
-      4: Field := Self.ThemeIni.ReadString(Self.Inheritance[I].Section, Identifier, ExitValue);
-      5: Field := IntToStr(Self.ThemeIni.ReadInteger(Self.Inheritance[I].Section, Identifier, StrToInt(ExitValue)));
-      6: Field := FloatToStr(Self.ThemeIni.ReadFloat(Self.Inheritance[I].Section, Identifier, StrToFloat(ExitValue)));
-      7:
-        begin
-          Field := BoolToStr(Self.ThemeIni.ReadBool(Self.Inheritance[I].Section, Identifier, StrtoBool(Default)));
-          ExitValue := IfThen(Self.ThemeIni.ValueExists(Self.Inheritance[I].Section, Identifier), BoolToStr(not StrtoBool(Field)), Field);
-        end;
-    end;
-    Inc(I);
-  until (Field <> ExitValue) or (I > MaxDeep);
-  if Field = ExitValue then //to fix inheritance with value 0 and default 0 in a int or float field type
-    Field := IfThen((Default = '') and (RealFieldType in [1, 2, 5, 6]), '0', Default);
+  Self.ReadProperty(Identifier, '', Value);
+  if Value = '' then
+    Log.LogError('No '+Identifier+' found in section '+Self.CurrentSection, 'TTheme.ReadProperty');
+
+  Field := UTexture.ParseTextureType(Value, Default);
+end;
+
+{ Read a color by its name or, if it doesn't exist, by its components: ColR, ColG and ColB for Color, DColR, DColG and DColB for DColor... }
+procedure TTheme.ReadColor(const Identifier: string; out Name: string; out R, G, B: real; const Default: real = 0);
+var
+  Prefix: string;
+begin
+  Prefix := Copy(Identifier, 1, Length(Identifier) - Length('or'));
+  Self.ReadProperty(Prefix+'R', Default, R);
+  Self.ReadProperty(Prefix+'G', Default, G);
+  Self.ReadProperty(Prefix+'B', Default, B);
+  Self.ReadProperty(Identifier, '', Name);
+  LoadColor(R, G, B, Name);
 end;
 
 function TTheme.LoadTheme(ThemeNum: integer; sColor: integer): boolean;
 var
-  I, J:    integer;
+  I: integer;
 begin
   Result := false;
 
@@ -1544,6 +1016,9 @@ begin
   if Themes[ThemeNum].FileName.IsFile() then
   begin
     Result := true;
+    Self.ThemeBase.Free();
+    Self.ThemeBase := TMemIniFile.Create(ThemePath.Append(DefaultTheme+'.ini').ToNative());
+    Self.ThemeIni.Free();
     Self.ThemeIni := TMemIniFile.Create(Self.Themes[ThemeNum].FileName.ToNative());
     begin //deleted previous if asking for theme name because don't have sense now
       Skin.Color := sColor;
@@ -1552,70 +1027,13 @@ begin
       LoadColors;
 
 
-      // Loading
-      ThemeLoadBasic(Loading, 'Loading');
-
-      // Main
-      ThemeLoadBasic(Main, 'Main');
-
-      ThemeLoadText(Main.TextDescriptionLong, 'MainTextDescriptionLong');
-      ThemeLoadText(Main.ProgressSongsText, 'MainProgressSongsText');
-      ThemeLoadButton(Main.ButtonSolo, 'MainButtonSolo');
-      ThemeLoadButton(Main.ButtonMulti, 'MainButtonMulti');
-      ThemeLoadButton(Main.ButtonJukebox, 'MainButtonJukebox');
-      ThemeLoadButton(Main.ButtonStat, 'MainButtonStats');
-      ThemeLoadButton(Main.ButtonOptions, 'MainButtonOptions');
-      ThemeLoadButton(Main.ButtonExit, 'MainButtonExit');
-      ThemeLoadButton(Main.ButtonAbout, 'MainButtonAbout');
-
-      //Main Desc Text Translation Start
-
-      Main.Description[0] := Language.Translate('SING_SING');
-      Main.DescriptionLong[0] := Language.Translate('SING_SING_DESC');
-      Main.Description[1] := Language.Translate('SING_MULTI');
-      Main.DescriptionLong[1] := Language.Translate('SING_MULTI_DESC');
-      Main.Description[2] := Language.Translate('SING_JUKEBOX');
-      Main.DescriptionLong[2] := Language.Translate('SING_JUKEBOX_DESC');
-      Main.Description[3] := Language.Translate('SING_STATS');
-      Main.DescriptionLong[3] := Language.Translate('SING_STATS_DESC');
-      Main.Description[4] := Language.Translate('SING_GAME_OPTIONS');
-      Main.DescriptionLong[4] := Language.Translate('SING_GAME_OPTIONS_DESC');
-      Main.Description[5] := Language.Translate('SING_EXIT');
-      Main.DescriptionLong[5] := Language.Translate('SING_EXIT_DESC');
-      Main.Description[6] := Language.Translate('SING_ABOUT');
-      Main.DescriptionLong[6] := Language.Translate('SING_ABOUT_DESC');
-
-      //Main Desc Text Translation End
-
-      Main.TextDescription.Text := Main.Description[0];
-      Main.TextDescriptionLong.Text := Main.DescriptionLong[0];
-
-      // Name
-      ThemeLoadBasic(PlayerSelector, 'Name');
-
-      ThemeLoadButton(PlayerSelector.PlayerButtonName, 'NamePlayerButtonName');
-      ThemeLoadButton(PlayerSelector.PlayerButtonAvatar, 'NamePlayerButtonAvatar');
-
-      Self.SetInheritance('NamePlayerScrollAvatar');
-      Self.ReadProperty('NamePlayerScrollAvatar', 'Count', 5, PlayerSelector.PlayerScrollAvatar.NumAvatars);
-      Self.ReadProperty('NamePlayerScrollAvatar', 'Distance', 40, PlayerSelector.PlayerScrollAvatar.DistanceAvatars);
-
-      ThemeLoadButton(PlayerSelector.PlayerAvatar, 'NamePlayerAvatar');
-      Self.ThemeLoadButton(Self.PlayerSelector.SingButton, 'NamePlayerSingButton');
-      Self.ThemeLoadButton(Self.PlayerSelector.ExitButton, 'NamePlayerExitButton');
-
-      ThemeLoadSelectSlide(PlayerSelector.SelectPlayersCount, 'NameSelectPlayerCount');
-      ThemeLoadSelectSlide(PlayerSelector.SelectPlayerColor, 'NameSelectPlayerColor');
-      ThemeLoadSelectSlide(PlayerSelector.SelectPlayerLevel, 'NameSelectPlayerLevel');
-
-      for I := 0 to UIni.IMaxPlayerCount-1 do
-      begin
-        ThemeLoadStatic(PlayerSelector.PlayerSelect[I], 'NamePlayerSelectStatic' + IntToStr((I + 1)));
-        ThemeLoadText(PlayerSelector.PlayerSelectText[I], 'NamePlayerSelectStatic' + IntToStr((I + 1)) + 'Text');
-        ThemeLoadStatic(PlayerSelector.PlayerSelectAvatar[I], 'NamePlayerSelectStatic' + IntToStr((I + 1)) + 'Avatar');
-      end;
-
-      ThemeLoadButton(PlayerSelector.PlayerSelectCurrent, 'NamePlayerSelectCurrent');
+      // Avatars of the player selector and the profiles
+      Self.ThemeLoadButton(Self.AvatarList.Avatar, 'NameAvatars');
+      Self.SetSection('NameAvatars');
+      Self.ReadProperty('Count', 5, Self.AvatarList.Count);
+      Self.ReadProperty('Distance', 40, Self.AvatarList.Distance);
+      Self.SetSection('NameFields');
+      Self.ReadProperty('PlayerColor', false, Self.PlayerColorFields);
 
       //Song
       ThemeSongLoad();
@@ -1638,19 +1056,22 @@ begin
       ThemeLoadButton(Jukebox.FindSong, 'JukeboxFind');
       ThemeLoadButton(Jukebox.RepeatSongList, 'JukeboxRepeat');
       ThemeLoadButton(Jukebox.SongListPlayPause, 'JukeboxPlayPause');
-      ThemeLoadButton(Jukebox.SongListOrder, 'JukeboxSort');
+      ThemeLoadSelectSlide(Jukebox.SelectOrder, 'JukeboxSelectOrder');
       ThemeLoadButton(Jukebox.RandomSongList, 'JukeboxRandom');
       ThemeLoadButton(Jukebox.Lyric, 'JukeboxLyric');
       ThemeLoadButton(Jukebox.SongListClose, 'JukeboxSongListClose');
       ThemeLoadButton(Jukebox.Options, 'JukeboxOptions');
       ThemeLoadText(Jukebox.TextListText, 'JukeboxListText');
+      ThemeLoadSelectSlide(Jukebox.SelectFilterType, 'JukeboxSelectFilterType');
+      ThemeLoadSelectSlide(Jukebox.SelectFilterValue, 'JukeboxSelectFilterValue');
       ThemeLoadText(Jukebox.TextCountText, 'JukeboxCountText');
       ThemeLoadStatic(Jukebox.SongCover, 'JukeboxSongCover');
-
+      Self.ThemeLoadPosition(Self.Jukebox.Webcam, 'JukeboxWebcam');
       ThemeLoadStatics(Jukebox.StaticActualSongStatics, 'JukeboxStaticActualSong');
       ThemeLoadStatic(Jukebox.StaticActualSongCover, 'JukeboxStaticActualSongCover');
       ThemeLoadText(Jukebox.TextActualSongArtist, 'JukeboxTextActualSongArtist');
       ThemeLoadText(Jukebox.TextActualSongTitle, 'JukeboxTextActualSongTitle');
+      ThemeLoadText(Jukebox.TextActualSongDescription, 'JukeboxTextActualSongDescription');
 
       ThemeLoadButton(Jukebox.SongListUp, 'JukeboxSongListUp');
       ThemeLoadButton(Jukebox.SongListDown, 'JukeboxSongListDown');
@@ -1667,6 +1088,9 @@ begin
       ThemeLoadButton(Jukebox.SongMenuPrevious, 'JukeboxSongMenuPrevious');
       ThemeLoadButton(Jukebox.SongMenuPlaylist, 'JukeboxSongMenuPlaylist');
       ThemeLoadButton(Jukebox.SongMenuOptions, 'JukeboxSongMenuOptions');
+      ThemeLoadButton(Jukebox.SongMenuVolume, 'JukeboxSongMenuVolume');
+      ThemeLoadButton(Jukebox.SongMenuVolumeUp, 'JukeboxSongMenuVolumeUp');
+      ThemeLoadButton(Jukebox.SongMenuVolumeDown, 'JukeboxSongMenuVolumeDown');
 
       // Jukebox SongOptions
       ThemeLoadStatic(Jukebox.StaticSongOptionsBackground, 'JukeboxSongOptionsBackground');
@@ -1687,11 +1111,6 @@ begin
       ThemeLoadStatic(Jukebox.PointerG,        'JukeboxSongOptionsLyricPointerG');
       ThemeLoadStatic(Jukebox.PointerB,        'JukeboxSongOptionsLyricPointerB');
 
-      // JukeboxPlaylist
-      ThemeLoadBasic(JukeboxPlaylist, 'JukeboxPlaylist');
-      ThemeLoadSelectSlide(JukeboxPlaylist.SelectPlayList, 'JukeboxPlaylistSelectPlayList');
-      ThemeLoadSelectSlide(JukeboxPlaylist.SelectPlayListItems, 'JukeboxPlaylistSelectPlayListItems');
-
       // Sing
       ThemeLoadBasic(Sing, 'Sing');
 
@@ -1704,6 +1123,7 @@ begin
 
       ThemeLoadText (Sing.InfoMessageText, 'SingInfoMessageText');
       ThemeLoadStatic (Sing.InfoMessageBG, 'SingInfoMessageBG');
+      Self.ThemeLoadPosition(Self.Sing.Webcam, 'SingWebcam');
 
     //moveable singbar mod
       ThemeLoadStatic(Sing.StaticP1SingBar, 'SingP1SingBar');
@@ -1977,951 +1397,331 @@ begin
       for I := 1 to 3 do
          ThemeLoadButton(Score.ButtonSend[I], 'ScoreButtonSend' + IntToStr(I));
 
-      // Top5
-      ThemeLoadBasic(Top5, 'Top5');
-
-      ThemeLoadText(Top5.TextLevel,       'Top5TextLevel');
-      ThemeLoadText(Top5.TextArtistTitle, 'Top5TextArtistTitle');
-      ThemeLoadStatics(Top5.StaticNumber, 'Top5StaticNumber');
-      ThemeLoadTexts(Top5.TextNumber,     'Top5TextNumber');
-      ThemeLoadTexts(Top5.TextName,       'Top5TextName');
-      ThemeLoadTexts(Top5.TextScore,      'Top5TextScore');
-      ThemeLoadTexts(Top5.TextDate,       'Top5TextDate');
-
-      // Options
-      ThemeLoadBasic(Options, 'Options');
-
-      ThemeLoadButton(Options.ButtonGame,        'OptionsButtonGame');
-      ThemeLoadButton(Options.ButtonGraphics,    'OptionsButtonGraphics');
-      ThemeLoadButton(Options.ButtonSound,       'OptionsButtonSound');
-
-      ThemeLoadButton(Options.ButtonLyrics,      'OptionsButtonLyrics');
-      ThemeLoadButton(Options.ButtonThemes,      'OptionsButtonThemes');
-      ThemeLoadButton(Options.ButtonMicrophones, 'OptionsButtonMicrophones');
-      ThemeLoadButton(Options.ButtonAdvanced,    'OptionsButtonAdvanced');
-      ThemeLoadButton(Options.ButtonNetwork,     'OptionsButtonNetwork');
-      ThemeLoadButton(Options.ButtonWebcam,      'OptionsButtonWebcam');
-      ThemeLoadButton(Options.ButtonProfiles,    'OptionsButtonProfiles');
-      ThemeLoadButton(Options.ButtonExit,        'OptionsButtonExit');
-
-      ThemeLoadText(Options.TextDescription, 'OptionsTextDescription');
-      // Options Game
-      ThemeLoadBasic(OptionsGame, 'OptionsGame');
-
-      Self.ThemeLoadSelectSlide(Self.OptionsGame.SelectLanguage, 'OptionsGameSelectSlideLanguage');
-      Self.ThemeLoadSelectSlide(Self.OptionsGame.SelectSongMenu, 'OptionsGameSelectSongMenu');
-      Self.ThemeLoadSelectSlide(Self.OptionsGame.SelectDuets, 'OptionsGameSelectDuets');
-      Self.ThemeLoadSelectSlide(Self.OptionsGame.SelectTabs, 'OptionsGameSelectTabs');
-      Self.ThemeLoadSelectSlide(Self.OptionsGame.SelectSorting, 'OptionsGameSelectSlideSorting');
-      Self.ThemeLoadSelectSlide(Self.OptionsGame.SelectShowScores, 'OptionsGameSelectShowScores');
-      Self.ThemeLoadSelectSlide(Self.OptionsGame.SelectSingScores, 'OptionsGameSelectSingScores');
-      Self.ThemeLoadSelectSlide(Self.OptionsGame.SelectFindUnsetMedley, 'OptionsGameSelectFindUnsetMedley');
-      Self.ThemeLoadButton(Self.OptionsGame.ButtonExit, 'OptionsGameButtonExit');
-
-      // Options Graphics
-      ThemeLoadBasic(OptionsGraphics, 'OptionsGraphics');
-
-      ThemeLoadSelectSlide(OptionsGraphics.SelectFullscreen,   'OptionsGraphicsSelectFullscreen');
-      ThemeLoadSelectSlide(OptionsGraphics.SelectResolution,   'OptionsGraphicsSelectSlideResolution');
-      ThemeLoadSelectSlide(OptionsGraphics.SelectScreenFade,    'OptionsGraphicsSelectScreenFade');
-      ThemeLoadSelectSlide(OptionsGraphics.SelectEffectSing,    'OptionsGraphicsSelectEffectSing');
-      ThemeLoadSelectSlide(OptionsGraphics.SelectVisualizer,   'OptionsGraphicsSelectVisualizer');
-      ThemeLoadSelectSlide(OptionsGraphics.SelectMovieSize,    'OptionsGraphicsSelectMovieSize');
-      ThemeLoadButton(OptionsGraphics.ButtonExit,              'OptionsGraphicsButtonExit');
-
-      // Options Sound
-      ThemeLoadBasic(OptionsSound, 'OptionsSound');
-
-      ThemeLoadSelectSlide(OptionsSound.SelectBackgroundMusic,       'OptionsSoundSelectBackgroundMusic');
-      ThemeLoadSelectSlide(OptionsSound.SelectClickAssist,           'OptionsSoundSelectClickAssist');
-      ThemeLoadSelectSlide(OptionsSound.SelectBeatClick,             'OptionsSoundSelectBeatClick');
-      //Song Preview
-      ThemeLoadSelectSlide(OptionsSound.SelectSlidePreviewVolume,    'OptionsSoundSelectSlidePreviewVolume');
-      ThemeLoadSelectSlide(OptionsSound.SelectSlidePreviewFading,    'OptionsSoundSelectSlidePreviewFading');
-      ThemeLoadSelectSlide(OptionsSound.SelectSlideVoicePassthrough, 'OptionsSoundSelectVoicePassthrough');
-      ThemeLoadSelectSlide(OptionsSound.SelectSlideMusicAutoGain,    'OptionsSoundSelectSlideMusicAutoGain');
-
-      ThemeLoadButton(OptionsSound.ButtonExit, 'OptionsSoundButtonExit');
-
-      // Options Lyrics
-      ThemeLoadBasic(OptionsLyrics, 'OptionsLyrics');
-
-      Self.ThemeLoadSelectSlide(Self.OptionsLyrics.SelectMode, 'OptionsLyricsSelectMode');
-      Self.ThemeLoadSelectSlide(Self.OptionsLyrics.SelectModeProperty, 'OptionsLyricsSelectModeProperty');
-      Self.ThemeLoadSelectSlide(Self.OptionsLyrics.SelectFont, 'OptionsLyricsSelectFont');
-      Self.ThemeLoadSelectSlide(Self.OptionsLyrics.SelectEffect, 'OptionsLyricsSelectEffect');
-      Self.ThemeLoadSelectSlide(Self.OptionsLyrics.SelectTransparency, 'OptionsLyricsSelectTransparency');
-      Self.ThemeLoadSelectSlide(Self.OptionsLyrics.SelectLines, 'OptionsLyricsSelectLines');
-      Self.ThemeLoadSelectSlide(Self.OptionsLyrics.SelectProperty, 'OptionsLyricsSelectProperty');
-      Self.ThemeLoadSelectSlide(Self.OptionsLyrics.SelectColor, 'OptionsLyricsSelectColor');
-      Self.ThemeLoadSelectSlide(Self.OptionsLyrics.SelectR, 'OptionsLyricsSelectR');
-      Self.ThemeLoadSelectSlide(Self.OptionsLyrics.SelectG, 'OptionsLyricsSelectG');
-      Self.ThemeLoadSelectSlide(Self.OptionsLyrics.SelectB, 'OptionsLyricsSelectB');
-      Self.ThemeLoadStatic(Self.OptionsLyrics.PointerR, 'OptionsLyricsPointerR');
-      Self.ThemeLoadStatic(Self.OptionsLyrics.PointerG, 'OptionsLyricsPointerG');
-      Self.ThemeLoadStatic(Self.OptionsLyrics.PointerB, 'OptionsLyricsPointerB');
-      Self.ThemeLoadStatic(Self.OptionsLyrics.TexColor, 'OptionsLyricsColor');
-      Self.ThemeLoadLyricBar(Self.OptionsLyrics.LyricBar, 'OptionsLyricsUpperBar');
-      Self.ThemeLoadButton(OptionsLyrics.ButtonExit, 'OptionsLyricsButtonExit');
-
-      // Options Themes
-      ThemeLoadBasic(OptionsThemes, 'OptionsThemes');
-
-      ThemeLoadSelectSlide(OptionsThemes.SelectTheme, 'OptionsThemesSelectTheme');
-      ThemeLoadSelectSlide(OptionsThemes.SelectSkin,  'OptionsThemesSelectSkin');
-      ThemeLoadSelectSlide(OptionsThemes.SelectColor, 'OptionsThemesSelectColor');
-      ThemeLoadButton(OptionsThemes.ButtonExit,       'OptionsThemesButtonExit');
-
-      // Options Microphones
-      ThemeLoadBasic(OptionsMicrophones, 'OptionsMicrophones');
-
-      ThemeLoadSelectSlide(OptionsMicrophones.SelectSlideCard,     'OptionsMicrophonesSelectSlideCard');
-      ThemeLoadSelectSlide(OptionsMicrophones.SelectSlideInput,    'OptionsMicrophonesSelectSlideInput');
-      ThemeLoadSelectSlide(OptionsMicrophones.SelectSlideChannel,  'OptionsMicrophonesSelectSlideChannel');
-      ThemeLoadSelectSlide(OptionsMicrophones.SelectThreshold,     'OptionsMicrophonesSelectThreshold');
-      ThemeLoadSelectSlide(OptionsMicrophones.SelectMicBoost,      'OptionsMicrophonesSelectMicBoost');
-      ThemeLoadButton(OptionsMicrophones.ButtonExit,               'OptionsMicrophonesButtonExit');
-
-      //Options Advanced
-      ThemeLoadBasic(OptionsAdvanced, 'OptionsAdvanced');
-
-      ThemeLoadSelectSlide(OptionsAdvanced.SelectDebug,      	'OptionsAdvancedSelectDebug');
-      ThemeLoadSelectSlide(OptionsAdvanced.SelectOscilloscope,  'OptionsAdvancedSelectOscilloscope');
-      ThemeLoadSelectSlide(OptionsAdvanced.SelectOnSongClick,   'OptionsAdvancedSelectSlideOnSongClick');
-      ThemeLoadSelectSlide(OptionsAdvanced.SelectAskbeforeDel,  'OptionsAdvancedSelectAskbeforeDel');
-      ThemeLoadSelectSlide(OptionsAdvanced.SelectPartyPopup,    'OptionsAdvancedSelectPartyPopup');
-      ThemeLoadSelectSlide(OptionsAdvanced.SelectTopScores,     'OptionsAdvancedSelectTopScores');
-      ThemeLoadButton     (OptionsAdvanced.ButtonExit,          'OptionsAdvancedButtonExit');
-
-      //Options Network
-      ThemeLoadBasic(OptionsNetwork, 'OptionsNetwork');
-
-      ThemeLoadSelectSlide(OptionsNetwork.SelectWebsite,       'OptionsNetworkSelectWebsite');
-      ThemeLoadSelectSlide(OptionsNetwork.SelectUsername,      'OptionsNetworkSelectUsername');
-      ThemeLoadSelectSlide(OptionsNetwork.SelectSendName,      'OptionsNetworkSelectSendSaveName');
-      ThemeLoadSelectSlide(OptionsNetwork.SelectAutoMode,      'OptionsNetworkSelectAutoMode');
-      ThemeLoadSelectSlide(OptionsNetwork.SelectAutoPlayer,      'OptionsNetworkSelectAutoPlayer');
-      ThemeLoadSelectSlide(OptionsNetwork.SelectAutoScoreEasy,   'OptionsNetworkSelectAutoScoreEasy');
-      ThemeLoadSelectSlide(OptionsNetwork.SelectAutoScoreMedium, 'OptionsNetworkSelectAutoScoreMedium');
-      ThemeLoadSelectSlide(OptionsNetwork.SelectAutoScoreHard,   'OptionsNetworkSelectAutoScoreHard');
-      ThemeLoadText(OptionsNetwork.TextInsertUser, 'OptionsNetworkTextInsertUser');
-
-      ThemeLoadButton(OptionsNetwork.ButtonInsert,          'OptionsNetworkButtonInsert');
-      ThemeLoadButton(OptionsNetwork.ButtonExit,          'OptionsNetworkButtonExit');
-
-      //Options Webcam
-      ThemeLoadBasic(OptionsWebcam, 'OptionsWebcam');
-
-      ThemeLoadSelectSlide(OptionsWebcam.SelectWebcam,     'OptionsWebcamSelectWebcam');
-      ThemeLoadSelectSlide(OptionsWebcam.SelectResolution, 'OptionsWebcamSelectResolution');
-      ThemeLoadSelectSlide(OptionsWebcam.SelectFPS,        'OptionsWebcamSelectFPS');
-      ThemeLoadSelectSlide(OptionsWebcam.SelectFlip,       'OptionsWebcamSelectFlip');
-      ThemeLoadSelectSlide(OptionsWebcam.SelectBrightness, 'OptionsWebcamSelectBrightness');
-      ThemeLoadSelectSlide(OptionsWebcam.SelectSaturation, 'OptionsWebcamSelectSaturation');
-      ThemeLoadSelectSlide(OptionsWebcam.SelectHue,        'OptionsWebcamSelectHue');
-      ThemeLoadSelectSlide(OptionsWebcam.SelectEffect,     'OptionsWebcamSelectEffect');
-
-      ThemeLoadButton(OptionsWebcam.ButtonPreVisualization,          'OptionsWebcamButtonPreVisualization');
-      ThemeLoadButton(OptionsWebcam.ButtonExit,          'OptionsWebcamButtonExit');
-
-      //Options Profiles
-	  ThemeLoadBasic(OptionsProfiles, 'OptionsProfiles');
-	  ThemeLoadButton(OptionsProfiles.ButtonExit,          'OptionsProfilesButtonExit');
-
-      //error popup
-      ThemeLoadBasic (ErrorPopup, 'ErrorPopup');
-      ThemeLoadButton(ErrorPopup.Button1, 'ErrorPopupButton1');
-      ThemeLoadText  (ErrorPopup.TextError,'ErrorPopupText');
-
-      //check popup
-      ThemeLoadBasic (CheckPopup, 'CheckPopup');
-      ThemeLoadButton(CheckPopup.Button1, 'CheckPopupButton1');
-      ThemeLoadButton(CheckPopup.Button2, 'CheckPopupButton2');
-      ThemeLoadText(CheckPopup.TextCheck , 'CheckPopupText');
-
-      // insert user popup
-      ThemeLoadBasic (InsertUserPopup, 'InsertUserPopup');
-      ThemeLoadText  (InsertUserPopup.TextInsertUser , 'InsertUserPopupText');
-      ThemeLoadButton(InsertUserPopup.ButtonUsername, 'InsertUserPopupButtonUsername');
-      ThemeLoadButton(InsertUserPopup.ButtonPassword, 'InsertUserPopupButtonPassword');
-      ThemeLoadButton(InsertUserPopup.Button1, 'InsertUserPopupButton1');
-      ThemeLoadButton(InsertUserPopup.Button2, 'InsertUserPopupButton2');
-
-      // send score popup
-      ThemeLoadBasic (SendScorePopup, 'SendScorePopup');
-      ThemeLoadSelectSlide(SendScorePopup.SelectSlide1, 'SendScorePopupSelectSlide1');
-      ThemeLoadSelectSlide(SendScorePopup.SelectSlide2, 'SendScorePopupSelectSlide2');
-      ThemeLoadSelectSlide(SendScorePopup.SelectSlide3, 'SendScorePopupSelectSlide3');
-      ThemeLoadButton(SendScorePopup.ButtonUsername, 'SendScorePopupButtonUsername');
-      ThemeLoadButton(SendScorePopup.ButtonPassword, 'SendScorePopupButtonPassword');
-      ThemeLoadButton(SendScorePopup.Button1, 'SendScorePopupButton1');
-      ThemeLoadButton(SendScorePopup.Button2, 'SendScorePopupButton2');
-
-      // download score popup
-      ThemeLoadBasic (ScoreDownloadPopup, 'ScoreDownloadPopup');
-      ThemeLoadButton(ScoreDownloadPopup.Button1, 'ScoreDownloadPopupButton1');
-      ThemeLoadText(ScoreDownloadPopup.TextSongScoreDownload , 'ScoreDownloadPopupSongText');
-      ThemeLoadText(ScoreDownloadPopup.TextWebScoreDownload , 'ScoreDownloadPopupWebText');
-      ThemeLoadStatic(ScoreDownloadPopup.DownloadProgressSong, 'ScoreDownloadPopupProgressSong');
-      ThemeLoadStatic(ScoreDownloadPopup.DownloadProgressWeb, 'ScoreDownloadPopupProgressWeb');
-
-      //Song Menu
-      ThemeLoadBasic (SongMenu, 'SongMenu');
-      ThemeLoadButton(SongMenu.Button1, 'SongMenuButton1');
-      ThemeLoadButton(SongMenu.Button2, 'SongMenuButton2');
-      ThemeLoadButton(SongMenu.Button3, 'SongMenuButton3');
-      ThemeLoadButton(SongMenu.Button4, 'SongMenuButton4');
-      ThemeLoadButton(SongMenu.Button5, 'SongMenuButton5');
-      ThemeLoadButton(SongMenu.Button6, 'SongMenuButton6');
-      ThemeLoadSelectSlide(SongMenu.SelectSlide1, 'SongMenuSelectSlide1');
-      ThemeLoadSelectSlide(SongMenu.SelectSlide2, 'SongMenuSelectSlide2');
-      ThemeLoadSelectSlide(SongMenu.SelectSlide3, 'SongMenuSelectSlide3');
-
-      ThemeLoadText(SongMenu.TextMenu, 'SongMenuTextMenu');
-
-      //Party Options
-      ThemeLoadBasic(PartyOptions, 'PartyOptions');
-      ThemeLoadSelectSlide(PartyOptions.SelectMode, 'PartyOptionsSelectMode');
-      ThemeLoadSelectSlide(PartyOptions.SelectLevel, 'PartyOptionsSelectLevel');
-      ThemeLoadSelectSlide(PartyOptions.SelectPlayList, 'PartyOptionsSelectPlayList');
-      ThemeLoadSelectSlide(PartyOptions.SelectPlayListItems, 'PartyOptionsSelectPlayListItems');
-      {ThemeLoadButton (ButtonNext, 'ButtonNext');
-      ThemeLoadButton (ButtonPrev, 'ButtonPrev');}
-
-      //Party Player
-      ThemeLoadBasic(PartyPlayer, 'PartyPlayer');
-
-      ThemeLoadSelectSlide(PartyPlayer.SelectTeams, 'PartyPlayerSelectTeams');
-      ThemeLoadSelectSlide(PartyPlayer.SelectPlayers1, 'PartyPlayerSelectPlayers1');
-      ThemeLoadSelectSlide(PartyPlayer.SelectPlayers2, 'PartyPlayerSelectPlayers2');
-      ThemeLoadSelectSlide(PartyPlayer.SelectPlayers3, 'PartyPlayerSelectPlayers3');
-
-      ThemeLoadButton(PartyPlayer.Team1Name, 'PartyPlayerTeam1Name');
-      ThemeLoadButton(PartyPlayer.Player1Name, 'PartyPlayerPlayer1Name');
-      ThemeLoadButton(PartyPlayer.Player2Name, 'PartyPlayerPlayer2Name');
-      ThemeLoadButton(PartyPlayer.Player3Name, 'PartyPlayerPlayer3Name');
-      ThemeLoadButton(PartyPlayer.Player4Name, 'PartyPlayerPlayer4Name');
-
-      ThemeLoadButton(PartyPlayer.Team2Name, 'PartyPlayerTeam2Name');
-      ThemeLoadButton(PartyPlayer.Player5Name, 'PartyPlayerPlayer5Name');
-      ThemeLoadButton(PartyPlayer.Player6Name, 'PartyPlayerPlayer6Name');
-      ThemeLoadButton(PartyPlayer.Player7Name, 'PartyPlayerPlayer7Name');
-      ThemeLoadButton(PartyPlayer.Player8Name, 'PartyPlayerPlayer8Name');
-
-      ThemeLoadButton(PartyPlayer.Team3Name, 'PartyPlayerTeam3Name');
-      ThemeLoadButton(PartyPlayer.Player9Name, 'PartyPlayerPlayer9Name');
-      ThemeLoadButton(PartyPlayer.Player10Name, 'PartyPlayerPlayer10Name');
-      ThemeLoadButton(PartyPlayer.Player11Name, 'PartyPlayerPlayer11Name');
-      ThemeLoadButton(PartyPlayer.Player12Name, 'PartyPlayerPlayer12Name');
-
-      // Party Rounds
-      ThemeLoadBasic(PartyRounds, 'PartyRounds');
-
-      ThemeLoadSelectSlide(PartyRounds.SelectRoundCount, 'PartyRoundsSelectRoundCount');
-      for I := 0 to High(PartyRounds.SelectRound) do
-        ThemeLoadSelectSlide(PartyRounds.SelectRound[I], 'PartyRoundsSelectRound' + IntToStr(I + 1));
-
-      {ThemeLoadButton(ButtonNext, 'PartyPlayerButtonNext');
-      ThemeLoadButton(ButtonPrev, 'PartyPlayerButtonPrev');}
-
-      //Party Tournament Player
-      ThemeLoadBasic(PartyTournamentPlayer, 'PartyTournamentPlayer');
-
-      ThemeLoadSelectSlide(PartyTournamentPlayer.SelectPlayers, 'PartyTournamentPlayerSelectPlayers');
-
-      ThemeLoadButton(PartyTournamentPlayer.Player1Name, 'PartyTournamentPlayerPlayer1Name');
-      ThemeLoadButton(PartyTournamentPlayer.Player2Name, 'PartyTournamentPlayerPlayer2Name');
-      ThemeLoadButton(PartyTournamentPlayer.Player3Name, 'PartyTournamentPlayerPlayer3Name');
-      ThemeLoadButton(PartyTournamentPlayer.Player4Name, 'PartyTournamentPlayerPlayer4Name');
-      ThemeLoadButton(PartyTournamentPlayer.Player5Name, 'PartyTournamentPlayerPlayer5Name');
-      ThemeLoadButton(PartyTournamentPlayer.Player6Name, 'PartyTournamentPlayerPlayer6Name');
-      ThemeLoadButton(PartyTournamentPlayer.Player7Name, 'PartyTournamentPlayerPlayer7Name');
-      ThemeLoadButton(PartyTournamentPlayer.Player8Name, 'PartyTournamentPlayerPlayer8Name');
-      ThemeLoadButton(PartyTournamentPlayer.Player9Name, 'PartyTournamentPlayerPlayer9Name');
-      ThemeLoadButton(PartyTournamentPlayer.Player10Name, 'PartyTournamentPlayerPlayer10Name');
-      ThemeLoadButton(PartyTournamentPlayer.Player11Name, 'PartyTournamentPlayerPlayer11Name');
-      ThemeLoadButton(PartyTournamentPlayer.Player12Name, 'PartyTournamentPlayerPlayer12Name');
-      ThemeLoadButton(PartyTournamentPlayer.Player13Name, 'PartyTournamentPlayerPlayer13Name');
-      ThemeLoadButton(PartyTournamentPlayer.Player14Name, 'PartyTournamentPlayerPlayer14Name');
-      ThemeLoadButton(PartyTournamentPlayer.Player15Name, 'PartyTournamentPlayerPlayer15Name');
-      ThemeLoadButton(PartyTournamentPlayer.Player16Name, 'PartyTournamentPlayerPlayer16Name');
-
-      //Party Tournament Options
-      ThemeLoadBasic(PartyTournamentOptions, 'PartyTournamentOptions');
-      ThemeLoadSelectSlide(PartyTournamentOptions.SelectRoundsFinal, 'PartyTournamentOptionsSelectRoundsFinal');
-      ThemeLoadSelectSlide(PartyTournamentOptions.SelectRounds2Final, 'PartyTournamentOptionsSelectRounds2Final');
-      ThemeLoadSelectSlide(PartyTournamentOptions.SelectRounds4Final, 'PartyTournamentOptionsSelectRounds4Final');
-      ThemeLoadSelectSlide(PartyTournamentOptions.SelectRounds8Final, 'PartyTournamentOptionsSelectRounds8Final');
-
-      //Party Tournament Rounds
-
-      ThemeLoadBasic(PartyTournamentRounds, 'PartyTournamentRounds');
-
-      for I := 0 to 1 do
-      begin
-        for J := 0 to 7 do
-        begin
-          ThemeLoadButton (PartyTournamentRounds.TextNamePlayer[I, J], 'PartyTournamentRoundsTextNameBlock' + IntToStr(I + 1) + 'Player' + IntToStr(J + 1));
-        end;
-      end;
-
-      ThemeLoadText(PartyTournamentRounds.TextWinner, 'PartyTournamentRoundsWinner');
-      ThemeLoadText(PartyTournamentRounds.TextResult, 'PartyTournamentRoundsResult');
-
-      ThemeLoadText(PartyTournamentRounds.NextPlayers, 'PartyTournamentRoundsNextPlayers');
-
-      //Party Tournament Win
-      ThemeLoadBasic(PartyTournamentWin, 'PartyTournamentWin');
-
-      ThemeLoadText (PartyTournamentWin.TextScorePlayer1,    'PartyTournamentWinTextScorePlayer1');
-      ThemeLoadText (PartyTournamentWin.TextScorePlayer2,    'PartyTournamentWinTextScorePlayer2');
-
-      ThemeLoadText (PartyTournamentWin.TextNamePlayer1,     'PartyTournamentWinTextNamePlayer1');
-      ThemeLoadText (PartyTournamentWin.TextNamePlayer2,     'PartyTournamentWinTextNamePlayer2');
-
-      ThemeLoadStatic (PartyTournamentWin.StaticBGPlayer1,   'PartyTournamentWinStaticBGPlayer1');
-      ThemeLoadStatic (PartyTournamentWin.StaticBGPlayer2,   'PartyTournamentWinStaticBGPlayer2');
-
-      // About
-      ThemeLoadBasic(AboutMain, 'AboutMain');
-      ThemeLoadButton(AboutMain.ButtonDevelopers, 'AboutMainButtonDevelopers');
-      ThemeLoadButton(AboutMain.ButtonExit, 'AboutMainButtonExit');
-      ThemeLoadText (AboutMain.TextOverview, 'AboutMainTextOverview');
-	  ThemeLoadStatic(AboutMain.StaticBghelper, 'AboutMainStatico');
-
-      ThemeLoadBasic(Developers, 'Developers');
-      ThemeLoadButton(Developers.ButtonExit, 'DevelopersButtonExit');
-      ThemeLoadText (Developers.TextOverview, 'DevelopersTextOverview');
-
-      // Stats
-      ThemeLoadBasic(StatMain, 'StatMain');
-
-      ThemeLoadButton(StatMain.ButtonScores, 'StatMainButtonScores');
-      ThemeLoadButton(StatMain.ButtonSingers, 'StatMainButtonSingers');
-      ThemeLoadButton(StatMain.ButtonSongs, 'StatMainButtonSongs');
-      ThemeLoadButton(StatMain.ButtonBands, 'StatMainButtonBands');
-      ThemeLoadButton(StatMain.ButtonExit, 'StatMainButtonExit');
-
-      ThemeLoadText (StatMain.TextOverview, 'StatMainTextOverview');
-
-
-      ThemeLoadBasic(StatDetail, 'StatDetail');
-
-      ThemeLoadButton(StatDetail.ButtonNext, 'StatDetailButtonNext');
-      ThemeLoadButton(StatDetail.ButtonPrev, 'StatDetailButtonPrev');
-      ThemeLoadButton(StatDetail.ButtonReverse, 'StatDetailButtonReverse');
-      ThemeLoadButton(StatDetail.ButtonExit, 'StatDetailButtonExit');
-
-      ThemeLoadText (StatDetail.TextDescription, 'StatDetailTextDescription');
-      ThemeLoadText (StatDetail.TextPage, 'StatDetailTextPage');
-      ThemeLoadTexts(StatDetail.TextList, 'StatDetailTextList');
-
-      //Translate Texts
-      StatDetail.Description[0] := Language.Translate('STAT_DESC_SCORES');
-      StatDetail.Description[1] := Language.Translate('STAT_DESC_SINGERS');
-      StatDetail.Description[2] := Language.Translate('STAT_DESC_SONGS');
-      StatDetail.Description[3] := Language.Translate('STAT_DESC_BANDS');
-
-      StatDetail.DescriptionR[0] := Language.Translate('STAT_DESC_SCORES_REVERSED');
-      StatDetail.DescriptionR[1] := Language.Translate('STAT_DESC_SINGERS_REVERSED');
-      StatDetail.DescriptionR[2] := Language.Translate('STAT_DESC_SONGS_REVERSED');
-      StatDetail.DescriptionR[3] := Language.Translate('STAT_DESC_BANDS_REVERSED');
-
-      StatDetail.FormatStr[0] := Language.Translate('STAT_FORMAT_SCORES');
-      StatDetail.FormatStr[1] := Language.Translate('STAT_FORMAT_SINGERS');
-      StatDetail.FormatStr[2] := Language.Translate('STAT_FORMAT_SONGS');
-      StatDetail.FormatStr[3] := Language.Translate('STAT_FORMAT_BANDS');
-
-      StatDetail.PageStr := Language.Translate('STAT_PAGE');
-
-
       //Level Translations
       //Fill ILevel
       ILevel[0] := Language.Translate('OPTION_VALUE_EASY');
       ILevel[1] := Language.Translate('OPTION_VALUE_MEDIUM');
       ILevel[2] := Language.Translate('OPTION_VALUE_HARD');
 
-      //Mode Translations
-      //Fill IMode
-      IMode[0] := Language.Translate('PARTY_MODE_CLASSIC');
-      IMode[1] := Language.Translate('PARTY_MODE_CLASSIC_FREE');
-      IMode[2] := Language.Translate('PARTY_MODE_TOURNAMENT');
-      //IMode[3] := Language.Translate('PARTY_MODE_CHALLENGE'); //Hidden for the moment. Check in the future
     end;
+  end;
+end;
+
+{ Get the names, without the screen name, of the elements that the theme has for a screen: first the ones of the base theme in its order
+  and then the ones that only exist in the current theme. Templates (Template = 1) are left out because they only exist to be inherited }
+procedure TTheme.GetElements(const Screen: string; Elements: TStringList);
+var
+  Sections: TStringList;
+
+  { Texts of the buttons, like MainButtonSoloText1, are loaded with their button }
+  function IsButtonText(const Section: string): boolean;
+  var
+    Button: string;
+  begin
+    Button := TrimRightSet(Section, ['0'..'9']);
+    Result := (Button <> Section) and EndsText('Text', Button);
+    Button := Copy(Button, 1, Length(Button) - Length('Text'));
+    Result := Result and (Length(Button) > Length(Screen)) and Self.SectionExists(Button);
+  end;
+
+  procedure AddElements(Ini: TMemIniFile);
+  var
+    Element, Section: string;
+  begin
+    Ini.ReadSections(Sections);
+    for Section in Sections do
+    begin
+      Element := Copy(Section, Length(Screen) + 1, Length(Section));
+      if
+        StartsText(Screen, Section)
+        and (Elements.IndexOf(Element) = -1)
+        and (not Self.ThemeIni.ReadBool(Section, 'Template', Self.ThemeBase.ReadBool(Section, 'Template', false)))
+        and (not IsButtonText(Section))
+      then
+        Elements.Add(Element);
+    end;
+  end;
+
+begin
+  Elements.Clear();
+  Sections := TStringList.Create();
+  try
+    AddElements(Self.ThemeBase);
+    AddElements(Self.ThemeIni);
+  finally
+    Sections.Free();
   end;
 end;
 
 procedure TTheme.ThemeLoadBasic(Theme: TThemeBasic; const Name: string);
 begin
-  ThemeLoadBackground(Theme.Background, Name);
-  ThemeLoadTexts(Theme.Text, Name + 'Text');
-  ThemeLoadStatics(Theme.Statics, Name + 'Static');
-  ThemeLoadButtonCollections(Theme.ButtonCollection, Name + 'ButtonCollection');
-
-  LastThemeBasic := Theme;
+  Self.ThemeLoadBackground(Theme.Background, Name);
+  Self.ThemeLoadTexts(Theme.Text, Name+'Text');
+  Self.ThemeLoadStatics(Theme.Statics, Name+'Static');
 end;
 
 procedure TTheme.ThemeLoadBackground(var ThemeBackground: TThemeBackground; const Name: string);
 var
-  BGType: string;
+  BGType, ColorName: string;
   I: TBackgroundType;
-  TempColor: integer;
+  R, G, B: real;
 begin
-  Self.SetInheritance(Name+'Background');
-  Self.ReadProperty(Name+'Background', 'Type', 'auto', BGType);
-  BGType := LowerCase(BGType);
-
+  Self.SetSection(Name+'Background');
+  Self.ReadProperty('Type', '', BGType);
   ThemeBackground.BGType := bgtAuto;
   for I := Low(BGT_Names) to High(BGT_Names) do
-  begin
-    if (BGT_Names[I] = BGType) then
-    begin
+    if SameText(BGT_Names[I], BGType) then
       ThemeBackground.BGType := I;
-      Break;
-    end;
-  end;
 
-  Self.ReadProperty(Name+'Background', 'Tex', '', ThemeBackground.Tex);
-  Self.ReadProperty(Name+'Background', 'ColR', 1, TempColor);
-  ThemeBackground.Color.R := TempColor;
-  Self.ReadProperty(Name+'Background', 'ColG', 1, TempColor);
-  ThemeBackground.Color.G := TempColor;
-  Self.ReadProperty(Name+'Background', 'ColB', 1, TempColor);
-  ThemeBackground.Color.B := TempColor;
-  Self.ReadProperty(Name+'Background', 'Alpha', 1, ThemeBackground.Alpha);
+  Self.ReadColor('Color', ColorName, R, G, B, 1);
+  ThemeBackground.Color.R := R;
+  ThemeBackground.Color.G := G;
+  ThemeBackground.Color.B := B;
+  Self.ReadProperty('Tex', '', ThemeBackground.Tex);
+  Self.ReadProperty('Alpha', 1, ThemeBackground.Alpha);
 end;
 
 procedure TTheme.ThemeLoadText(var ThemeText: TThemeText; const Name: string);
-var
-  C: integer;
 begin
-  Self.SetInheritance(Name);
-  Self.ReadProperty(Name, 'X', 0, ThemeText.X);
-  Self.ReadProperty(Name, 'Y', 0, ThemeText.Y);
-  Self.ReadProperty(Name, 'W', 0, ThemeText.W);
-  Self.ReadProperty(Name, 'Z', 0, ThemeText.Z);
-  Self.ReadProperty(Name, 'ColR', 0, ThemeText.ColR);
-  Self.ReadProperty(Name, 'ColG', 0, ThemeText.ColG);
-  Self.ReadProperty(Name, 'ColB', 0, ThemeText.ColB);
-  Self.ReadProperty(Name, 'Font', ftNormal, ThemeText.Font);
-  Self.ReadProperty(Name, 'Size', 0, ThemeText.Size);
-  Self.ReadProperty(Name, 'Align', 0, ThemeText.Align);
-  Self.ReadProperty(Name, 'Text', '', ThemeText.Text);
+  Self.SetSection(Name);
+  Self.ReadProperty('X', 0, ThemeText.X);
+  Self.ReadProperty('Y', 0, ThemeText.Y);
+  Self.ReadProperty('W', 0, ThemeText.W);
+  Self.ReadProperty('Z', 0, ThemeText.Z);
+  Self.ReadColor('Color', ThemeText.Color, ThemeText.ColR, ThemeText.ColG, ThemeText.ColB);
+  Self.ReadColor('DColor', ThemeText.DColor, ThemeText.DColR, ThemeText.DColG, ThemeText.DColB);
+  Self.ReadProperty('Font', ftNormal, ThemeText.Font);
+  Self.ReadProperty('Size', 0, ThemeText.Size);
+  Self.ReadProperty('Align', 0, ThemeText.Align);
+  Self.ReadProperty('Text', '', ThemeText.Text);
   ThemeText.Text := ULanguage.Language.Translate(ThemeText.Text);
-
-  Self.ReadProperty(Name, 'Color', '', ThemeText.Color);
-  C := ColorExists(ThemeText.Color);
-  if C >= 0 then
-  begin
-    ThemeText.ColR := Color[C].RGB.R;
-    ThemeText.ColG := Color[C].RGB.G;
-    ThemeText.ColB := Color[C].RGB.B;
-  end;
-
-  Self.ReadProperty(Name, 'DColor', '', ThemeText.DColor);
-  C := ColorExists(ThemeText.DColor);
-  if C >= 0 then
-  begin
-    ThemeText.DColR := Color[C].RGB.R;
-    ThemeText.DColG := Color[C].RGB.G;
-    ThemeText.DColB := Color[C].RGB.B;
-  end;
-
-  Self.ReadProperty(Name, 'Size', 0, ThemeText.Size);
-  Self.ReadProperty(Name, 'Writable', false, ThemeText.Writable);
-  Self.ReadProperty(Name, 'Reflection', false, ThemeText.Reflection);
-  Self.ReadProperty(Name, 'ReflectionSpacing', 15, ThemeText.ReflectionSpacing);
+  Self.ReadProperty('Writable', false, ThemeText.Writable);
+  Self.ReadProperty('Reflection', false, ThemeText.Reflection);
+  Self.ReadProperty('ReflectionSpacing', 15, ThemeText.ReflectionSpacing);
 end;
 
 procedure TTheme.ThemeLoadTexts(var ThemeText: AThemeText; const Name: string);
 var
   T: integer;
 begin
+  ThemeText := nil;
   T := 1;
-  while Self.SectionExists(Name + IntToStr(T)) do
+  while Self.SectionExists(Name+IntToStr(T)) do
   begin
     SetLength(ThemeText, T);
-    ThemeLoadText(ThemeText[T-1], Name + IntToStr(T));
+    Self.ThemeLoadText(ThemeText[T - 1], Name+IntToStr(T));
     Inc(T);
   end;
 end;
 
 procedure TTheme.ThemeLoadStatic(var ThemeStatic: TThemeStatic; const Name: string);
-var
-  C: integer;
-  TextureType: string;
 begin
-  Self.SetInheritance(Name);
-  Self.ReadProperty(Name, 'Tex', '', ThemeStatic.Tex);
-  Self.ReadProperty(Name, 'X', 0, ThemeStatic.X);
-  Self.ReadProperty(Name, 'Y', 0, ThemeStatic.Y);
-  Self.ReadProperty(Name, 'Z', 0, ThemeStatic.Z);
-  Self.ReadProperty(Name, 'W', 0, ThemeStatic.W);
-  Self.ReadProperty(Name, 'H', 0, ThemeStatic.H);
-  Self.ReadProperty(Name, 'PaddingX', 0, ThemeStatic.PaddingX);
-  Self.ReadProperty(Name, 'PaddingY', 0, ThemeStatic.PaddingY);
-  Self.ReadProperty(Name, 'Alpha', 1, ThemeStatic.Alpha);
-  Self.ReadProperty(Name, 'Type', '', TextureType);
-  if TextureType = '' then
-    ULog.Log.LogError('no texture type for ' + Name + ' found.', 'TTheme.ThemeLoadStatic');
-
-  ThemeStatic.Typ := UTexture.ParseTextureType(TextureType, TEXTURE_TYPE_PLAIN);
-  Self.ReadProperty(Name, 'Color', '', ThemeStatic.Color);
-  C := ColorExists(ThemeStatic.Color);
-  if C >= 0 then
-  begin
-    ThemeStatic.ColR := Color[C].RGB.R;
-    ThemeStatic.ColG := Color[C].RGB.G;
-    ThemeStatic.ColB := Color[C].RGB.B;
-  end;
-  Self.ReadProperty(Name, 'TexX1', 0, ThemeStatic.TexX1);
-  Self.ReadProperty(Name, 'TexY1', 0, ThemeStatic.TexY1);
-  Self.ReadProperty(Name, 'TexX2', 1, ThemeStatic.TexX2);
-  Self.ReadProperty(Name, 'TexY2', 1, ThemeStatic.TexY2);
-  Self.ReadProperty(Name, 'Reflection', false, ThemeStatic.Reflection);
-  Self.ReadProperty(Name, 'ReflectionSpacing', 15, ThemeStatic.ReflectionSpacing);
+  Self.SetSection(Name);
+  Self.ReadProperty('X', 0, ThemeStatic.X);
+  Self.ReadProperty('Y', 0, ThemeStatic.Y);
+  Self.ReadProperty('Z', 0, ThemeStatic.Z);
+  Self.ReadProperty('W', 0, ThemeStatic.W);
+  Self.ReadProperty('H', 0, ThemeStatic.H);
+  Self.ReadProperty('PaddingX', 0, ThemeStatic.PaddingX);
+  Self.ReadProperty('PaddingY', 0, ThemeStatic.PaddingY);
+  Self.ReadColor('Color', ThemeStatic.Color, ThemeStatic.ColR, ThemeStatic.ColG, ThemeStatic.ColB);
+  Self.ReadProperty('Alpha', 1, ThemeStatic.Alpha);
+  Self.ReadProperty('Tex', '', ThemeStatic.Tex);
+  Self.ReadProperty('Type', TEXTURE_TYPE_PLAIN, ThemeStatic.Typ);
+  Self.ReadProperty('TexX1', 0, ThemeStatic.TexX1);
+  Self.ReadProperty('TexY1', 0, ThemeStatic.TexY1);
+  Self.ReadProperty('TexX2', 1, ThemeStatic.TexX2);
+  Self.ReadProperty('TexY2', 1, ThemeStatic.TexY2);
+  Self.ReadProperty('Reflection', false, ThemeStatic.Reflection);
+  Self.ReadProperty('ReflectionSpacing', 15, ThemeStatic.ReflectionSpacing);
 end;
 
 procedure TTheme.ThemeLoadStatics(var ThemeStatic: AThemeStatic; const Name: string);
 var
   S: integer;
 begin
+  ThemeStatic := nil;
   S := 1;
-  while Self.SectionExists(Name + IntToStr(S)) do
+  while Self.SectionExists(Name+IntToStr(S)) do
   begin
     SetLength(ThemeStatic, S);
-    ThemeLoadStatic(ThemeStatic[S-1], Name + IntToStr(S));
+    Self.ThemeLoadStatic(ThemeStatic[S - 1], Name+IntToStr(S));
     Inc(S);
   end;
 end;
 
-//Button Collection Mod
-procedure TTheme.ThemeLoadButtonCollection(var Collection: TThemeButtonCollection; const Name: string);
-var T: integer;
-begin
-  //Load Collection Style
-  ThemeLoadButton(Collection.Style, Name);
-
-  //Load Other Attributes
-  Self.SetInheritance(Name);
-  Self.ReadProperty(Name, 'FirstChild', 0, T);
-  if (T > 0) And (T < 256) then
-    Collection.FirstChild := T
-  else
-    Collection.FirstChild := 0;
-end;
-
-procedure TTheme.ThemeLoadButtonCollections(var Collections: AThemeButtonCollection; const Name: string);
-var
-  I: integer;
-begin
-  I := 1;
-  while Self.SectionExists(Name + IntToStr(I)) do
-  begin
-    SetLength(Collections, I);
-    ThemeLoadButtonCollection(Collections[I-1], Name + IntToStr(I));
-    Inc(I);
-  end;
-end;
-//End Button Collection Mod
-
-procedure TTheme.ThemeLoadButton(var ThemeButton: TThemeButton; const Name: string; Collections: PAThemeButtonCollection);
-var
-  C, T, TLen: integer;
-  TempString: string;
-  Collections2: PAThemeButtonCollection;
+procedure TTheme.ThemeLoadButton(var ThemeButton: TThemeButton; const Name: string);
 begin
   if not Self.SectionExists(Name) then
   begin
-    ThemeButton.Visible := False;
-    exit;
+    ThemeButton.Visible := false;
+    Exit;
   end;
-  Self.SetInheritance(Name);
-  Self.ReadProperty(Name, 'Tex', '', ThemeButton.Tex);
-  Self.ReadProperty(Name, 'X', 0, ThemeButton.X);
-  Self.ReadProperty(Name, 'Y', 0, ThemeButton.Y);
-  Self.ReadProperty(Name, 'Z', 0, ThemeButton.Z);
-  Self.ReadProperty(Name, 'W', 0, ThemeButton.W);
-  Self.ReadProperty(Name, 'H', 0, ThemeButton.H);
-  Self.ReadProperty(Name, 'Type', '', TempString);
-  if TempString = '' then
-    ULog.Log.LogError('no texture type for ' + Name + ' found.', 'TTheme.ThemeLoadButton');
-
-  ThemeButton.Typ := UTexture.ParseTextureType(TempString, TEXTURE_TYPE_PLAIN);
-  Self.ReadProperty(Name, 'Reflection', false, ThemeButton.Reflection);
-  Self.ReadProperty(Name, 'ReflectionSpacing', 15, ThemeButton.ReflectionSpacing);
-  Self.ReadProperty(Name, 'ColR', 1, ThemeButton.ColR);
-  Self.ReadProperty(Name, 'ColG', 1, ThemeButton.ColG);
-  Self.ReadProperty(Name, 'ColB', 1, ThemeButton.ColB);
-  Self.ReadProperty(Name, 'Int', 1, ThemeButton.Int);
-  Self.ReadProperty(Name, 'DColR', 1, ThemeButton.DColR);
-  Self.ReadProperty(Name, 'DColG', 1, ThemeButton.DColG);
-  Self.ReadProperty(Name, 'DColB', 1, ThemeButton.DColB);
-  Self.ReadProperty(Name, 'DInt', 1, ThemeButton.DInt);
-  Self.ReadProperty(Name, 'Color', '', ThemeButton.Color);
-  C := ColorExists(ThemeButton.Color);
-  if C >= 0 then
-  begin
-    ThemeButton.ColR := Color[C].RGB.R;
-    ThemeButton.ColG := Color[C].RGB.G;
-    ThemeButton.ColB := Color[C].RGB.B;
-  end;
-
-  Self.ReadProperty(Name, 'DColor', '', ThemeButton.DColor);
-  C := ColorExists(ThemeButton.DColor);
-  if C >= 0 then
-  begin
-    ThemeButton.DColR := Color[C].RGB.R;
-    ThemeButton.DColG := Color[C].RGB.G;
-    ThemeButton.DColB := Color[C].RGB.B;
-  end;
-  Self.ReadProperty(Name, 'Visible', true, ThemeButton.Visible);
-  Self.ReadProperty(Name, 'SelectH', ThemeButton.H, ThemeButton.SelectH);
-  Self.ReadProperty(Name, 'SelectW', ThemeButton.W, ThemeButton.SelectW);
-  Self.ReadProperty(Name, 'DeSelectReflectionSpacing', ThemeButton.Reflectionspacing, ThemeButton.DeSelectReflectionspacing);
-  Self.ReadProperty(Name, 'Fade', true, ThemeButton.Fade);
-  Self.ReadProperty(Name, 'FadeText', true, ThemeButton.FadeText);
-  Self.ReadProperty(Name, 'FadeTex', '', ThemeButton.FadeTex);
-  Self.ReadProperty(Name, 'FadeTexPos', 0, ThemeButton.FadeTexPos);
+  Self.SetSection(Name);
+  Self.ReadProperty('X', 0, ThemeButton.X);
+  Self.ReadProperty('Y', 0, ThemeButton.Y);
+  Self.ReadProperty('Z', 0, ThemeButton.Z);
+  Self.ReadProperty('W', 0, ThemeButton.W);
+  Self.ReadProperty('H', 0, ThemeButton.H);
+  Self.ReadProperty('SelectW', ThemeButton.W, ThemeButton.SelectW);
+  Self.ReadProperty('SelectH', ThemeButton.H, ThemeButton.SelectH);
+  Self.ReadColor('Color', ThemeButton.Color, ThemeButton.ColR, ThemeButton.ColG, ThemeButton.ColB, 1);
+  Self.ReadProperty('Int', 1, ThemeButton.Int);
+  Self.ReadColor('DColor', ThemeButton.DColor, ThemeButton.DColR, ThemeButton.DColG, ThemeButton.DColB, 1);
+  Self.ReadProperty('DInt', 1, ThemeButton.DInt);
+  Self.ReadProperty('Tex', '', ThemeButton.Tex);
+  Self.ReadProperty('Type', TEXTURE_TYPE_PLAIN, ThemeButton.Typ);
+  Self.ReadProperty('Visible', true, ThemeButton.Visible);
+  Self.ReadProperty('Reflection', false, ThemeButton.Reflection);
+  Self.ReadProperty('ReflectionSpacing', 15, ThemeButton.ReflectionSpacing);
+  Self.ReadProperty('DeSelectReflectionSpacing', ThemeButton.ReflectionSpacing, ThemeButton.DeSelectReflectionSpacing);
+  Self.ReadProperty('Fade', true, ThemeButton.Fade);
+  Self.ReadProperty('FadeText', true, ThemeButton.FadeText);
+  Self.ReadProperty('FadeTex', '', ThemeButton.FadeTex);
+  Self.ReadProperty('FadeTexPos', 0, ThemeButton.FadeTexPos);
   if (ThemeButton.FadeTexPos > 4) or (ThemeButton.FadeTexPos < 0) then
     ThemeButton.FadeTexPos := 0;
 
-  //Button Collection Mod
-  Self.ReadProperty(Name, 'Parent', 0, T);
-
-  //Set Collections to Last Basic Collections if no valid Value
-  if (Collections = nil) then
-    Collections2 := @LastThemeBasic.ButtonCollection
-  else
-    Collections2 := Collections;
-  //Test for valid Value
-  if (Collections2 <> nil) AND (T > 0) AND (T <= Length(Collections2^)) then
-  begin
-    Inc(Collections2^[T-1].ChildCount);
-    ThemeButton.Parent := T;
-  end
-  else
-    ThemeButton.Parent := 0;
-
-  //Read ButtonTexts
-  Self.ReadProperty(Name, 'Texts', 0, TLen);
-  SetLength(ThemeButton.Text, TLen);
-  for T := 1 to TLen do
-    Self.ThemeLoadText(ThemeButton.Text[T - 1], Name+'Text'+IntToStr(T));
+  Self.ReadProperty('Description', '', ThemeButton.Description);
+  ThemeButton.Description := ULanguage.Language.Translate(ThemeButton.Description);
+  Self.ThemeLoadTexts(ThemeButton.Text, Name+'Text');
 end;
 
 procedure TTheme.ThemeLoadSelectSlide(var ThemeSelectS: TThemeSelectSlide; const Name: string);
 var
-  TempString: string;
+  ColorName: string;
 begin
-  Self.SetInheritance(Name);
-  Self.ReadProperty(Name, 'Text', '', TempString);
-  ThemeSelectS.Text := ULanguage.Language.Translate(TempString);
-
-  Self.ReadProperty(Name, 'Tex', '', ThemeSelectS.Tex);
-  Self.ReadProperty(Name, 'Type', '', TempString);
-  ThemeSelectS.Typ := UTexture.ParseTextureType(TempString, TEXTURE_TYPE_PLAIN);
-  if TempString = '' then
-    ULog.Log.LogError('no texture type for ' + Name + ' found.', 'TTheme.ThemeLoadSelectSlide');
-
-  Self.ReadProperty(Name, 'TexSBG', '', ThemeSelectS.TexSBG);
-  Self.ReadProperty(Name, 'TypeSBG', '', TempString);
-  ThemeSelectS.TypSBG := UTexture.ParseTextureType(TempString, TEXTURE_TYPE_PLAIN);
-
-  Self.ReadProperty(Name, 'X', 0, ThemeSelectS.X);
-  Self.ReadProperty(Name, 'Y', 0, ThemeSelectS.Y);
-  Self.ReadProperty(Name, 'Z', 0, ThemeSelectS.Z);
-  Self.ReadProperty(Name, 'W', 0, ThemeSelectS.W);
-  Self.ReadProperty(Name, 'H', 0, ThemeSelectS.H);
-  Self.ReadProperty(Name, 'TextSize', 30, ThemeSelectS.TextSize);
-  Self.ReadProperty(Name, 'SkipX', 0, ThemeSelectS.SkipX);
-  Self.ReadProperty(Name, 'SBGW', 400, ThemeSelectS.SBGW);
-
-  Self.ReadProperty(Name, 'Color', '', TempString);
-  LoadColor(ThemeSelectS.ColR, ThemeSelectS.ColG,  ThemeSelectS.ColB, TempString);
-  Self.ReadProperty(Name, 'Int', 1, ThemeSelectS.Int);
-  Self.ReadProperty(Name, 'DColor', '', TempString);
-  LoadColor(ThemeSelectS.DColR, ThemeSelectS.DColG,  ThemeSelectS.DColB, TempString);
-  Self.ReadProperty(Name, 'DInt', 1, ThemeSelectS.DInt);
-
-  Self.ReadProperty(Name, 'TColor', '', TempString);
-  LoadColor(ThemeSelectS.TColR, ThemeSelectS.TColG,  ThemeSelectS.TColB, TempString);
-  Self.ReadProperty(Name, 'TInt', 1, ThemeSelectS.TInt);
-  Self.ReadProperty(Name, 'TDColor', '', TempString);
-  LoadColor(ThemeSelectS.TDColR, ThemeSelectS.TDColG,  ThemeSelectS.TDColB, TempString);
-  Self.ReadProperty(Name, 'TDInt', 1, ThemeSelectS.TDInt);
-
-  Self.ReadProperty(Name, 'SBGColor', '', TempString);
-  LoadColor(ThemeSelectS.SBGColR, ThemeSelectS.SBGColG,  ThemeSelectS.SBGColB, TempString);
-  Self.ReadProperty(Name, 'SBGInt', 1, ThemeSelectS.SBGInt);
-  Self.ReadProperty(Name, 'SBGDColor', '', TempString);
-  LoadColor(ThemeSelectS.SBGDColR, ThemeSelectS.SBGDColG,  ThemeSelectS.SBGDColB, TempString);
-  Self.ReadProperty(Name, 'SBGDInt', 1, ThemeSelectS.SBGDInt);
-
-  Self.ReadProperty(Name, 'STColor', '', TempString);
-  LoadColor(ThemeSelectS.STColR, ThemeSelectS.STColG,  ThemeSelectS.STColB, TempString);
-  Self.ReadProperty(Name, 'STInt', 1, ThemeSelectS.STInt);
-  Self.ReadProperty(Name, 'STDColor', '', TempString);
-  LoadColor(ThemeSelectS.STDColR, ThemeSelectS.STDColG,  ThemeSelectS.STDColB, TempString);
-  Self.ReadProperty(Name, 'STDInt', 1, ThemeSelectS.STDInt);
-
-
-  Self.ReadProperty(Name, 'ShowArrows', true, ThemeSelectS.showArrows);
-  Self.ReadProperty(Name, 'OneItemOnly', true, ThemeSelectS.oneItemOnly);
+  Self.SetSection(Name);
+  Self.ReadProperty('Text', '', ThemeSelectS.Text);
+  ThemeSelectS.Text := ULanguage.Language.Translate(ThemeSelectS.Text);
+  Self.ReadProperty('Tex', '', ThemeSelectS.Tex);
+  Self.ReadProperty('Type', TEXTURE_TYPE_PLAIN, ThemeSelectS.Typ);
+  Self.ReadProperty('TexSBG', '', ThemeSelectS.TexSBG);
+  Self.ReadProperty('TypeSBG', TEXTURE_TYPE_PLAIN, ThemeSelectS.TypSBG);
+  Self.ReadProperty('X', 0, ThemeSelectS.X);
+  Self.ReadProperty('Y', 0, ThemeSelectS.Y);
+  Self.ReadProperty('Z', 0, ThemeSelectS.Z);
+  Self.ReadProperty('W', 0, ThemeSelectS.W);
+  Self.ReadProperty('H', 0, ThemeSelectS.H);
+  Self.ReadProperty('TextSize', 13, ThemeSelectS.TextSize);
+  Self.ReadProperty('SkipX', 0, ThemeSelectS.SkipX);
+  Self.ReadProperty('SBGW', 400, ThemeSelectS.SBGW);
+  Self.ReadColor('Color', ColorName, ThemeSelectS.ColR, ThemeSelectS.ColG, ThemeSelectS.ColB);
+  Self.ReadProperty('Int', 1, ThemeSelectS.Int);
+  Self.ReadColor('DColor', ColorName, ThemeSelectS.DColR, ThemeSelectS.DColG, ThemeSelectS.DColB);
+  Self.ReadProperty('DInt', 1, ThemeSelectS.DInt);
+  Self.ReadColor('TColor', ColorName, ThemeSelectS.TColR, ThemeSelectS.TColG, ThemeSelectS.TColB);
+  Self.ReadProperty('TInt', 1, ThemeSelectS.TInt);
+  Self.ReadColor('TDColor', ColorName, ThemeSelectS.TDColR, ThemeSelectS.TDColG, ThemeSelectS.TDColB);
+  Self.ReadProperty('TDInt', 1, ThemeSelectS.TDInt);
+  Self.ReadColor('SBGColor', ColorName, ThemeSelectS.SBGColR, ThemeSelectS.SBGColG, ThemeSelectS.SBGColB);
+  Self.ReadProperty('SBGInt', 1, ThemeSelectS.SBGInt);
+  Self.ReadColor('SBGDColor', ColorName, ThemeSelectS.SBGDColR, ThemeSelectS.SBGDColG, ThemeSelectS.SBGDColB);
+  Self.ReadProperty('SBGDInt', 1, ThemeSelectS.SBGDInt);
+  Self.ReadColor('STColor', ColorName, ThemeSelectS.STColR, ThemeSelectS.STColG, ThemeSelectS.STColB);
+  Self.ReadProperty('STInt', 1, ThemeSelectS.STInt);
+  Self.ReadColor('STDColor', ColorName, ThemeSelectS.STDColR, ThemeSelectS.STDColG, ThemeSelectS.STDColB);
+  Self.ReadProperty('STDInt', 1, ThemeSelectS.STDInt);
+  Self.ReadProperty('ShowArrows', true, ThemeSelectS.ShowArrows);
+  Self.ReadProperty('OneItemOnly', true, ThemeSelectS.OneItemOnly);
 end;
 
 procedure TTheme.ThemeLoadEqualizer(var ThemeEqualizer: TThemeEqualizer; const Name: string);
 var
-  I: integer;
-  TempString: string;
+  ColorName: string;
 begin
-  Self.SetInheritance(Name);
-  Self.ReadProperty(Name, 'Visible', true, ThemeEqualizer.Visible);
-  Self.ReadProperty(Name, 'Direction', true, ThemeEqualizer.Direction);
-  Self.ReadProperty(Name, 'Alpha', 1, ThemeEqualizer.Alpha);
-  Self.ReadProperty(Name, 'Space', 1, ThemeEqualizer.Space);
-  Self.ReadProperty(Name, 'X', 0, ThemeEqualizer.X);
-  Self.ReadProperty(Name, 'Y', 0, ThemeEqualizer.Y);
-  Self.ReadProperty(Name, 'Z', 1, ThemeEqualizer.Z);
-  Self.ReadProperty(Name, 'W', 8, ThemeEqualizer.W);
-  Self.ReadProperty(Name, 'H', 8, ThemeEqualizer.H);
-  Self.ReadProperty(Name, 'Bands', 5, ThemeEqualizer.Bands);
-  Self.ReadProperty(Name, 'Length', 12, ThemeEqualizer.Length);
-  Self.ReadProperty(Name, 'Reflection', false, ThemeEqualizer.Reflection);
-  Self.ReadProperty(Name, 'ReflectionSpacing', 15, ThemeEqualizer.ReflectionSpacing);
-  Self.ReadProperty(Name, 'Color', 'Black', TempString);
-  I := ColorExists(TempString);
-  if I >= 0 then
-  begin
-    ThemeEqualizer.ColR := Color[I].RGB.R;
-    ThemeEqualizer.ColG := Color[I].RGB.G;
-    ThemeEqualizer.ColB := Color[I].RGB.B;
-  end
-  else
-  begin
-    ThemeEqualizer.ColR := 0;
-    ThemeEqualizer.ColG := 0;
-    ThemeEqualizer.ColB := 0;
-  end;
+  Self.SetSection(Name);
+  Self.ReadProperty('Visible', true, ThemeEqualizer.Visible);
+  Self.ReadProperty('Direction', true, ThemeEqualizer.Direction);
+  Self.ReadProperty('Alpha', 1, ThemeEqualizer.Alpha);
+  Self.ReadProperty('Space', 1, ThemeEqualizer.Space);
+  Self.ReadProperty('X', 0, ThemeEqualizer.X);
+  Self.ReadProperty('Y', 0, ThemeEqualizer.Y);
+  Self.ReadProperty('Z', 1, ThemeEqualizer.Z);
+  Self.ReadProperty('W', 8, ThemeEqualizer.W);
+  Self.ReadProperty('H', 8, ThemeEqualizer.H);
+  Self.ReadProperty('Bands', 5, ThemeEqualizer.Bands);
+  Self.ReadProperty('Length', 12, ThemeEqualizer.Length);
+  Self.ReadColor('Color', ColorName, ThemeEqualizer.ColR, ThemeEqualizer.ColG, ThemeEqualizer.ColB);
+  Self.ReadProperty('Reflection', false, ThemeEqualizer.Reflection);
+  Self.ReadProperty('ReflectionSpacing', 15, ThemeEqualizer.ReflectionSpacing);
 end;
 
-procedure TTheme.ThemeLoadLyricBar(var ThemeLyricBar: TThemeLyricBar; Name: string);
+procedure TTheme.ThemeLoadLyricBar(var ThemeLyricBar: TThemeLyricBar; const Name: string);
 begin
+  Self.ThemeLoadPosition(ThemeLyricBar.Lower, ReplaceStr(Name, 'Upper', 'Lower'));
   Self.ThemeLoadPosition(ThemeLyricBar.Upper, Name);
-  Self.SetInheritance(Name);
-  Self.ReadProperty(Name, 'YOffset', 0, ThemeLyricBar.YOffset); //Y jukebox lyric position offset
-  Self.ReadProperty(Name, 'IndicatorYOffset', 0, ThemeLyricBar.IndicatorYOffset);
-  Name := ReplaceStr(Name, 'Upper', 'Lower');
-  Self.ThemeLoadPosition(ThemeLyricBar.Lower, Name);
+  Self.ReadProperty('YOffset', 0, ThemeLyricBar.YOffset); //Y jukebox lyric position offset
+  Self.ReadProperty('IndicatorYOffset', 0, ThemeLyricBar.IndicatorYOffset);
 end;
 
 procedure TTheme.ThemeLoadPosition(var ThemePosition: TThemePosition; const Name: string);
 begin
-  Self.SetInheritance(Name);
-  Self.ReadProperty(Name, 'H', 0, ThemePosition.H);
-  Self.ReadProperty(Name, 'W', 0, ThemePosition.W);
-  Self.ReadProperty(Name, 'X', 0, ThemePosition.X);
-  Self.ReadProperty(Name, 'Y', 0, ThemePosition.Y);
+  Self.SetSection(Name);
+  Self.ReadProperty('X', 0, ThemePosition.X);
+  Self.ReadProperty('Y', 0, ThemePosition.Y);
+  Self.ReadProperty('W', 0, ThemePosition.W);
+  Self.ReadProperty('H', 0, ThemePosition.H);
 end;
 
 procedure TTheme.LoadColors;
 var
-  SL:     TStringList;
-  C:      integer;
-  S:      string;
+  C: integer;
+  RGB: string;
 begin
-  SL := TStringList.Create();
-  Self.SetInheritance('Colors');
-  if Self.Inheritance[0].Base then
-    Self.ThemeBase.ReadSection('Colors', SL)
-  else
-    Self.ThemeIni.ReadSection('Colors', SL);
-
-  // normal colors
-  SetLength(Color, SL.Count);
-  for C := 0 to SL.Count-1 do
-  begin
-    Color[C].Name := SL.Strings[C];
-
-    Self.ReadProperty('Colors', SL.Strings[C], '', S);
-
-    Color[C].RGB.R := StrToInt(Copy(S, 1, Pos(' ' , S)-1))/255;
-    Delete(S, 1, Pos(' ', S));
-
-    Color[C].RGB.G := StrToInt(Copy(S, 1, Pos(' ' , S)-1))/255;
-    Delete(S, 1, Pos(' ', S));
-
-    Color[C].RGB.B := StrToInt(S)/255;
-  end;
+  Self.SetSection('Colors');
+  C := Self.Properties.Count;
+  LastC := C + 2;
+  SetLength(Color, LastC + 1 + UIni.IMaxPlayerCount * 3);
 
   // skin color
-  SetLength(Color, SL.Count + 3);
-  C := SL.Count;
   Color[C].Name := 'ColorDark';
-  Color[C].RGB := GetSystemColor(Skin.Color);  //Ini.Color);
+  Color[C].RGB := GetSystemColor(Skin.Color);
+  Color[C + 1].Name := 'ColorLight';
+  Color[C + 1].RGB := ColorSqrt(Color[C].RGB);
+  Color[C + 2].Name := 'ColorLightest';
+  Color[C + 2].RGB := ColorSqrt(Color[C + 1].RGB);
 
-  C := C+1;
-  Color[C].Name := 'ColorLight';
-  Color[C].RGB := ColorSqrt(Color[C-1].RGB);
+  // normal colors
+  for C := 0 to Self.Properties.Count - 1 do
+  begin
+    Color[C].Name := Self.Properties.Names[C];
+    RGB := Self.Properties.ValueFromIndex[C];
+    Color[C].RGB.R := StrToInt(ExtractWord(1, RGB, [' '])) / 255;
+    Color[C].RGB.G := StrToInt(ExtractWord(2, RGB, [' '])) / 255;
+    Color[C].RGB.B := StrToInt(ExtractWord(3, RGB, [' '])) / 255;
+  end;
 
-  C := C+1;
-  Color[C].Name := 'ColorLightest';
-  Color[C].RGB := ColorSqrt(Color[C-1].RGB);
-
-  LastC := C;
-
-  // players colors
-  SetLength(Color, Length(Color)+18);
-
-  LoadPlayersColors;
-
-  SL.Free;
-
+  LoadPlayersColors(UIni.Ini.PlayerColor);
 end;
 
-procedure LoadPlayersColors;
+{ Set colors P1..P6 (dark, light and lightest) from palette indexes; players without index keep their current colors }
+procedure LoadPlayersColors(const ColorIndexes: array of integer);
 var
-  C:      integer;
+  C, I: integer;
+  Player: string;
 begin
+  if Length(ColorIndexes) > UIni.IMaxPlayerCount then
+    raise Exception.Create('Invalid number of player colors');
 
-  C := LastC;
-
-  // P1
-  C := C+1;
-  Color[C].Name := 'P1Dark';
-  Color[C].RGB := GetPlayerColor(Ini.PlayerColor[0]);
-
-  C := C+1;
-  Color[C].Name := 'P1Light';
-  Color[C].RGB := GetPlayerLightColor(Ini.PlayerColor[0]);
-
-  C := C+1;
-  Color[C].Name := 'P1Lightest';
-  Color[C].RGB := ColorSqrt(Color[C-1].RGB);
-
-  // P2
-  C := C+1;
-  Color[C].Name := 'P2Dark';
-  Color[C].RGB := GetPlayerColor(Ini.PlayerColor[1]);
-
-  C := C+1;
-  Color[C].Name := 'P2Light';
-  Color[C].RGB := GetPlayerLightColor(Ini.PlayerColor[1]);
-
-  C := C+1;
-  Color[C].Name := 'P2Lightest';
-  Color[C].RGB := ColorSqrt(Color[C-1].RGB);
-
-  // P3
-  C := C+1;
-  Color[C].Name := 'P3Dark';
-  Color[C].RGB := GetPlayerColor(Ini.PlayerColor[2]);
-
-  C := C+1;
-  Color[C].Name := 'P3Light';
-  Color[C].RGB := GetPlayerLightColor(Ini.PlayerColor[2]);
-
-  C := C+1;
-  Color[C].Name := 'P3Lightest';
-  Color[C].RGB := ColorSqrt(Color[C-1].RGB);
-
-  // P4
-  C := C+1;
-  Color[C].Name := 'P4Dark';
-  Color[C].RGB := GetPlayerColor(Ini.PlayerColor[3]);
-
-  C := C+1;
-  Color[C].Name := 'P4Light';
-  Color[C].RGB := GetPlayerLightColor(Ini.PlayerColor[3]);
-
-  C := C+1;
-  Color[C].Name := 'P4Lightest';
-  Color[C].RGB := ColorSqrt(Color[C-1].RGB);
-
-  // P5
-  C := C+1;
-  Color[C].Name := 'P5Dark';
-  Color[C].RGB := GetPlayerColor(Ini.PlayerColor[4]);
-
-  C := C+1;
-  Color[C].Name := 'P5Light';
-  Color[C].RGB := GetPlayerLightColor(Ini.PlayerColor[4]);
-
-  C := C+1;
-  Color[C].Name := 'P5Lightest';
-  Color[C].RGB := ColorSqrt(Color[C-1].RGB);
-
-  // P6
-  C := C+1;
-  Color[C].Name := 'P6Dark';
-  Color[C].RGB := GetPlayerColor(Ini.PlayerColor[5]);
-
-  C := C+1;
-  Color[C].Name := 'P6Light';
-  Color[C].RGB := GetPlayerLightColor(Ini.PlayerColor[5]);
-
-  C := C+1;
-  Color[C].Name := 'P6Lightest';
-  Color[C].RGB := ColorSqrt(Color[C-1].RGB);
-
-end;
-
-procedure LoadTeamsColors;
-var
-  C:      integer;
-begin
-
-  C := LastC;
-
-  // P1
-  C := C+1;
-  Color[C].Name := 'P1Dark';
-  Color[C].RGB := GetPlayerColor(Ini.TeamColor[0]);
-
-  C := C+1;
-  Color[C].Name := 'P1Light';
-  Color[C].RGB := GetPlayerLightColor(Ini.TeamColor[0]);
-
-  C := C+1;
-  Color[C].Name := 'P1Lightest';
-  Color[C].RGB := ColorSqrt(Color[C-1].RGB);
-
-  // P2
-  C := C+1;
-  Color[C].Name := 'P2Dark';
-  Color[C].RGB := GetPlayerColor(Ini.TeamColor[1]);
-
-  C := C+1;
-  Color[C].Name := 'P2Light';
-  Color[C].RGB := GetPlayerLightColor(Ini.TeamColor[1]);
-
-  C := C+1;
-  Color[C].Name := 'P2Lightest';
-  Color[C].RGB := ColorSqrt(Color[C-1].RGB);
-
-  // P3
-  C := C+1;
-  Color[C].Name := 'P3Dark';
-  Color[C].RGB := GetPlayerColor(Ini.TeamColor[2]);
-
-  C := C+1;
-  Color[C].Name := 'P3Light';
-  Color[C].RGB := GetPlayerLightColor(Ini.TeamColor[2]);
-
-  C := C+1;
-  Color[C].Name := 'P3Lightest';
-  Color[C].RGB := ColorSqrt(Color[C-1].RGB);
-
+  for I := 0 to High(ColorIndexes) do
+  begin
+    C := LastC + 1 + I * 3;
+    Player := 'P' + IntToStr(I + 1);
+    Color[C].Name := Player + 'Dark';
+    Color[C].RGB := GetPlayerColor(ColorIndexes[I]);
+    Color[C + 1].Name := Player + 'Light';
+    Color[C + 1].RGB := GetPlayerLightColor(ColorIndexes[I]);
+    Color[C + 2].Name := Player + 'Lightest';
+    Color[C + 2].RGB := ColorSqrt(Color[C + 1].RGB);
+  end;
 end;
 
 function ColorExists(Name: string): integer;
-var
-  C: integer;
 begin
-  Result := -1;
-  for C := 0 to High(Color) do
-    if Color[C].Name = Name then
-      Result := C;
+  Result := High(Color);
+  while (Result >= 0) and (Color[Result].Name <> Name) do
+    Dec(Result);
 end;
 
 procedure LoadColor(var R, G, B: real; ColorName: string);
@@ -2939,309 +1739,24 @@ end;
 
 function GetSystemColor(Color: integer): TRGB;
 begin
-  case Color of
-    0:  begin
-          // blue
-          Result.R := 71/255;
-          Result.G := 175/255;
-          Result.B := 247/255;
-        end;
-    1:  begin
-          // green
-          Result.R := 63/255;
-          Result.G := 191/255;
-          Result.B := 63/255;
-        end;
-    2:  begin
-          // pink
-          Result.R := 255/255;
-{          Result.G := 63/255;
-          Result.B := 192/255;}
-          Result.G := 175/255;
-          Result.B := 247/255;
-        end;
-    3:  begin
-          // red
-          Result.R := 247/255;
-          Result.G := 71/255;
-          Result.B := 71/255;
-        end;
-        //'Violet', 'Orange', 'Yellow', 'Brown', 'Black'
-        //New Theme-Color Patch
-    4:  begin
-          // violet
-          Result.R := 212/255;
-          Result.G := 71/255;
-          Result.B := 247/255;
-        end;
-    5:  begin
-          // orange
-          Result.R := 247/255;
-          Result.G := 144/255;
-          Result.B := 71/255;
-        end;
-    6:  begin
-          // yellow
-          Result.R := 230/255;
-          Result.G := 230/255;
-          Result.B := 95/255;
-        end;
-    7:  begin
-          // Magenta
-          Result.R := 215/255;
-          Result.G := 0/255;
-          Result.B := 111/255;
-        end;
-    8:  begin
-          // brown
-          Result.R := 192/255;
-          Result.G := 127/255;
-          Result.B := 31/255;
-        end;
-    9:  begin
-          // black
-          Result.R := 0;
-          Result.G := 0;
-          Result.B := 0;
-        end;
-    else
-        begin
-          // blue
-          Result.R := 71/255;
-          Result.G := 175/255;
-          Result.B := 247/255;
-        end;
-    //New Theme-Color Patch End
-
-    end;
+  if (Color < Low(UIni.IColor)) or (Color > High(UIni.IColor)) then
+    Color := Low(UIni.IColor);
+  Result := GetPlayerColor(UIni.Ini.GetPlayerColorIndex(UIni.IColor[Color]));
 end;
 
 function GetPlayerColor(Color: integer): TRGB;
 begin
-  case (Color) of
-    1://blue
-    begin
-      Result.R := 5/255;
-      Result.G := 153/255;
-      Result.B := 204/255;
-    end;
-    2: //red
-    begin
-      Result.R := 230/255;
-      Result.G := 0;
-      Result.B := 0;
-    end;
-    3: //green
-    begin
-      Result.R := 0;
-      Result.G := 190/255;
-      Result.B := 0;
-    end;
-    4: //yellow
-    begin
-      Result.R := 255/255;
-      Result.G := 255/255;
-      Result.B := 0;
-    end;
-    5: //Magenta
-    begin
-      Result.R := 215/255;
-      Result.G := 0/255;
-      Result.B := 111;
-    end;
-    6: //orange
-    begin
-      Result.R := 255/255;
-      Result.G := 127/255;
-      Result.B := 0;
-    end;
-    7: //pink
-    begin
-      Result.R := 255/255;
-      Result.G := 110/255;
-      Result.B := 180/255;
-    end;
-    8: //purple
-    begin
-      Result.R := 175/255;
-      Result.G := 0;
-      Result.B := 210/255;
-    end;
-    9: //gold
-    begin
-      Result.R := 218/255;
-      Result.G := 165/255;
-      Result.B := 32/255;
-    end;
-    10: //gray
-    begin
-      Result.R := 150/255;
-      Result.G := 150/255;
-      Result.B := 150/255;
-    end;
-    11: //dark blue
-    begin
-      Result.R := 0;
-      Result.G := 0;
-      Result.B := 220/255;
-    end;
-    12: //sky
-    begin
-      Result.R := 0;
-      Result.G := 110/255;
-      Result.B := 210/255;
-    end;
-    13: //cyan
-    begin
-      Result.R := 0/255;
-      Result.G := 215/255;
-      Result.B := 215/255;
-    end;
-    14: //flame
-    begin
-      Result.R := 210/255;
-      Result.G := 70/255;
-      Result.B := 0/255;
-    end;
-    15: //orchid
-    begin
-      Result.R := 210/255;
-      Result.G := 0;
-      Result.B := 210/255;
-    end;
-    16: //harlequin
-    begin
-      Result.R := 110/255;
-      Result.G := 210/255;
-      Result.B := 0;
-    end;
-    17: //lime
-    begin
-      Result.R := 160/255;
-      Result.G := 210/255;
-      Result.B := 0;
-    end;
-    else
-    begin
-      Result.R := 5/255;
-      Result.G := 153/255;
-      Result.B := 204/255;
-    end;
-  end;
+  if (Color < Low(UIni.PlayerColorRGB)) or (Color > High(UIni.PlayerColorRGB)) then
+    Color := UIni.Ini.GetDefaultPlayerColor(0);
+  Result := UIni.PlayerColorRGB[Color];
 end;
 
 function GetPlayerLightColor(Color: integer): TRGB;
 begin
-  case (Color) of
-    1://blue
-    begin
-      Result.R := 145/255;
-      Result.G := 215/255;
-      Result.B := 240/255;
-    end;
-    2: //red
-    begin
-      Result.R := 245/255;
-      Result.G := 162/255;
-      Result.B := 162/255;
-    end;
-    3: //green
-    begin
-      Result.R := 152/255;
-      Result.G := 250/255;
-      Result.B := 153/255;
-    end;
-    4: //yellow
-    begin
-      Result.R := 255/255;
-      Result.G := 246/255;
-      Result.B := 143/255;
-    end;
-    5: //Magenta
-    begin
-      Result.R := 215/255;
-      Result.G := 0/255;
-      Result.B := 111/255;
-    end;
-    6: //orange
-    begin
-      Result.R := 255/255;
-      Result.G := 204/255;
-      Result.B := 156/255;
-    end;
-    7: //pink
-    begin
-      Result.R := 255/255;
-      Result.G := 192/255;
-      Result.B := 205/255;
-    end;
-    8: //violet
-    begin
-      Result.R := 240/255;
-      Result.G := 170/255;
-      Result.B := 255/255;
-    end;
-    9: //gold
-    begin
-      Result.R := 255/255;
-      Result.G := 214/255;
-      Result.B := 118/255;
-    end;
-    10: //gray
-    begin
-      Result.R := 220/255;
-      Result.G := 220/255;
-      Result.B := 220/255;
-    end;
-    11: //dark blue
-    begin
-      Result.R := 90/255;
-      Result.G := 90/255;
-      Result.B := 255/255;
-    end;
-    12: //sky
-    begin
-      Result.R := 80/255;
-      Result.G := 160/255;
-      Result.B := 235/255;
-    end;
-    13: //cyan
-    begin
-      Result.R := 150/255;
-      Result.G := 230/255;
-      Result.B := 230/255;
-    end;
-    14: //flame
-    begin
-      Result.R := 230/255;
-      Result.G := 130/255;
-      Result.B := 80/255;
-    end;
-    15: //orchid
-    begin
-      Result.R := 230/255;
-      Result.G := 100/255;
-      Result.B := 230/255;
-    end;
-    16: //harlequin
-    begin
-      Result.R := 160/255;
-      Result.G := 230/255;
-      Result.B := 90/255;
-    end;
-    17: //lime
-    begin
-      Result.R := 190/255;
-      Result.G := 230/255;
-      Result.B := 100/255;
-    end;
-    else
-    begin
-      Result.R := 145/255;
-      Result.G := 215/255;
-      Result.B := 240/255;
-    end;
-  end;
+  Result := GetPlayerColor(Color);
+  Result.R := (Result.R + 1) / 2;
+  Result.G := (Result.G + 1) / 2;
+  Result.B := (Result.B + 1) / 2;
 end;
 
 function ColorSqrt(RGB: TRGB): TRGB;
@@ -3249,270 +1764,6 @@ begin
   Result.R := sqrt(RGB.R);
   Result.G := sqrt(RGB.G);
   Result.B := sqrt(RGB.B);
-end;
-
-function GetLyricColor(Color: integer): TRGB;
-begin
-  case Color of
-    0:  begin
-          // blue
-          Result.R := 0;
-          Result.G := 150/255;
-          Result.B := 255/255;
-        end;
-    1:  begin
-          // green
-          Result.R := 63/255;
-          Result.G := 191/255;
-          Result.B := 63/255;
-        end;
-    2:  begin
-          // pink
-          Result.R := 255/255;
-          Result.G := 63/255;
-          Result.B := 192/255;{
-          Result.G := 175/255;
-          Result.B := 247/255; }
-        end;
-    3:  begin
-          // red
-          Result.R := 220/255;
-          Result.G := 0;
-          Result.B := 0;
-        end;
-        //'Violet', 'Orange', 'Yellow', 'Brown', 'Black'
-        //New Theme-Color Patch
-    4:  begin
-          // violet
-          Result.R := 180/255;
-          Result.G := 63/255;
-          Result.B := 230/255;
-        end;
-    5:  begin
-          // orange
-          Result.R := 255/255;
-          Result.G := 144/255;
-          Result.B := 0;
-        end;
-    6:  begin
-          // yellow
-          Result.R := 255/255;
-          Result.G := 255/255;
-          Result.B := 0;
-        end;
-    7: //Magenta
-    begin
-      Result.R := 215/255;
-      Result.G := 0/255;
-      Result.B := 111/255;
-    end;
-    8:  begin
-          // brown
-          Result.R := 192/255;
-          Result.G := 127/255;
-          Result.B := 31/255;
-        end;
-    9:  begin
-          // black
-          Result.R := 0;
-          Result.G := 0;
-          Result.B := 0;
-        end;
-        //New Theme-Color Patch End
-        // daniel20 colors
-    10:  //Turquoise
-        begin
-          Result.R := 0/255;
-          Result.G := 255/255;
-          Result.B := 230/255;
-        end;
-    11: //Salmon
-        begin
-          Result.R := 255/255;
-          Result.G := 127/255;
-          Result.B := 102/255;
-        end;
-    12: //GreenYellow
-        begin
-          Result.R := 153/255;
-          Result.G := 255/255;
-          Result.B := 102/255;
-        end;
-    13: //Lavender
-        begin
-          Result.R := 204/255;
-          Result.G := 204/255;
-          Result.B := 255/255;
-        end;
-    14: //Beige
-        begin
-          Result.R := 255/255;
-          Result.G := 230/255;
-          Result.B := 204/255;
-        end;
-    15: //Teal
-        begin
-          Result.R := 51/255;
-          Result.G := 153/255;
-          Result.B := 153/255;
-        end;
-    16: //Orchid
-        begin
-          Result.R := 153/255;
-          Result.G := 0;
-          Result.B := 204/255;
-        end;
-    17: //SteelBlue
-        begin
-          Result.R := 51/255;
-          Result.G := 102/255;
-          Result.B := 153/255;
-        end;
-    18: //Plum
-        begin
-          Result.R := 255/255;
-          Result.G := 153/255;
-          Result.B := 255/255;
-        end;
-    19: //Chocolate
-        begin
-          Result.R := 138/255;
-          Result.G := 92/255;
-          Result.B := 46/255;
-        end;
-    20: //Gold
-        begin
-          Result.R := 255/255;
-          Result.G := 204/255;
-          Result.B := 51/255;
-        end;
-    else begin
-          // blue
-          Result.R := 0;
-          Result.G := 150/255;
-          Result.B := 255/255;
-        end;
-    end;
-end;
-
-function GetLyricBarColor(Color: integer): TRGB;
-begin
-  Result := GetPlayerColor(Color);
-end;
-
-procedure TTheme.ThemePartyLoad;
-var
-  TempString: string;
-begin
-  //Party Screens:
-  //Party NewRound
-  ThemeLoadBasic(PartyNewRound, 'PartyNewRound');
-
-  ThemeLoadText (PartyNewRound.TextRound1, 'PartyNewRoundTextRound1');
-  ThemeLoadText (PartyNewRound.TextRound2, 'PartyNewRoundTextRound2');
-  ThemeLoadText (PartyNewRound.TextRound3, 'PartyNewRoundTextRound3');
-  ThemeLoadText (PartyNewRound.TextRound4, 'PartyNewRoundTextRound4');
-  ThemeLoadText (PartyNewRound.TextRound5, 'PartyNewRoundTextRound5');
-  ThemeLoadText (PartyNewRound.TextRound6, 'PartyNewRoundTextRound6');
-  ThemeLoadText (PartyNewRound.TextRound7, 'PartyNewRoundTextRound7');
-  ThemeLoadText (PartyNewRound.TextWinner1, 'PartyNewRoundTextWinner1');
-  ThemeLoadText (PartyNewRound.TextWinner2, 'PartyNewRoundTextWinner2');
-  ThemeLoadText (PartyNewRound.TextWinner3, 'PartyNewRoundTextWinner3');
-  ThemeLoadText (PartyNewRound.TextWinner4, 'PartyNewRoundTextWinner4');
-  ThemeLoadText (PartyNewRound.TextWinner5, 'PartyNewRoundTextWinner5');
-  ThemeLoadText (PartyNewRound.TextWinner6, 'PartyNewRoundTextWinner6');
-  ThemeLoadText (PartyNewRound.TextWinner7, 'PartyNewRoundTextWinner7');
-  ThemeLoadText (PartyNewRound.TextNextRound, 'PartyNewRoundTextNextRound');
-  ThemeLoadText (PartyNewRound.TextNextRoundNo, 'PartyNewRoundTextNextRoundNo');
-  ThemeLoadText (PartyNewRound.TextNextPlayer1, 'PartyNewRoundTextNextPlayer1');
-  ThemeLoadText (PartyNewRound.TextNextPlayer2, 'PartyNewRoundTextNextPlayer2');
-  ThemeLoadText (PartyNewRound.TextNextPlayer3, 'PartyNewRoundTextNextPlayer3');
-
-  ThemeLoadStatic (PartyNewRound.StaticRound1, 'PartyNewRoundStaticRound1');
-  ThemeLoadStatic (PartyNewRound.StaticRound2, 'PartyNewRoundStaticRound2');
-  ThemeLoadStatic (PartyNewRound.StaticRound3, 'PartyNewRoundStaticRound3');
-  ThemeLoadStatic (PartyNewRound.StaticRound4, 'PartyNewRoundStaticRound4');
-  ThemeLoadStatic (PartyNewRound.StaticRound5, 'PartyNewRoundStaticRound5');
-  ThemeLoadStatic (PartyNewRound.StaticRound6, 'PartyNewRoundStaticRound6');
-  ThemeLoadStatic (PartyNewRound.StaticRound7, 'PartyNewRoundStaticRound7');
-
-  ThemeLoadText (PartyNewRound.TextScoreTeam1, 'PartyNewRoundTextScoreTeam1');
-  ThemeLoadText (PartyNewRound.TextScoreTeam2, 'PartyNewRoundTextScoreTeam2');
-  ThemeLoadText (PartyNewRound.TextScoreTeam3, 'PartyNewRoundTextScoreTeam3');
-  ThemeLoadText (PartyNewRound.TextNameTeam1, 'PartyNewRoundTextNameTeam1');
-  ThemeLoadText (PartyNewRound.TextNameTeam2, 'PartyNewRoundTextNameTeam2');
-  ThemeLoadText (PartyNewRound.TextNameTeam3, 'PartyNewRoundTextNameTeam3');
-
-  ThemeLoadText (PartyNewRound.TextTeam1Players, 'PartyNewRoundTextTeam1Players');
-  ThemeLoadText (PartyNewRound.TextTeam2Players, 'PartyNewRoundTextTeam2Players');
-  ThemeLoadText (PartyNewRound.TextTeam3Players, 'PartyNewRoundTextTeam3Players');
-
-  ThemeLoadStatic (PartyNewRound.StaticTeam1, 'PartyNewRoundStaticTeam1');
-  ThemeLoadStatic (PartyNewRound.StaticTeam2, 'PartyNewRoundStaticTeam2');
-  ThemeLoadStatic (PartyNewRound.StaticTeam3, 'PartyNewRoundStaticTeam3');
-  ThemeLoadStatic (PartyNewRound.StaticNextPlayer1, 'PartyNewRoundStaticNextPlayer1');
-  ThemeLoadStatic (PartyNewRound.StaticNextPlayer2, 'PartyNewRoundStaticNextPlayer2');
-  ThemeLoadStatic (PartyNewRound.StaticNextPlayer3, 'PartyNewRoundStaticNextPlayer3');
-
-  //Party Score
-  ThemeLoadBasic(PartyScore, 'PartyScore');
-
-  ThemeLoadText (PartyScore.TextScoreTeam1, 'PartyScoreTextScoreTeam1');
-  ThemeLoadText (PartyScore.TextScoreTeam2, 'PartyScoreTextScoreTeam2');
-  ThemeLoadText (PartyScore.TextScoreTeam3, 'PartyScoreTextScoreTeam3');
-  ThemeLoadText (PartyScore.TextNameTeam1, 'PartyScoreTextNameTeam1');
-  ThemeLoadText (PartyScore.TextNameTeam2, 'PartyScoreTextNameTeam2');
-  ThemeLoadText (PartyScore.TextNameTeam3, 'PartyScoreTextNameTeam3');
-
-  ThemeLoadStatic (PartyScore.StaticTeam1, 'PartyScoreStaticTeam1');
-  ThemeLoadStatic (PartyScore.StaticTeam1BG, 'PartyScoreStaticTeam1BG');
-  ThemeLoadStatic (PartyScore.StaticTeam1Deco, 'PartyScoreStaticTeam1Deco');
-  ThemeLoadStatic (PartyScore.StaticTeam2, 'PartyScoreStaticTeam2');
-  ThemeLoadStatic (PartyScore.StaticTeam2BG, 'PartyScoreStaticTeam2BG');
-  ThemeLoadStatic (PartyScore.StaticTeam2Deco, 'PartyScoreStaticTeam2Deco');
-  ThemeLoadStatic (PartyScore.StaticTeam3, 'PartyScoreStaticTeam3');
-  ThemeLoadStatic (PartyScore.StaticTeam3BG, 'PartyScoreStaticTeam3BG');
-  ThemeLoadStatic (PartyScore.StaticTeam3Deco, 'PartyScoreStaticTeam3Deco');
-
-  //Load Party Score DecoTextures Object
-  Self.SetInheritance('PartyScoreDecoTextures');
-  Self.ReadProperty('PartyScoreDecoTextures', 'ChangeTextures', false, PartyScore.DecoTextures.ChangeTextures);
-  Self.ReadProperty('PartyScoreDecoTextures', 'FirstColor', 'Black', PartyScore.DecoTextures.FirstColor);
-  Self.ReadProperty('PartyScoreDecoTextures', 'FirstTexture', '', PartyScore.DecoTextures.FirstTexture);
-  Self.ReadProperty('PartyScoreDecoTextures', 'FirstTyp', '', TempString);
-  PartyScore.DecoTextures.FirstTyp :=  ParseTextureType(TempString, TEXTURE_TYPE_COLORIZED);
-  Self.ReadProperty('PartyScoreDecoTextures', 'SecondColor', 'Black', PartyScore.DecoTextures.SecondColor);
-  Self.ReadProperty('PartyScoreDecoTextures', 'SecondTexture', '', PartyScore.DecoTextures.SecondTexture);
-  Self.ReadProperty('PartyScoreDecoTextures', 'SecondTyp', '', TempString);
-  PartyScore.DecoTextures.SecondTyp :=  ParseTextureType(TempString, TEXTURE_TYPE_COLORIZED);
-  Self.ReadProperty('PartyScoreDecoTextures', 'ThirdColor', 'Black', PartyScore.DecoTextures.ThirdColor);
-  Self.ReadProperty('PartyScoreDecoTextures', 'ThirdTexture', '', PartyScore.DecoTextures.ThirdTexture);
-  Self.ReadProperty('PartyScoreDecoTextures', 'ThirdTyp', '', TempString);
-  PartyScore.DecoTextures.ThirdTyp :=  ParseTextureType(TempString, TEXTURE_TYPE_COLORIZED);
-
-  ThemeLoadText (PartyScore.TextWinner, 'PartyScoreTextWinner');
-
-  //Party Win
-  ThemeLoadBasic(PartyWin, 'PartyWin');
-
-  ThemeLoadText (PartyWin.TextScoreTeam1,    'PartyWinTextScoreTeam1');
-  ThemeLoadText (PartyWin.TextScoreTeam2,    'PartyWinTextScoreTeam2');
-  ThemeLoadText (PartyWin.TextScoreTeam3,    'PartyWinTextScoreTeam3');
-  ThemeLoadText (PartyWin.TextNameTeam1,     'PartyWinTextNameTeam1');
-  ThemeLoadText (PartyWin.TextNameTeam2,     'PartyWinTextNameTeam2');
-  ThemeLoadText (PartyWin.TextNameTeam3,     'PartyWinTextNameTeam3');
-
-  ThemeLoadStatic (PartyWin.StaticTeam1,     'PartyWinStaticTeam1');
-  ThemeLoadStatic (PartyWin.StaticTeam1BG,   'PartyWinStaticTeam1BG');
-  ThemeLoadStatic (PartyWin.StaticTeam1Deco, 'PartyWinStaticTeam1Deco');
-  ThemeLoadStatic (PartyWin.StaticTeam2,     'PartyWinStaticTeam2');
-  ThemeLoadStatic (PartyWin.StaticTeam2BG,   'PartyWinStaticTeam2BG');
-  ThemeLoadStatic (PartyWin.StaticTeam2Deco, 'PartyWinStaticTeam2Deco');
-  ThemeLoadStatic (PartyWin.StaticTeam3,     'PartyWinStaticTeam3');
-  ThemeLoadStatic (PartyWin.StaticTeam3BG,   'PartyWinStaticTeam3BG');
-  ThemeLoadStatic (PartyWin.StaticTeam3Deco, 'PartyWinStaticTeam3Deco');
-
-  ThemeLoadText (PartyWin.TextWinner,        'PartyWinTextWinner');
 end;
 
 procedure TTheme.ThemeScoreLoad;
@@ -3565,13 +1816,14 @@ begin
     ThemeLoadStatic(Score.StaticLevel[I],          'Score' + prefix + 'StaticLevel'          + IntToStr(I));
     ThemeLoadStatic(Score.StaticLevelRound[I],     'Score' + prefix + 'StaticLevelRound'     + IntToStr(I));
     ThemeLoadStatic(Score.StaticRatings[I],        'Score' + prefix + 'StaticRatingPicture'  + IntToStr(I));
+
+    ThemeLoadButton(Score.ButtonContinue,          'ScoreButtonContinue');
   end;
 end;
 
 procedure TTheme.ThemeSongLoad;
 var
-  C: integer;
-  prefix, TempString: string;
+  prefix: string;
 begin
   prefix := '';
   case (TSongMenuMode(Ini.SongMenu)) of
@@ -3581,6 +1833,7 @@ begin
     smSlotMachine: prefix := 'SlotMachine';
     smSlide: prefix := 'Slide';
     smList: prefix := 'List';
+    smCompactList: prefix := 'CompactList';
     smMosaic: prefix := 'Mosaic';
   end;
   // Song
@@ -3596,6 +1849,9 @@ begin
   Self.ThemeLoadText(Self.Song.SearchText, 'Song'+prefix+'SearchText');
   Self.ThemeLoadText(Self.Song.SearchTextPlaceholder, 'Song'+prefix+'SearchTextPlaceholder');
   Self.ThemeLoadStatic(Self.Song.SearchIcon, 'Song'+prefix+'SearchIcon');
+  Self.ThemeLoadText(Self.Song.TextShortcuts, 'Song'+prefix+'TextShortcuts');
+  Self.ThemeLoadText(Self.Song.TextShortcutsLeft, 'Song'+prefix+'TextShortcutsLeft');
+  Self.ThemeLoadText(Self.Song.TextShortcutsKey, 'SongTextShortcutsKey');
 
   //Song icons
   Self.ThemeLoadStatic(Self.Song.VideoIcon, 'Song'+prefix+'VideoIcon');
@@ -3611,51 +1867,35 @@ begin
   ThemeLoadText(Song.TextCat, 'Song' + prefix + 'TextCat');
 
   //Load Cover Pos and Size from Theme Mod
-  Self.SetInheritance('Song'+prefix+'Cover');
-  Self.ReadProperty('Song'+prefix+'Cover', 'Cols', 4, Self.Song.Cover.Cols);
-  Self.ReadProperty('Song'+prefix+'Cover', 'H', 200, Self.Song.Cover.H);
-  Self.ReadProperty('Song'+prefix+'Cover', 'W', 300, Self.Song.Cover.W);
-  Self.ReadProperty('Song'+prefix+'Cover', 'X', 300, Self.Song.Cover.X);
-  Self.ReadProperty('Song'+prefix+'Cover', 'Y', 100, Self.Song.Cover.Y);
-  Self.ReadProperty('Song'+prefix+'Cover', 'Padding', 0, Self.Song.Cover.Padding);
-  Self.ReadProperty('Song'+prefix+'Cover', 'Reflections', false, Self.Song.Cover.Reflections);
-  Self.ReadProperty('Song'+prefix+'Cover', 'ReflectionSpacing', 0, Self.Song.Cover.ReflectionSpacing);
-  Self.ReadProperty('Song'+prefix+'Cover', 'Rows', 4, Self.Song.Cover.Rows);
+  Self.SetSection('Song'+prefix+'Cover');
+  Self.ReadProperty('Cols', 4, Self.Song.Cover.Cols);
+  Self.ReadProperty('H', 200, Self.Song.Cover.H);
+  Self.ReadProperty('W', 300, Self.Song.Cover.W);
+  Self.ReadProperty('X', 300, Self.Song.Cover.X);
+  Self.ReadProperty('Y', 100, Self.Song.Cover.Y);
+  Self.ReadProperty('Padding', 0, Self.Song.Cover.Padding);
+  Self.ReadProperty('Reflections', false, Self.Song.Cover.Reflections);
+  Self.ReadProperty('ReflectionSpacing', 0, Self.Song.Cover.ReflectionSpacing);
+  Self.ReadProperty('Rows', 4, Self.Song.Cover.Rows);
   //zoom for smChessboard and smMosaic
-  Self.ReadProperty('Song'+prefix+'Cover', 'ZoomThumbW', 0, Self.Song.Cover.ZoomThumbW);
-  Self.ReadProperty('Song'+prefix+'Cover', 'ZoomThumbH', 0, Self.Song.Cover.ZoomThumbH);
+  Self.ReadProperty('ZoomThumbH', 0, Self.Song.Cover.ZoomThumbH);
 
-  if (TSongMenuMode(Ini.SongMenu) = smList) then
+  if TSongMenuMode(Ini.SongMenu) in [smList, smCompactList] then
   begin
-    Self.SetInheritance('Song'+prefix+'SelectSong');
-    Self.ReadProperty('Song'+prefix+'SelectSong', 'X', 300, Self.Song.ListCover.X);
-    Self.ReadProperty('Song'+prefix+'SelectSong', 'Y', 100, Self.Song.ListCover.Y);
-    Self.ReadProperty('Song'+prefix+'SelectSong', 'W', 300, Self.Song.ListCover.W);
-    Self.ReadProperty('Song'+prefix+'SelectSong', 'H', 200, Self.Song.ListCover.H);
-    Self.ReadProperty('Song'+prefix+'SelectSong', 'Z', 1, Self.Song.ListCover.Z);
-    Self.ReadProperty('Song'+prefix+'SelectSong', 'Reflection', false, Self.Song.ListCover.Reflection);
-    Self.ReadProperty('Song'+prefix+'SelectSong', 'ReflectionSpacing', 0, Self.Song.ListCover.ReflectionSpacing);
-    Self.ReadProperty('Song'+prefix+'SelectSong', 'Padding', 4, Self.Song.ListCover.Padding);
-    Self.ReadProperty('Song'+prefix+'SelectSong', 'Type', '', TempString);
-    Song.ListCover.Typ := ParseTextureType(TempString, TEXTURE_TYPE_PLAIN);
-    Self.ReadProperty('Song'+prefix+'SelectSong', 'Tex', '', Self.Song.ListCover.Tex);
-    Self.ReadProperty('Song'+prefix+'SelectSong', 'DTex', '', Self.Song.ListCover.DTex);
-    Self.ReadProperty('Song'+prefix+'SelectSong', 'Color', '', Self.Song.ListCover.Color);
-    C := ColorExists(Song.ListCover.Color);
-    if C >= 0 then
-    begin
-      Song.ListCover.ColR := Color[C].RGB.R;
-      Song.ListCover.ColG := Color[C].RGB.G;
-      Song.ListCover.ColB := Color[C].RGB.B;
-    end;
-    Self.ReadProperty('Song'+prefix+'SelectSong', 'DColor', '', Self.Song.ListCover.DColor);
-    C := ColorExists(Song.ListCover.DColor);
-    if C >= 0 then
-    begin
-      Song.ListCover.DColR := Color[C].RGB.R;
-      Song.ListCover.DColG := Color[C].RGB.G;
-      Song.ListCover.DColB := Color[C].RGB.B;
-    end;
+    Self.SetSection('Song'+prefix+'SelectSong');
+    Self.ReadProperty('X', 300, Self.Song.ListCover.X);
+    Self.ReadProperty('Y', 100, Self.Song.ListCover.Y);
+    Self.ReadProperty('W', 300, Self.Song.ListCover.W);
+    Self.ReadProperty('H', 200, Self.Song.ListCover.H);
+    Self.ReadProperty('Z', 1, Self.Song.ListCover.Z);
+    Self.ReadProperty('Reflection', false, Self.Song.ListCover.Reflection);
+    Self.ReadProperty('ReflectionSpacing', 0, Self.Song.ListCover.ReflectionSpacing);
+    Self.ReadProperty('Padding', 4, Self.Song.ListCover.Padding);
+    Self.ReadProperty('Type', TEXTURE_TYPE_PLAIN, Self.Song.ListCover.Typ);
+    Self.ReadProperty('Tex', '', Self.Song.ListCover.Tex);
+    Self.ReadProperty('DTex', '', Self.Song.ListCover.DTex);
+    Self.ReadColor('Color', Self.Song.ListCover.Color, Self.Song.ListCover.ColR, Self.Song.ListCover.ColG, Self.Song.ListCover.ColB);
+    Self.ReadColor('DColor', Self.Song.ListCover.DColor, Self.Song.ListCover.DColR, Self.Song.ListCover.DColG, Self.Song.ListCover.DColB);
   end;
   Self.ThemeLoadStatic(
     Self.Song.MainCover,
@@ -3717,48 +1957,22 @@ begin
   ThemeLoadStatic (Song.InfoMessageBG, 'Song' + prefix + 'InfoMessageBG');
 end;
 
+{ Free the objects of the previous theme, if any }
+procedure TTheme.FreeThemeObjects();
+begin
+  FreeAndNil(Self.Song);
+  FreeAndNil(Self.Sing);
+  FreeAndNil(Self.Jukebox);
+  FreeAndNil(Self.Score);
+end;
+
 procedure TTheme.CreateThemeObjects();
 begin
-  Self.Loading := TThemeLoading.Create();
-  Self.Main := TThemeMain.Create();
-  Self.PlayerSelector := TThemePlayerSelector.Create();
+  Self.FreeThemeObjects();
   Self.Song := TThemeSong.Create();
   Self.Sing := TThemeSing.Create();
   Self.Jukebox := TThemeJukebox.Create();
-  Self.JukeboxPlaylist := TThemeJukeboxPlaylist.Create();
-  Self.AboutMain := TThemeAboutMain.Create();
-  Self.Developers := TThemeDevelopers.Create();
   Self.Score := TThemeScore.Create();
-  Self.Top5 := TThemeTop5.Create();
-  Self.Options := TThemeOptions.Create();
-  Self.OptionsGame := TThemeOptionsGame.Create();
-  Self.OptionsGraphics := TThemeOptionsGraphics.Create();
-  Self.OptionsSound := TThemeOptionsSound.Create();
-  Self.OptionsLyrics := TThemeOptionsLyrics.Create();
-  Self.OptionsThemes := TThemeOptionsThemes.Create();
-  Self.OptionsMicrophones := TThemeOptionsMicrophones.Create();
-  Self.OptionsAdvanced := TThemeOptionsAdvanced.Create();
-  Self.OptionsNetwork := TThemeOptionsNetwork.Create();
-  Self.OptionsWebcam := TThemeOptionsWebcam.Create();
-  Self.OptionsProfiles := TThemeOptionsProfiles.Create();
-  Self.ErrorPopup := TThemeError.Create();
-  Self.CheckPopup := TThemeCheck.Create();
-  Self.InsertUserPopup := TThemeInsertUser.Create();
-  Self.SendScorePopup := TThemeSendScore.Create();
-  Self.ScoreDownloadPopup := TThemeScoreDownload.Create();
-  Self.SongMenu := TThemeSongMenu.Create();
-  Self.PartyNewRound := TThemePartyNewRound.Create();
-  Self.PartyWin := TThemePartyWin.Create();
-  Self.PartyScore := TThemePartyScore.Create();
-  Self.PartyOptions := TThemePartyOptions.Create();
-  Self.PartyPlayer := TThemePartyPlayer.Create();
-  Self.PartyRounds := TThemePartyRounds.Create();
-  Self.PartyTournamentPlayer := TThemePartyTournamentPlayer.Create();
-  Self.PartyTournamentOptions := TThemePartyTournamentOptions.Create();
-  Self.PartyTournamentRounds := TThemePartyTournamentRounds.Create();
-  Self.PartyTournamentWin := TThemePartyTournamentWin.Create();
-  Self.StatMain := TThemeStatMain.Create();
-  Self.StatDetail := TThemeStatDetail.Create();
 end;
 
 end.

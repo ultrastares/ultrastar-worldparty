@@ -1,8 +1,8 @@
 {*
     UltraStar WorldParty - Karaoke Game
-	
-	UltraStar WorldParty is the legal property of its developers, 
-	whose names	are too numerous to list here. Please refer to the 
+
+	UltraStar WorldParty is the legal property of its developers,
+	whose names	are too numerous to list here. Please refer to the
 	COPYRIGHT file distributed with this source distribution.
 
     This program is free software: you can redistribute it and/or modify
@@ -16,7 +16,7 @@
     GNU General Public License for more details.
 
     You should have received a copy of the GNU General Public License
-    along with this program. Check "LICENSE" file. If not, see 
+    along with this program. Check "LICENSE" file. If not, see
 	<http://www.gnu.org/licenses/>.
  *}
 
@@ -39,6 +39,7 @@ uses
 implementation
 
 uses
+  Math,
   UMain,
   UIni,
   ULog,
@@ -47,6 +48,7 @@ uses
   UCommon,    // (Note: for MakeLong on non-windows platforms)
   {$IFDEF MSWINDOWS}
   Windows,    // (Note: for MakeLong)
+  ActiveX,
   {$ENDIF}
   bass;       // (Note: DWORD is redefined here -> insert after Windows-unit)
 
@@ -78,6 +80,34 @@ type
       procedure SetVolume(Volume: single); override;
   end;
 
+  {$IFDEF MSWINDOWS}
+  // Windows Core Audio interfaces
+  TMMPropertyKey = packed record
+    FmtID: TGUID;
+    PID: cardinal;
+  end;
+
+  IMMPropertyStore = interface(IUnknown)
+    ['{886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99}']
+    function GetCount(out Count: cardinal): HRESULT; stdcall;
+    function GetAt(Index: cardinal; out Key: TMMPropertyKey): HRESULT; stdcall;
+    function GetValue(const Key: TMMPropertyKey; out Value: TPropVariant): HRESULT; stdcall;
+  end;
+
+  IMMDevice = interface(IUnknown)
+    ['{D666063F-1587-4E43-81F1-B948E807363F}']
+    function Activate(const IID: TGUID; Context: cardinal; Params: pointer; out Obj): HRESULT; stdcall;
+    function OpenPropertyStore(Access: cardinal; out Store: IMMPropertyStore): HRESULT; stdcall;
+  end;
+
+  IMMDeviceEnumerator = interface(IUnknown)
+    ['{A95664D2-9614-4F35-A746-DE8DB63617E6}']
+    function EnumAudioEndpoints(DataFlow: integer; StateMask: cardinal; out Devices: IUnknown): HRESULT; stdcall;
+    function GetDefaultAudioEndpoint(DataFlow, Role: integer; out Device: IMMDevice): HRESULT; stdcall;
+    function GetDevice(ID: PWideChar; out Device: IMMDevice): HRESULT; stdcall;
+  end;
+  {$ENDIF}
+
 var
   BassCore: TAudioCore_Bass;
 
@@ -99,6 +129,60 @@ begin
   Result := true;
 end;
 
+
+{$IFDEF MSWINDOWS}
+{*
+ * Returns the real number of channels of a device or 0 if it is unknown.
+ * BASS (and the Windows mixer) shows mono microphones as stereo, with the same
+ * sound in both channels.
+ * DeviceID is the driver field of BASS_DEVICEINFO, empty for the default device.
+ *}
+function GetRealChannels(const DeviceID: UTF8String): integer;
+const
+  CLSID_MMDeviceEnumerator: TGUID = '{BCDE0395-E52F-467C-8E3D-C4579291692E}';
+  PKEY_AudioEngine_DeviceFormat: TMMPropertyKey = (FmtID: '{F19F064D-082C-4E27-BC73-6882A1BB8E4C}'; PID: 0);
+  DATAFLOW_CAPTURE = 1;
+  ROLE_CONSOLE = 0;
+  WAVEFORMAT_MIN_SIZE = 16;
+var
+  Enumerator: IMMDeviceEnumerator;
+  Device: IMMDevice;
+  Store: IMMPropertyStore;
+  Value: TPropVariant;
+  ComResult, Found: HRESULT;
+begin
+  Result := 0;
+  ComResult := CoInitialize(nil);
+  try
+    if Succeeded(CoCreateInstance(CLSID_MMDeviceEnumerator, nil, CLSCTX_INPROC_SERVER, IMMDeviceEnumerator, Enumerator)) then
+    begin
+      if DeviceID = '' then
+        Found := Enumerator.GetDefaultAudioEndpoint(DATAFLOW_CAPTURE, ROLE_CONSOLE, Device)
+      else
+        Found := Enumerator.GetDevice(PWideChar(UTF8Decode(DeviceID)), Device);
+
+      if Succeeded(Found) and Succeeded(Device.OpenPropertyStore(STGM_READ, Store)) then
+      begin
+        FillChar(Value, SizeOf(Value), 0);
+        if Succeeded(Store.GetValue(PKEY_AudioEngine_DeviceFormat, Value)) then
+          if Value.vt = VT_BLOB then
+          begin
+            if Value.blob.cbSize >= WAVEFORMAT_MIN_SIZE then
+              Result := PWordArray(Value.blob.pBlobData)^[1]; // nChannels of WAVEFORMATEX
+            CoTaskMemFree(Value.blob.pBlobData);
+          end;
+      end;
+    end;
+  finally
+    // all interfaces must be released before closing COM
+    Store := nil;
+    Device := nil;
+    Enumerator := nil;
+    if Succeeded(ComResult) then
+      CoUninitialize();
+  end;
+end;
+{$ENDIF}
 
 { TBassInputDevice }
 
@@ -308,7 +392,7 @@ begin
       Exit;
   end;
 
-  if (BASS_RecordGetInput(SourceIndex, PSingle(lVolume)) = DWORD(-1)) then
+  if (BASS_RecordGetInput(SourceIndex, @lVolume) = DWORD(-1)) then
   begin
     Log.LogError('BASS_RecordGetInput: ' + BassCore.ErrorGetString() , 'TBassInputDevice.GetVolume');
     Exit;
@@ -360,6 +444,10 @@ var
   DeviceInfo: BASS_DEVICEINFO;
   SourceIndex:  integer;
   RecordInfo: BASS_RECORDINFO;
+  Channels: integer;
+  {$IFDEF MSWINDOWS}
+  RealChannels: integer;
+  {$ENDIF}
 begin
   result := false;
 
@@ -399,21 +487,26 @@ begin
       FillChar(RecordInfo, SizeOf(RecordInfo), 0);
       // retrieve recording device info
       BASS_RecordGetInfo(RecordInfo);
-
+      Channels := EnsureRange(Hi(Hi(RecordInfo.formats)), 1, 32);
+      {$IFDEF MSWINDOWS}
+      RealChannels := GetRealChannels(DeviceInfo.driver);
+      if RealChannels > 0 then
+        Channels := Min(Channels, RealChannels);
+      {$ENDIF}
       // check if BASS has capture-freq. info
       if (RecordInfo.freq > 0) then
       begin
         // use current input sample rate (available only on Windows Vista and OSX).
         // Recording at this rate will give the best quality and performance, as no resampling is required.
         // FIXME: does BASS use LSB/MSB or system integer values for 16bit?
-        BassDevice.AudioFormat := TAudioFormatInfo.Create(2, RecordInfo.freq, asfS16)
+        BassDevice.AudioFormat := TAudioFormatInfo.Create(Channels, RecordInfo.freq, asfS16)
       end
       else
       begin
         // BASS does not provide an explizit input channel count (except BASS_RECORDINFO.formats)
         // but it doesn't fail if we use stereo input on a mono device
         // -> use stereo by default
-        BassDevice.AudioFormat := TAudioFormatInfo.Create(2, 44100, asfS16)
+        BassDevice.AudioFormat := TAudioFormatInfo.Create(Channels, 44100, asfS16)
       end;
 
       // get info if multiple input-sources can be selected at once
@@ -455,7 +548,7 @@ begin
         if ((SourceName = nil) and (SourceIndex = 1) and (Pos('USBMIC Serial#', Descr) > 0)) then
           SourceName := 'Microphone'
         {$ENDIF}
-        
+
         if (SourceName = nil) then
           break;
 

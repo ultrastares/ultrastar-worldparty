@@ -84,7 +84,7 @@ end;
 
 destructor  TMenuBackgroundTexture.Destroy;
 begin
-  //freeandnil(Tex); <- this causes an Access Violation o0
+  UTexture.Texture.UnLoadTexture(Tex);
   inherited;
 end;
 

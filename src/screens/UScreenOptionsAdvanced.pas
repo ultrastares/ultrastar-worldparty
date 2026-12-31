@@ -20,7 +20,6 @@
 	<http://www.gnu.org/licenses/>.
  *}
 
-
 unit UScreenOptionsAdvanced;
 
 interface
@@ -37,19 +36,21 @@ uses
   UMusic,
   UFiles,
   UIni,
-  UThemes;
+  ULanguage,
+  Upath,
+  UDatabase;
 
 type
-
   TScreenOptionsAdvanced = class(TMenu)
-   protected
-      // interaction IDs
-	  ButtonExitIID: integer;
-
     public
       constructor Create; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean; override;
       procedure OnShow; override;
+    private
+      procedure RestoreDefaultConfig;
+      procedure RestoreScores;
+      class procedure HandleRestoreConfirmation(Value: boolean; Data: Pointer); static;
+      class procedure HandleRestoreScoresConfirmation(Value: boolean; Data: Pointer); static;
   end;
 
 implementation
@@ -57,7 +58,11 @@ implementation
 uses
   UGraphic,
   UUnicodeUtils,
-  SysUtils;
+  SysUtils,
+  UPathUtils,
+  ULog,
+  UPlatform,
+  Classes;
 
 function TScreenOptionsAdvanced.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean;
 begin
@@ -74,34 +79,17 @@ begin
           FadeTo(@ScreenOptions);
         end;
       SDLK_RETURN:
-        begin
-          if SelInteraction = 6 then
-          begin
-            UIni.Ini.Save;
-            AudioPlayback.PlaySound(SoundLib.Back);
-            FadeTo(@ScreenOptions);
-          end;
+        case Self.InteractionName of
+          'ButtonRestoreConfig': Self.RestoreDefaultConfig();
+          'ButtonRestoreScores': Self.RestoreScores();
+          'ButtonExit': Self.ParseInput(SDLK_ESCAPE, 0, true);
         end;
       SDLK_DOWN:
         InteractNext;
       SDLK_UP :
         InteractPrev;
-      SDLK_RIGHT:
-        begin
-          if (SelInteraction >= 0) and (SelInteraction <= 6) then
-          begin
-            AudioPlayback.PlaySound(SoundLib.Option);
-            InteractInc;
-          end;
-        end;
-      SDLK_LEFT:
-        begin
-          if (SelInteraction >= 0) and (SelInteraction <= 6) then
-          begin
-            AudioPlayback.PlaySound(SoundLib.Option);
-            InteractDec;
-          end;
-        end;
+      SDLK_LEFT, SDLK_RIGHT:
+        Self.ChangeSelect(PressedKey = SDLK_RIGHT);
     end;
   end;
 end;
@@ -110,17 +98,14 @@ constructor TScreenOptionsAdvanced.Create;
 begin
   inherited Create;
 
-  LoadFromTheme(Theme.OptionsAdvanced);
-  AddSelectSlide(Theme.OptionsAdvanced.SelectDebug, UIni.Ini.Debug, UIni.IDebug, 'OPTION_VALUE_');
-  AddSelectSlide(Theme.OptionsAdvanced.SelectOscilloscope, UIni.Ini.Oscilloscope, UIni.IOscilloscope, 'OPTION_VALUE_');
-  AddSelectSlide(Theme.OptionsAdvanced.SelectOnSongClick, UIni.Ini.OnSongClick, UIni.IOnSongClick, 'OPTION_VALUE_');
-  AddSelectSlide(Theme.OptionsAdvanced.SelectAskbeforeDel, UIni.Ini.AskBeforeDel, UIni.IAskbeforeDel, 'OPTION_VALUE_');
-  AddSelectSlide(Theme.OptionsAdvanced.SelectPartyPopup, UIni.Ini.PartyPopup, UIni.IPartyPopup, 'OPTION_VALUE_');
-  AddSelectSlide(Theme.OptionsAdvanced.SelectTopScores, UIni.Ini.TopScores, UIni.ITopScores, 'OPTION_VALUE_');
-
-  AddButton(Theme.OptionsAdvanced.ButtonExit);
-
-  Interaction := 0;
+  Self.LoadScreen('OptionsAdvanced');
+  Self.BindSelect('SelectDebug', UIni.Ini.Debug, UIni.Switch, 'OPTION_VALUE_');
+  Self.BindSelect('SelectOscilloscope', UIni.Ini.Oscilloscope, UIni.Switch, 'OPTION_VALUE_');
+  Self.BindSelect('SelectSlideOnSongClick', UIni.Ini.OnSongClick, UIni.IOnSongClick, 'OPTION_VALUE_');
+  Self.BindSelect('SelectAskBeforeExit', UIni.Ini.AskBeforeExit, UIni.Switch, 'OPTION_VALUE_');
+  Self.BindSelect('SelectPartyPopup', UIni.Ini.PartyPopup, UIni.Switch, 'OPTION_VALUE_');
+  Self.BindSelect('SelectTopScores', UIni.Ini.TopScores, UIni.ITopScores, 'OPTION_VALUE_');
+  Self.BindSelect('SelectSingTimebarMode', UIni.Ini.SingTimebarMode, UIni.ISingTimebarMode, 'OPTION_VALUE_');
 end;
 
 procedure TScreenOptionsAdvanced.OnShow;
@@ -128,6 +113,134 @@ begin
   inherited;
 
   Interaction := 0;
+end;
+
+class procedure TScreenOptionsAdvanced.HandleRestoreConfirmation(Value: boolean; Data: Pointer);
+var
+  ConfigPath: IPath;
+begin
+  if Value then // User confirmed
+  begin
+    ConfigPath := GetConfigFileName();
+    
+    try
+      // Delete the configuration file
+      if ConfigPath.IsFile() then
+      begin
+        if not DeleteFile(ConfigPath.ToNative()) then
+        begin
+          ScreenPopupError.ShowPopup(Language.Translate('SING_OPTIONS_ADVANCED_ERROR_DELETING_CONFIG'));
+          Log.LogError('Could not delete config file: ' + ConfigPath.ToNative());
+          Exit;
+        end;
+      end;
+      
+      // Reset configuration
+      Ini.Free;
+      Ini := TIni.Create();
+
+      // Restart the application
+      try
+        Platform.RestartApplication;
+      except
+        on E: Exception do
+        begin
+          Log.LogError('Failed to restart application: ' + E.Message);
+          Halt; // Fallback if RestartApplication fails
+        end;
+      end;
+    except
+      on E: Exception do
+      begin
+        ScreenPopupError.ShowPopup(Language.Translate('SING_OPTIONS_ADVANCED_ERROR_RESTORING_CONFIG'));
+        Log.LogError('Error restoring config: ' + E.Message);
+      end;
+    end;
+  end;
+end;
+
+class procedure TScreenOptionsAdvanced.HandleRestoreScoresConfirmation(Value: boolean; Data: Pointer);
+var
+  ScoresPath: IPath;
+  RetryCount: Integer;
+  Deleted: Boolean;
+begin
+  if Value then // User confirmed
+  begin
+    ScoresPath := GetDatabaseFileName();
+    
+    try
+      if ScoresPath.IsFile() then
+      begin
+        // Close the database if it is open
+        if Assigned(UDatabase.DataBase) then
+         begin
+          UDatabase.DataBase.Free;
+          UDatabase.DataBase := nil;
+         end;
+          
+        // Attempt to delete with multiple retries
+        RetryCount := 0;
+        Deleted := False;
+        while (RetryCount < 5) and not Deleted do
+        begin
+          if DeleteFile(ScoresPath.ToNative()) then
+            Deleted := True
+          else
+          begin
+            Inc(RetryCount);
+            Sleep(200); // Short pause between attempts
+          end;
+        end;
+        
+        if not Deleted then
+        begin
+          ScreenPopupError.ShowPopup(Language.Translate('SING_OPTIONS_ADVANCED_ERROR_DELETING_SCORES'));
+          Log.LogError('Could not delete scores file after multiple attempts: ' + ScoresPath.ToNative());
+          Exit;
+        end;
+      end;
+
+      // Restart the application
+      try
+        Platform.RestartApplication;
+      except
+        on E: Exception do
+        begin
+          Log.LogError('Failed to restart application: ' + E.Message);
+          Halt;
+        end;
+      end;
+    except
+      on E: Exception do
+      begin
+        ScreenPopupError.ShowPopup(Language.Translate('SING_OPTIONS_ADVANCED_ERROR_RESTORING_SCORES'));
+        Log.LogError('Error restoring scores: ' + E.Message);
+      end;
+    end;
+  end;
+end;
+
+procedure TScreenOptionsAdvanced.RestoreDefaultConfig;
+begin
+  // Show confirmation popup first
+  ScreenPopupCheck.ShowPopup(
+    Language.Translate('SING_OPTIONS_ADVANCED_RESTORE_CONFIG_CONFIRMATION'),
+    @HandleRestoreConfirmation,
+    nil,
+    false
+  );
+end;
+
+procedure TScreenOptionsAdvanced.RestoreScores;
+begin
+  // Show confirmation popup first
+  ScreenPopupCheck.ShowPopup(
+    Language.Translate('SING_OPTIONS_ADVANCED_RESTORE_SCORES_CONFIRMATION'),
+    @HandleRestoreScoresConfirmation,
+    nil,
+    false
+  );
 end;
 
 end.

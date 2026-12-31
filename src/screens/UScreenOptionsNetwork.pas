@@ -33,7 +33,6 @@ interface
 
 uses
   sdl2,
-  //curlobj,
   UMenu,
   UDataBase,
   UDisplay,
@@ -42,8 +41,7 @@ uses
   ULog,
   UMusic,
   UFiles,
-  UIni,
-  UThemes;
+  UIni;
 
 type
   TScreenOptionsNetwork = class(TMenu)
@@ -57,14 +55,9 @@ type
     CurrentUserScoreHardIndex: integer;
     IWebsite:  array of UTF8String;
     IUsername: array of UTF8String;
-    No_DLL: boolean;
-
-    TextInsertUser_Warning: integer;
 
     NewUser_Username: UTF8String;
     EncryptPassword: UTF8String;
-
-    InsertButton: integer;
 
     public
       constructor Create; override;
@@ -74,29 +67,24 @@ type
       procedure UpdateUsernameSettings;
       procedure UpdateSettings;
       procedure DeleteUser;
+      procedure ShowElements(HasUsers: boolean);
+      procedure ChangeScore(Increase: boolean);
+      procedure ShowInsertUser;
+      procedure ShowDeleteUser;
   end;
 
 implementation
 
 uses
+  lazutf8,
+  Math,
+  StrUtils,
   SysUtils,
   UGraphic,
   ULanguage,
+  UMenuSelectSlide,
   UScreenPopup,
   UUnicodeUtils;
-
-var
-  Receive_String: widestring;
-
-// My   *silly*   write function just counts the number of "<" characters.
-// Your *serious* write function will probably want to do something else...
-function MyWriteFunction (IncomingData: pChar; ItemSize, ItemCount:LongWord; UserData:pointer):LongWord; cdecl;
-var I:LongInt;
-begin
-  Result:= ( ItemSize * ItemCount );
-  for I:=0 to Result-1 do
-    Receive_String := Receive_String + widechar(IncomingData[I]);
-end;
 
 procedure OnDeleteUser(Value: boolean; Data: Pointer);
 begin
@@ -113,11 +101,8 @@ var
 begin
   if (Value) then
   begin
-    DataBase.NewUser(ScreenOptionsNetwork.SelectsS[0].TextOpt[0].Text, ScreenOptionsNetwork.NewUser_Username, ScreenOptionsNetwork.EncryptPassword);
+    DataBase.NewUser(ScreenOptionsNetwork.SelectByName('SelectWebsite').TextOpt[0].Text, ScreenOptionsNetwork.NewUser_Username, ScreenOptionsNetwork.EncryptPassword);
     ScreenPopupInsertUser.Visible := false;
-    ScreenOptionsNetwork.SelectsS[1].Visible := true;
-    ScreenOptionsNetwork.SelectsS[2].Visible := true;
-    ScreenOptionsNetwork.SelectsS[3].Visible := true;
 
     DataBase.ReadUsers;
 
@@ -150,7 +135,7 @@ begin
 
     if (ScreenOptionsNetwork.NewUser_Username = '') or (NewUser_Password = '') then
     begin
-      ScreenPopupInsertUser.Text[0].Text := Language.Translate('WEBSITE_BLANK_LOGIN');
+      ScreenPopupInsertUser.TextByName('TextMessage').Text := Language.Translate('WEBSITE_BLANK_LOGIN');
       ScreenPopupInsertUser.Interaction := ScreenPopupInsertUser.InteractionTmp;
     end
     else
@@ -164,7 +149,7 @@ begin
 
       if (ExistUser = true) then
       begin
-        ScreenPopupInsertUser.Text[0].Text := Language.Translate('WEBSITE_EXIST_USER');
+        ScreenPopupInsertUser.TextByName('TextMessage').Text := Language.Translate('WEBSITE_EXIST_USER');
         ScreenPopupInsertUser.Interaction := ScreenPopupInsertUser.InteractionTmp;
       end
       else
@@ -206,29 +191,13 @@ begin
           end
           else
           begin
-            ScreenPopupInsertUser.Text[0].Text := Language.Translate('WEBSITE_LOGIN_ERROR');
+            ScreenPopupInsertUser.TextByName('TextMessage').Text := Language.Translate('WEBSITE_LOGIN_ERROR');
             ScreenPopupInsertUser.Interaction := ScreenPopupInsertUser.InteractionTmp;
           end;
         end;
 
         if (CorrectLogin = true) then
-        begin
-          DataBase.NewUser(ScreenOptionsNetwork.SelectsS[0].TextOpt[0].Text, ScreenOptionsNetwork.NewUser_Username, ScreenOptionsNetwork.EncryptPassword);
-          ScreenPopupInsertUser.Visible := false;
-          ScreenOptionsNetwork.SelectsS[1].Visible := true;
-          ScreenOptionsNetwork.SelectsS[2].Visible := true;
-          ScreenOptionsNetwork.SelectsS[3].Visible := true;
-
-          DataBase.ReadUsers;
-
-          for I := 0 to High(DataBase.NetworkUser[ScreenOptionsNetwork.CurrentWebsiteIndex].UserList) do
-          begin
-            if (DataBase.NetworkUser[ScreenOptionsNetwork.CurrentWebsiteIndex].UserList[I].Username = ScreenOptionsNetwork.NewUser_Username) then
-              ScreenOptionsNetwork.CurrentUserIndex := I;
-          end;
-
-          ScreenOptionsNetwork.UpdateUsernameList(false);
-        end;
+          SaveNewUser(true, nil);
       end;
     end;
   end;
@@ -236,17 +205,11 @@ begin
 end;
 
 function TScreenOptionsNetwork.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean;
-var
-  SDL_ModState:  word;
 begin
   Result := true;
 
   if (PressedDown) then
   begin // Key Down
-
-    SDL_ModState := SDL_GetModState and (KMOD_LSHIFT + KMOD_RSHIFT
-    + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT  + KMOD_RALT);
-
     // check special keys
     case PressedKey of
       SDLK_ESCAPE,
@@ -257,209 +220,132 @@ begin
           FadeTo(@ScreenOptions);
         end;
       SDLK_INSERT:
-        begin
-          ScreenPopupInsertUser.ShowPopup(Format(Language.Translate('MSG_INSERT_USER_TITLE'), [DataBase.NetworkUser[CurrentWebsiteIndex].Website]), Language.Translate('MSG_INSERT_USER_DESC'), OnNewUser, nil);
-        end;
+        Self.ShowInsertUser();
       SDLK_DELETE:
-        begin
-          if (High(DataBase.NetworkUser[CurrentWebsiteIndex].UserList) >= 0) then
-            ScreenPopupCheck.ShowPopup(Format(Language.Translate('SING_OPTIONS_NETWORK_DELETE_PLAYER'), [DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].Username,DataBase.NetworkUser[CurrentWebsiteIndex].Website]), OnDeleteUser, nil, false);
-        end;
+        Self.ShowDeleteUser();
       SDLK_RETURN:
-        begin
-          if (SelInteraction = 8) then
-          begin
-            DataBase.UpdateUsers;
-            AudioPlayback.PlaySound(SoundLib.Back);
-            FadeTo(@ScreenOptions);
-          end;
-
-          if (SelInteraction = 9) then
-            ScreenPopupInsertUser.ShowPopup(Format(Language.Translate('MSG_INSERT_USER_TITLE'), [DataBase.NetworkUser[CurrentWebsiteIndex].Website]), Language.Translate('MSG_INSERT_USER_DESC'), OnNewUser, nil);
-        end;
+        if Self.IsSelected('ButtonExit') then
+          Self.ParseInput(SDLK_ESCAPE, 0, true)
+        else if Self.IsSelected('ButtonInsert') then
+          Self.ShowInsertUser()
+        else if Self.IsSelected('ButtonDelete') then
+          Self.ShowDeleteUser();
       SDLK_DOWN:
+        if Self.IsSelected('ButtonExit') then
+          Self.InteractionName := 'SelectWebsite'
+        else
+          Self.InteractNext();
+      SDLK_UP:
+        if Self.IsSelected('SelectWebsite') then
+          Self.InteractionName := 'ButtonExit'
+        else
+          Self.InteractPrev();
+      SDLK_LEFT, SDLK_RIGHT:
+        if Self.IsSelected('ButtonExit') then
         begin
-          if (SelInteraction = 8) then
-            Interaction := 0
+          if PressedKey = SDLK_RIGHT then
+            Self.InteractionName := 'ButtonInsert';
+        end
+        else if Self.IsSelected('ButtonInsert') or Self.IsSelected('ButtonDelete') then
+        begin
+          if PressedKey = SDLK_LEFT then
+            Self.InteractionName := 'ButtonExit';
+        end
+        else
+        begin
+          if StartsText('SelectAutoScore', Self.InteractionName) then
+            Self.ChangeScore(PressedKey = SDLK_RIGHT)
           else
-            InteractNext;
-        end;
-      SDLK_UP :
-        begin
-          if (SelInteraction = 0) then
-            Interaction := 8
-          else
-            InteractPrev;
-        end;
-      SDLK_RIGHT:
-        begin
-          if (SelInteraction = 8) then
-            Interaction := 9;
+            Self.ChangeSelect(PressedKey = SDLK_RIGHT);
 
-          if (SelInteraction >= 0) and (SelInteraction < 5) then
+          if Self.IsSelected('SelectWebsite') then
           begin
-            AudioPlayback.PlaySound(SoundLib.Option);
-            InteractInc;
-          end;
-
-          // Navigate Website List
-          if (SelInteraction = 0) and (High(DataBase.NetworkUser) > 0) then
-            UpdateUsernameList(true);
-
-          // Navigate Username List
-          if (SelInteraction = 1) then
-            UpdateUsernameSettings;
-
-          // Modify User Options
-          if (SelInteraction >= 5) and (SelInteraction <= 7) then
+            if High(DataBase.NetworkUser) > 0 then
+              Self.UpdateUsernameList(true);
+          end
+          else if Self.IsSelected('SelectUsername') then
+            Self.UpdateUsernameSettings()
+          else // options of the user
           begin
-            DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].Save := true;
-
-            if (SDL_ModState and (KMOD_LSHIFT or KMOD_RSHIFT) <> 0) and (SelectsS[SelInteraction].SelectOptInt + 999 < 9999) then
-            begin
-              SelectsS[SelInteraction].SelectOptInt := SelectsS[SelInteraction].SelectOptInt + 999;
-              InteractInc;
-            end
-            else
-            begin
-              if (SDL_ModState and (KMOD_LCTRL or KMOD_RCTRL) <> 0) and (SelectsS[SelInteraction].SelectOptInt + 99 < 9999) then
-              begin
-                SelectsS[SelInteraction].SelectOptInt := SelectsS[SelInteraction].SelectOptInt + 99;
-                InteractInc;
-              end
-              else
-              begin
-                if (SelectsS[SelInteraction].SelectOptInt + 9 < 9999) then
-                begin
-                  SelectsS[SelInteraction].SelectOptInt := SelectsS[SelInteraction].SelectOptInt + 9;
-                  InteractInc;
-                end;
-              end;
-            end;
-          end;
-
-          if (SelInteraction >= 2) and (SelInteraction <= 7) then
-          begin
-            UpdateSettings;
+            Self.UpdateSettings();
             DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].Save := true;
           end;
-
-        end;
-      SDLK_LEFT:
-        begin
-          if (SelInteraction = 9) then
-            Interaction := 8;
-
-          if (SelInteraction >= 0) and (SelInteraction < 5) then
-          begin
-            AudioPlayback.PlaySound(SoundLib.Option);
-            InteractDec;
-          end;
-
-          // Navigate Website List
-          if (SelInteraction = 0) and (High(DataBase.NetworkUser) > 0) then
-            UpdateUsernameList(true);
-
-          // Navigate Username List
-          if (SelInteraction = 1) then
-            UpdateUsernameSettings;
-
-          // Modify User Options
-          if (SelInteraction >= 5) and (SelInteraction <= 7) then
-          begin
-            DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].Save := true;
-
-            if (SDL_ModState and (KMOD_LSHIFT or KMOD_RSHIFT) <> 0) and (SelectsS[SelInteraction].SelectOptInt - 999 > 0) then
-            begin
-              SelectsS[SelInteraction].SelectOptInt := SelectsS[SelInteraction].SelectOptInt - 999;
-              InteractDec;
-            end
-            else
-            begin
-              if (SDL_ModState and (KMOD_LCTRL or KMOD_RCTRL) <> 0) and (SelectsS[SelInteraction].SelectOptInt - 99 > 0) then
-              begin
-                SelectsS[SelInteraction].SelectOptInt := SelectsS[SelInteraction].SelectOptInt - 99;
-                InteractDec;
-              end
-              else
-              begin
-                if (SelectsS[SelInteraction].SelectOptInt - 9 >= 0) then
-                begin
-                  SelectsS[SelInteraction].SelectOptInt := SelectsS[SelInteraction].SelectOptInt - 9;
-                  InteractDec;
-                end;
-              end
-            end;
-          end;
-
-          if (SelInteraction >= 2) and (SelInteraction <= 7) then
-          begin
-            UpdateSettings;
-            DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].Save := true;
-          end;
-
         end;
     end;
   end;
 end;
 
-constructor TScreenOptionsNetwork.Create;
+{ Change the selected score by 100, by 1000 with shift or by 10 with control }
+procedure TScreenOptionsNetwork.ChangeScore(Increase: boolean);
 var
-  I:  integer;
-begin
-  inherited Create;
+  Select: TSelectSlide;
+  ModState: word;
+  Step: integer;
 
-  CurrentUserIndex := 0;
-  CurrentWebsiteIndex := 0;
-  CurrentUserSendNameIndex := 0;
-  CurrentUserModeIndex := 0;
-  CurrentUserPlayerIndex := 0;
-  CurrentUserScoreEasyIndex := 0;
-  CurrentUserScoreMediumIndex := 0;
-  CurrentUserScoreHardIndex := 0;
-
-  LoadFromTheme(Theme.OptionsNetwork);
-
-  if (High(DataBase.NetworkUser) = -1) then
+  function Fits(Value: integer): boolean;
   begin
-    // No Exist Compatible Dll's
-    No_Dll := true;
+    Result := InRange(Select.SelectOptInt + Math.IfThen(Increase, Value, -Value), 0, High(Select.TextOptT) - 1);
+  end;
+
+begin
+  Select := Self.SelectByName(Self.InteractionName);
+  ModState := SDL_GetModState;
+  Step := 99; // the last unit is changed by the select
+  if ((ModState and (KMOD_LSHIFT or KMOD_RSHIFT)) <> 0) and Fits(999) then
+    Step := 999
+  else if ((ModState and (KMOD_LCTRL or KMOD_RCTRL)) <> 0) and Fits(9) then
+    Step := 9;
+
+  if not Fits(Step) then
+    Exit;
+
+  if Increase then
+  begin
+    Select.SelectOptInt := Select.SelectOptInt + Step;
+    Self.InteractInc();
   end
   else
   begin
-    No_Dll := false;
-
-    SetLength(IWebsite, Length(DataBase.NetworkUser));
-
-    for I := 0 to High(DataBase.NetworkUser) do
-      IWebsite[I] := DataBase.NetworkUser[I].Website;
-
-    SetLength(IUsername, Length(DataBase.NetworkUser[CurrentWebsiteIndex].UserList));
-    //SetLength(IPassword, Length(DataBase.NetworkUser[CurrentWebsiteIndex].UserList));
-
-    for I := 0 to High(DataBase.NetworkUser[CurrentWebsiteIndex].UserList) do
-    begin
-      IUsername[I] := DataBase.NetworkUser[CurrentWebsiteIndex].UserList[I].Username;
-      //IPassword[I] := DataBase.NetworkUser[CurrentWebsiteIndex].UserList[I].Password;
-    end;
-    AddSelectSlide(Theme.OptionsNetwork.SelectWebsite, CurrentWebsiteIndex, IWebsite);
-    AddSelectSlide(Theme.OptionsNetwork.SelectUsername, CurrentUserIndex, IUsername);
-    AddSelectSlide(Theme.OptionsNetwork.SelectSendName, CurrentUserSendNameIndex, ISendNameTranslated);
-    AddSelectSlide(Theme.OptionsNetwork.SelectAutoMode, CurrentUserModeIndex, IAutoModeTranslated);
-    AddSelectSlide(Theme.OptionsNetwork.SelectAutoPlayer, CurrentUserPlayerIndex, IAutoPlayerTranslated);
-    AddSelectSlide(Theme.OptionsNetwork.SelectAutoScoreEasy, CurrentUserScoreEasyIndex, IAutoScoreEasyTranslated);
-    AddSelectSlide(Theme.OptionsNetwork.SelectAutoScoreMedium, CurrentUserScoreMediumIndex, IAutoScoreMediumTranslated);
-    AddSelectSlide(Theme.OptionsNetwork.SelectAutoScoreHard, CurrentUserScoreHardIndex, IAutoScoreHardTranslated);
-
-    Theme.OptionsNetwork.TextInsertUser.Text := Language.Translate('SING_OPTIONS_NETWORK_INSERT_USER_INFO');
-    TextInsertUser_Warning := AddText(Theme.OptionsNetwork.TextInsertUser);
-
-    AddButton(Theme.OptionsNetwork.ButtonExit);
-
-    InsertButton := AddButton(Theme.OptionsNetwork.ButtonInsert);
-
-    Interaction := 0;
+    Select.SelectOptInt := Select.SelectOptInt - Step;
+    Self.InteractDec();
   end;
+end;
+
+procedure TScreenOptionsNetwork.ShowInsertUser;
+begin
+  ScreenPopupInsertUser.ShowPopup(Format(Language.Translate('MSG_INSERT_USER_TITLE'), [DataBase.NetworkUser[CurrentWebsiteIndex].Website]), Language.Translate('MSG_INSERT_USER_DESC'), OnNewUser, nil);
+end;
+
+procedure TScreenOptionsNetwork.ShowDeleteUser;
+begin
+  if (High(DataBase.NetworkUser[CurrentWebsiteIndex].UserList) >= 0) then
+    ScreenPopupCheck.ShowPopup(Format(Language.Translate('SING_OPTIONS_NETWORK_DELETE_PLAYER'), [DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].Username,DataBase.NetworkUser[CurrentWebsiteIndex].Website]), OnDeleteUser, nil, false);
+end;
+
+constructor TScreenOptionsNetwork.Create;
+var
+  I:  integer;
+  Scores: array[0..9999] of UTF8String;
+  AutoMode: array[0..2] of UTF8String = ('Off', 'Send', 'Save');
+  AutoPlayer: array[0..6] of UTF8String = ('1', '2', '3', '4', '5', '6', 'all');
+begin
+  inherited Create;
+  Self.LoadScreen('OptionsNetwork');
+  SetLength(IWebsite, Length(DataBase.NetworkUser));
+  for I := 0 to High(DataBase.NetworkUser) do
+    IWebsite[I] := DataBase.NetworkUser[I].Website;
+
+  for I := 0 to High(Scores) do
+    Scores[I] := '+' + UTF8PadLeft(IntToStr(I), 4, '0');
+
+  // the usernames are filled when the screen is shown
+  Self.BindSelect('SelectWebsite', Self.CurrentWebsiteIndex, Self.IWebsite);
+  Self.BindSelect('SelectSendSaveName', Self.CurrentUserSendNameIndex, UIni.Switch, 'OPTION_VALUE_');
+  Self.BindSelect('SelectAutoMode', Self.CurrentUserModeIndex, AutoMode, 'OPTION_VALUE_');
+  Self.BindSelect('SelectAutoPlayer', Self.CurrentUserPlayerIndex, AutoPlayer, 'OPTION_PLAYER_');
+  Self.BindSelect('SelectAutoScoreEasy', Self.CurrentUserScoreEasyIndex, Scores);
+  Self.BindSelect('SelectAutoScoreMedium', Self.CurrentUserScoreMediumIndex, Scores);
+  Self.BindSelect('SelectAutoScoreHard', Self.CurrentUserScoreHardIndex, Scores);
 end;
 
 procedure TScreenOptionsNetwork.OnShow;
@@ -470,36 +356,13 @@ begin
   if not Assigned(UGraphic.ScreenPopupInsertUser) then //load the screen only the first time
     UGraphic.ScreenPopupInsertUser := TScreenPopupInsertUser.Create();
 
-  CurrentWebsiteIndex := 0;
-  CurrentUserIndex := 0;
+  Self.SelectByName('SelectWebsite').SetSelectOpt(0);
+  Self.UpdateUsernameList(true);
 
-  if (High(DataBase.NetworkUser[CurrentWebsiteIndex].UserList) > -1) then
-  begin
-    // Not Show Text Insert User
-    Text[TextInsertUser_Warning].Visible := false;
-
-    SelectsS[0].SetSelectOpt(CurrentWebsiteIndex);
-    SelectsS[1].SetSelectOpt(CurrentUserIndex);
-    UpdateUsernameList(true);
-
-    // reset save
-    for I := 0 to High(DataBase.NetworkUser) do
-    begin
-      for J := 0 to High(DataBase.NetworkUser[I].UserList) do
-        DataBase.NetworkUser[I].UserList[J].Save := false;
-    end;
-
-  end
-  else
-  begin
-    // no users in database for current website
-    SelectsS[0].SetSelectOpt(CurrentWebsiteIndex);
-    for I := 1 to 7 do
-      SelectsS[I].Visible := false;
-
-    // Text Insert User
-    Text[TextInsertUser_Warning].Visible := true;
-  end;
+  // reset save
+  for I := 0 to High(DataBase.NetworkUser) do
+    for J := 0 to High(DataBase.NetworkUser[I].UserList) do
+      DataBase.NetworkUser[I].UserList[J].Save := false;
 
   Interaction := 0;
 end;
@@ -508,123 +371,83 @@ procedure TScreenOptionsNetwork.UpdateUsernameList(ResetIndex: boolean);
 var
   I: integer;
 begin
-
-  If (ResetIndex = true) then
+  if ResetIndex then
     CurrentUserIndex := 0;
 
   SetLength(IUsername, Length(DataBase.NetworkUser[CurrentWebsiteIndex].UserList));
-  //SetLength(IPassword, Length(DataBase.NetworkUser[CurrentWebsiteIndex].UserList));
-
-  for I := 0 to High(DataBase.NetworkUser[CurrentWebsiteIndex].UserList) do
-  begin
+  for I := 0 to High(IUsername) do
     IUsername[I] := DataBase.NetworkUser[CurrentWebsiteIndex].UserList[I].Username;
-  //  IPassword[I] := DataBase.NetworkUser[CurrentWebsiteIndex].UserList[I].Password;
-  end;
 
-  UpdateSelectSlideOptions(Theme.OptionsNetwork.SelectUsername, 1, IUsername, CurrentUserIndex);
-//  UpdateSelectSlideOptions(Theme.OptionsNetwork.SelectPassword, 2, IPassword, CurrentUserIndex);
-
-  if (High(IUsername) > -1) then
-  begin
-    // Not Show Text Insert User
-    Text[TextInsertUser_Warning].Visible := false;
-
-    for I := 1 to 7 do
-      SelectsS[I].Visible := true;
-    UpdateUsernameSettings;
-  end
-  else
-  begin
-    // Show Text Insert User
-    Text[TextInsertUser_Warning].Visible := true;
-
-    for I := 1 to 7 do
-      SelectsS[I].Visible := false;
-  end;
-
+  Self.BindSelect('SelectUsername', Self.CurrentUserIndex, Self.IUsername);
+  Self.ShowElements(Length(IUsername) > 0);
+  if Length(IUsername) > 0 then
+    Self.UpdateUsernameSettings();
 end;
 
 procedure TScreenOptionsNetwork.UpdateUsernameSettings;
 begin
-
-  SelectsS[2].SetSelectOpt(DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].SendSavePlayer);
-  SelectsS[3].SetSelectOpt(DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].AutoMode);
-  SelectsS[4].SetSelectOpt(DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].AutoPlayer);
-  SelectsS[5].SetSelectOpt(DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].AutoScoreEasy);
-  SelectsS[6].SetSelectOpt(DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].AutoScoreMedium);
-  SelectsS[7].SetSelectOpt(DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].AutoScoreHard);
-
-  UpdateSettings;
+  with DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex] do
+  begin
+    Self.SelectByName('SelectSendSaveName').SetSelectOpt(SendSavePlayer);
+    Self.SelectByName('SelectAutoMode').SetSelectOpt(AutoMode);
+    Self.SelectByName('SelectAutoPlayer').SetSelectOpt(AutoPlayer);
+    Self.SelectByName('SelectAutoScoreEasy').SetSelectOpt(AutoScoreEasy);
+    Self.SelectByName('SelectAutoScoreMedium').SetSelectOpt(AutoScoreMedium);
+    Self.SelectByName('SelectAutoScoreHard').SetSelectOpt(AutoScoreHard);
+  end;
+  Self.UpdateSettings();
 end;
 
+{ Store the selected options in the user and hide the ones that don't have sense without auto mode }
 procedure TScreenOptionsNetwork.UpdateSettings;
+var
+  HasAutoMode: boolean;
 begin
-
-  DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].SendSavePlayer := SelectsS[2].SelectOptInt;
-  DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].AutoMode := SelectsS[3].SelectOptInt;
-  DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].AutoPlayer := SelectsS[4].SelectOptInt;
-  DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].AutoScoreEasy := SelectsS[5].SelectOptInt;
-  DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].AutoScoreMedium := SelectsS[6].SelectOptInt;
-  DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].AutoScoreHard := SelectsS[7].SelectOptInt;
-
-  // Hide SelectS Auto Score when Auto Mode is OFF
-  if (SelectsS[3].SelectedOption = 0) then
+  with DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex] do
   begin
-    SelectsS[4].Visible := false;
-    SelectsS[5].Visible := false;
-    SelectsS[6].Visible := false;
-    SelectsS[7].Visible := false;
-  end
-  else
-  begin
-    SelectsS[4].Visible := true;
-    SelectsS[5].Visible := true;
-    SelectsS[6].Visible := true;
-    SelectsS[7].Visible := true;
-  end
+    SendSavePlayer := Self.CurrentUserSendNameIndex;
+    AutoMode := Self.CurrentUserModeIndex;
+    AutoPlayer := Self.CurrentUserPlayerIndex;
+    AutoScoreEasy := Self.CurrentUserScoreEasyIndex;
+    AutoScoreMedium := Self.CurrentUserScoreMediumIndex;
+    AutoScoreHard := Self.CurrentUserScoreHardIndex;
+  end;
 
+  HasAutoMode := Self.CurrentUserModeIndex <> 0;
+  Self.SelectByName('SelectAutoPlayer').Visible := HasAutoMode;
+  Self.SelectByName('SelectAutoScoreEasy').Visible := HasAutoMode;
+  Self.SelectByName('SelectAutoScoreMedium').Visible := HasAutoMode;
+  Self.SelectByName('SelectAutoScoreHard').Visible := HasAutoMode;
+  Self.TextByName('TextAutoPlayer').Visible := HasAutoMode;
+  Self.TextByName('TextAutoScoreEasy').Visible := HasAutoMode;
 end;
 
 procedure TScreenOptionsNetwork.DeleteUser;
+begin
+  DataBase.DeleteUser(DataBase.NetworkUser[CurrentWebsiteIndex].Website, DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].Username);
+  DataBase.ReadUsers;
+  CurrentUserIndex := Max(CurrentUserIndex - 1, 0);
+  Self.UpdateUsernameList(false);
+  if Length(IUsername) = 0 then
+    Self.Interaction := 0;
+end;
+
+{ Without registered users only the website and the information to insert one are shown }
+procedure TScreenOptionsNetwork.ShowElements(HasUsers: boolean);
 var
   I: integer;
 begin
+  for I := 0 to High(Self.SelectsS) do
+    Self.SelectsS[I].Visible := HasUsers or SameText(Self.SelectsS[I].Name, 'SelectWebsite');
 
-  DataBase.DeleteUser(DataBase.NetworkUser[CurrentWebsiteIndex].Website, DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].Username);
-  DataBase.ReadUsers;
-
-  SetLength(IUsername, Length(DataBase.NetworkUser[CurrentWebsiteIndex].UserList));
-  //SetLength(IPassword, Length(DataBase.NetworkUser[CurrentWebsiteIndex].UserList));
-
-  if (High(DataBase.NetworkUser[CurrentWebsiteIndex].UserList) > -1) then
-  begin
-    for I := 0 to High(DataBase.NetworkUser[CurrentWebsiteIndex].UserList) do
-    begin
-      IUsername[I] := DataBase.NetworkUser[CurrentWebsiteIndex].UserList[I].Username;
-      //IPassword[I] := DataBase.NetworkUser[CurrentWebsiteIndex].UserList[I].Password;
-    end;
-  end;
-
-  if (CurrentUserIndex > 0) then
-    CurrentUserIndex := CurrentUserIndex - 1
-  else
-    CurrentUserIndex := 0;
-
-  if (High(IUsername) > -1) then
-  begin
-    UpdateSelectSlideOptions(Theme.OptionsNetwork.SelectUsername, 1, IUsername, CurrentUserIndex);
-    //UpdateSelectSlideOptions(Theme.OptionsNetwork.SelectPassword, 2, IPassword, CurrentUserIndex);
-    UpdateUsernameSettings;
-  end
-  else
-  begin
-    // Show Text Insert User
-    Text[TextInsertUser_Warning].Visible := true;
-    for I := 1 to 7 do
-      SelectsS[I].Visible := false;
-    Interaction := 0;
-  end;
-
+  Self.ButtonByName('ButtonDelete').Visible := HasUsers;
+  Self.TextByName('TextInsertUser').Visible := not HasUsers;
+  Self.TextByName('TextWebsite').Visible := HasUsers;
+  Self.TextByName('TextUsername').Visible := HasUsers;
+  Self.TextByName('TextSendSaveName').Visible := HasUsers;
+  Self.TextByName('TextAutoMode').Visible := HasUsers;
+  Self.TextByName('TextAutoPlayer').Visible := HasUsers;
+  Self.TextByName('TextAutoScoreEasy').Visible := HasUsers;
 end;
 
 end.

@@ -38,6 +38,8 @@ uses
 type
   TStatic = class
     public
+      Name:              string; // name of the element in the theme, without the screen name
+      ColorName:         string; // name of its color in the theme
       Texture:           TTexture; // Button Screen position and size
       Visible:           boolean;
 
@@ -51,6 +53,7 @@ type
 
       procedure Draw;
       constructor Create(Textura: TTexture); overload;
+      destructor Destroy; override;
       function GetMouseOverArea: TMouseOverRect;
   end;
 
@@ -116,6 +119,14 @@ constructor TStatic.Create(Textura: TTexture);
 begin
   inherited Create;
   Texture := Textura;
+end;
+
+destructor TStatic.Destroy;
+begin
+  UTexture.Texture.UnLoadTexture(Self.Texture);
+  UTexture.Texture.UnLoadTexture(Self.TextureSelect);
+  UTexture.Texture.UnLoadTexture(Self.TextureDeselect);
+  inherited;
 end;
 
 function TStatic.GetMouseOverArea: TMouseOverRect;

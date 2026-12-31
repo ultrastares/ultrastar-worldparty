@@ -72,6 +72,7 @@ type
     LogFileOpened:       boolean;
     BenchmarkFile:       TextFile;
     BenchmarkFileOpened: boolean;
+    CriticalSection: TRTLCriticalSection; // songs are parsed in several threads and all of them can log
     ConsoleBuffer: TStringList; // stores logged messages for in-game console, capped to CONSOLE_SCROLLBACK_SIZE
 
     LogLevel: integer;
@@ -168,6 +169,7 @@ end;
 
 constructor TLog.Create;
 begin
+  System.InitCriticalSection(CriticalSection);
   ConsoleBuffer := TStringList.Create;
   inherited;
   LogLevel := LOG_LEVEL_DEFAULT;
@@ -185,6 +187,7 @@ begin
     CloseFile(LogFile);
 
   ConsoleBuffer.Free;
+  System.DoneCriticalSection(CriticalSection);
   inherited;
 end;
 
@@ -371,7 +374,12 @@ begin
     // write message to log-file
     if (Level <= LogFileLevel) then
     begin
-      LogToFile(LogMsg);
+      System.EnterCriticalSection(CriticalSection);
+      try
+        LogToFile(LogMsg);
+      finally
+        System.LeaveCriticalSection(CriticalSection);
+      end;
     end;
   end;
 
@@ -561,8 +569,14 @@ end;
 
 procedure TLog.LogConsole(const Text: string);
 begin
-  ConsoleBuffer.Insert(0, Text);
-  if ConsoleBuffer.Count > CONSOLE_SCROLLBACK_SIZE then ConsoleBuffer.Capacity:=CONSOLE_SCROLLBACK_SIZE;
+  System.EnterCriticalSection(CriticalSection);
+  try
+    ConsoleBuffer.Insert(0, Text);
+    while ConsoleBuffer.Count > CONSOLE_SCROLLBACK_SIZE do // reduce only the capacity doesn't delete lines and corrupts the memory
+      ConsoleBuffer.Delete(ConsoleBuffer.Count - 1);
+  finally
+    System.LeaveCriticalSection(CriticalSection);
+  end;
 end;
 
 end.

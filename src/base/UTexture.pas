@@ -66,6 +66,7 @@ type
     TexX2:    real;
     TexY2:    real;
     Alpha:    real;
+    Shared:   boolean; // owned by someone else (avatars, default song cover...), so UnLoadTexture never deletes it
     Name:     IPath; // experimental for handling cache images. maybe it's useful for dynamic skins
   end;
 
@@ -270,7 +271,9 @@ end;
 
 procedure TTextureUnit.UnLoadTexture(var Texture: TTexture);
 begin
-  glDeleteTextures(1, PGLuint(@Texture.TexNum));
+  if not Texture.Shared then
+    glDeleteTextures(1, PGLuint(@Texture.TexNum));
+
   Texture.TexNum := 0;
 end;
 
@@ -323,6 +326,7 @@ begin
   Result.RightScale := 1;
   Result.LeftScale := 1;
 
+  Result.Shared := false;
   Result.Name := Name;
 end;
 

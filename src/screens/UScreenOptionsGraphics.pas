@@ -35,20 +35,14 @@ uses
   UDisplay,
   UMusic,
   UFiles,
-  UIni,
-  UThemes;
+  UIni;
 
 type
   TScreenOptionsGraphics = class(TMenu)
     private
-      SelectWindowMode:    cardinal;
-      SelectResolution:    cardinal;
-
-      IResolutionEmpty:    array of UTF8String;
       ResolutionEmpty:     integer; // not used, only to prevent changing original by-ref passed variable
 
       OldWindowMode:       integer;
-
       procedure UpdateWindowMode;
       procedure UpdateResolution;
 
@@ -78,39 +72,15 @@ begin
       SDLK_BACKSPACE:
         Self.FadeTo(@UGraphic.ScreenOptions, UMusic.SoundLib.Back);
       SDLK_RETURN:
-        if Self.SelInteraction = 6 then
+        if Self.IsSelected('ButtonExit') then
           Self.FadeTo(@UGraphic.ScreenOptions, UMusic.SoundLib.Back);
       SDLK_DOWN:
         InteractNext;
       SDLK_UP :
         InteractPrev;
-      SDLK_RIGHT:
-        begin
-          if (SelInteraction >= 0) and (SelInteraction < 7) then
-          begin
-            AudioPlayback.PlaySound(SoundLib.Option);
-            InteractInc;
-          end;
-
-          if (Interaction = SelectWindowMode) then
-          begin
-            UpdateResolution;
-          end;
-
-        end;
-      SDLK_LEFT:
-        begin
-          if (SelInteraction >= 0) and (SelInteraction < 7) then
-          begin
-            AudioPlayback.PlaySound(SoundLib.Option);
-            InteractDec;
-          end;
-
-          if (Interaction = SelectWindowMode) then
-          begin
-            UpdateResolution;
-          end;
-        end;
+      SDLK_LEFT, SDLK_RIGHT:
+        if Self.ChangeSelect(PressedKey = SDLK_RIGHT) and Self.IsSelected('SelectFullscreen') then
+          Self.UpdateResolution();
     end;
   end;
 end;
@@ -118,20 +88,13 @@ end;
 constructor TScreenOptionsGraphics.Create;
 begin
   inherited Create;
-  LoadFromTheme(Theme.OptionsGraphics);
-
-  ResolutionEmpty := 0;
-  SetLength(IResolutionEmpty, 1);
-  IResolutionEmpty[0] := '---';
-
-  SelectWindowMode := AddSelectSlide(Theme.OptionsGraphics.SelectFullscreen, UIni.Ini.Fullscreen, UIni.IFullScreen, 'OPTION_VALUE_');
-  SelectResolution := AddSelectSlide(Theme.OptionsGraphics.SelectResolution, UIni.Ini.Resolution, UIni.IResolution);
-  AddSelectSlide(Theme.OptionsGraphics.SelectScreenFade, UIni.Ini.ScreenFade, UIni.IScreenFade, 'OPTION_VALUE_');
-  AddSelectSlide(Theme.OptionsGraphics.SelectEffectSing, UIni.Ini.EffectSing, UIni.IEffectSing, 'OPTION_VALUE_');
-  AddSelectSlide(Theme.OptionsGraphics.SelectVisualizer, UIni.Ini.VisualizerOption, UIni.IVisualizer, 'OPTION_VALUE_');
-  AddSelectSlide(Theme.OptionsGraphics.SelectMovieSize, UIni.Ini.MovieSize, ['HALF', 'FULL_VID', 'FULL_VID_BG'], 'OPTION_VALUE_');
-
-  AddButton(Theme.OptionsGraphics.ButtonExit);
+  Self.LoadScreen('OptionsGraphics');
+  Self.BindSelect('SelectScreenFade', UIni.Ini.ScreenFade, UIni.Switch, 'OPTION_VALUE_');
+  Self.BindSelect('SelectEffectSing', UIni.Ini.EffectSing, UIni.Switch, 'OPTION_VALUE_');
+  Self.BindSelect('SelectVisualizer', UIni.Ini.VisualizerOption, UIni.IVisualizer, 'OPTION_VALUE_');
+  Self.BindSelect('SelectMovieSize', UIni.Ini.MovieSize, ['HALF', 'FULL_VID', 'FULL_VID_BG'], 'OPTION_VALUE_');
+  Self.UpdateWindowMode();
+  Self.UpdateResolution();
 end;
 
 procedure TScreenOptionsGraphics.OnShow;
@@ -169,18 +132,18 @@ end;
 
 procedure TScreenOptionsGraphics.UpdateWindowMode;
 begin
-  UpdateSelectSlideOptions(Theme.OptionsGraphics.SelectFullscreen, SelectWindowMode, UIni.IFullScreen, UIni.Ini.FullScreen, 'OPTION_VALUE_');
+  Self.BindSelect('SelectFullscreen', UIni.Ini.FullScreen, UIni.IFullScreen, 'OPTION_VALUE_');
   OldWindowMode := integer(UIni.Ini.FullScreen);
 end;
 
 procedure TScreenOptionsGraphics.UpdateResolution;
 begin
   if UIni.Ini.Fullscreen = 2 then
-    UpdateSelectSlideOptions(Theme.OptionsGraphics.SelectResolution, SelectResolution, IResolutionEmpty, ResolutionEmpty)
+    Self.BindSelect('SelectSlideResolution', Self.ResolutionEmpty, ['---'])
   else if UIni.Ini.Fullscreen = 1 then
-    UpdateSelectSlideOptions(Theme.OptionsGraphics.SelectResolution, SelectResolution, UIni.IResolutionFullScreen, UIni.Ini.ResolutionFullscreen)
+    Self.BindSelect('SelectSlideResolution', UIni.Ini.ResolutionFullscreen, UIni.IResolutionFullScreen)
   else
-    UpdateSelectSlideOptions(Theme.OptionsGraphics.SelectResolution, SelectResolution, UIni.IResolution, UIni.Ini.Resolution);
+    Self.BindSelect('SelectSlideResolution', UIni.Ini.Resolution, UIni.IResolution);
 end;
 
 end.

@@ -34,21 +34,22 @@ uses
   Classes,
   strutils,
   typinfo, // for GetEnumName
-  fgl, // TGFMap
+  Generics.Collections, //(replaced TGFMap by TDictionary)
   math,
   SDL2;
 
 const
 
   JOYSTICK_MOUSE_REPEAT       = 1;
-  JOYSTICK_MOUSE_DEADZONE     = 0.01;
-  JOYSTICK_MOUSE_DEFAULTSPEED = 550;
+  JOYSTICK_MOUSE_DEADZONE     = 0.2;
+  JOYSTICK_MOUSE_DEFAULTSPEED = 900;
 
-  JOYSTICK_AXIS_PRESSED_THRESHOLD = 0.2;
+  JOYSTICK_AXIS_PRESSED_THRESHOLD = 0.5;
   JOYSTICK_AXIS_RELEASED_THRESHOLD = 0.7;
   JOYSTICK_AXIS_REPEAT_THRESHOLD = 0.8;
   JOYSTICK_AXIS_REPEAT_TIME = 150; // milliseconds to ignore repeated input
   JOYSTICK_AXIS_MAX_RANGE = 32767; // SDL ranges -32768 to 32767
+  JOYSTICK_SCROLL_SENSITIVITY = 0.6;
 
   { Missing SDL header constants }
 
@@ -80,6 +81,13 @@ const
   SDL_HAT_AXIS_Y_pos_X_neg = SDL_HAT_AXIS_Y_pos or SDL_HAT_AXIS_X_neg; // 6  Bottom Left
   SDL_HAT_AXIS_Y_neg_X_neg = SDL_HAT_AXIS_Y_neg or SDL_HAT_AXIS_X_neg; // 10 Top Left
 
+  JOYSTICK_BUTTON_MAPPING: array[0..3] of TSDL_KeyCode = (
+    SDLK_RETURN,  // Button 0
+    SDLK_ESCAPE,  // Button 1
+    SDLK_m,       // Button 2
+    SDLK_r        // Button 3
+  );
+  
 type
   TJoyButtonState = ( bsReleased, bsPressed );
   TJoyControllerType = ( ctJoystick, ctGameController );
@@ -110,8 +118,9 @@ type
     WasRepeat: boolean;
   end;
 
-  TControllerDPadIDStateMap = TFPGMap<integer,TControllerDPadState>;
-  TControllerAxisIDStateMap = TFPGMap<integer,TControllerAxisState>;
+
+  TControllerDPadIDStateMap = TDictionary<integer, TControllerDPadState>;
+  TControllerAxisIDStateMap = TDictionary<integer, TControllerAxisState>;
 
   TJoyController = class
     private
@@ -188,7 +197,7 @@ type
 
   end;
 
-  TControllerIDMap = TFPGMap<integer,TJoyController>;
+  TControllerIDMap = TDictionary<integer, TJoyController>;
 
   TJoyControllerJoyStick = class(TJoyController)
     private
@@ -411,7 +420,6 @@ begin
   inherited;
 
   Controllers := TControllerIDMap.Create;
-  Controllers.Sorted := true;
   Controller := nil;
 
   SDL_InitSubSystem( SDL_INIT_JOYSTICK or SDL_INIT_GAMECONTROLLER );
@@ -434,8 +442,8 @@ begin
   // if only 1 controller, just activate it
   if Controllers.Count = 1 then
   begin
-    Controller := Controllers.Data[0];
-    Log.LogStatus(Format('Using controller: %s', [Controllers.Data[0].Name]), 'TJoy.Create');
+    if Controllers.TryGetValue(0, Controller) then
+    Log.LogStatus(Format('Using controller: %s', [Controllers.Values.ToArray[0].Name]), 'TJoy.Create');
   end;
 
 
@@ -446,11 +454,11 @@ begin
     BestButtonCount := 0;
     for i := 0 to Controllers.Count -1 do
     begin
-      if Controllers.Data[i].ControllerType = ctGameController then
+      if Controllers.Values.ToArray[i].ControllerType = ctGameController then
       begin
-        if Controllers.Data[i].ButtonCount > BestButtonCount then
+        if Controllers.Values.ToArray[i].ButtonCount > BestButtonCount then
         begin
-          BestButtonCount := Controllers.Data[i].ButtonCount;
+          BestButtonCount := Controllers.Values.ToArray[i].ButtonCount;
           BestIndex := i;
         end;
       end;
@@ -458,7 +466,7 @@ begin
 
     if BestIndex >= 0 then
     begin
-      Controller := Controllers.Data[BestIndex];
+      Controller := Controllers.Values.ToArray[BestIndex];
       Log.LogStatus(Format('Using game controller: %s', [Controller.Name]), 'TJoy.Create');
     end;
   end;
@@ -471,11 +479,11 @@ begin
     BestButtonCount := 0;
     for i := 0 to Controllers.Count -1 do
     begin
-      if Controllers.Data[i].ControllerType = ctJoystick then
+      if Controllers.Values.ToArray[i].ControllerType = ctJoystick then
       begin
-        if Controllers.Data[i].ButtonCount > BestButtonCount then
+        if Controllers.Values.ToArray[i].ButtonCount > BestButtonCount then
         begin
-          BestButtonCount := Controllers.Data[i].ButtonCount;
+          BestButtonCount := Controllers.Values.ToArray[i].ButtonCount;
           BestIndex := i;
         end;
       end;
@@ -483,7 +491,7 @@ begin
 
     if BestIndex >= 0 then
     begin
-      Controller := Controllers.Data[BestIndex];
+      Controller := Controllers.Values.ToArray[BestIndex];
       Log.LogStatus(Format('Using legacy Joystick: %s', [Controller.Name]), 'TJoy.Create');
     end;
   end;
@@ -500,22 +508,20 @@ end;
 
 destructor TJoy.Destroy;
 var
-  i, index: integer;
+  key: integer;
   Controller: TJoyController;
+
 begin
-  inherited;
-
-  if Controllers <> nil then
+  if Assigned(Controllers) then
   begin
-
-    for i := 0 to Controllers.Count - 1 do
-      if Controllers.Find(Controllers.Keys[i], index) and assigned(Controllers.Data[index]) then
-        Controllers.Data[index].Destroy();
-
-    Controllers.Clear;
-    Controllers.Free;
-    Controllers := nil;
+    for Key in Controllers.Keys do
+    begin
+      if Controllers.TryGetValue(Key, Controller) then
+        FreeAndNil(Controller);
+    end;
+    FreeAndNil(Controllers);
   end;
+  inherited;
 end;
 
 function TJoy.AddController(DeviceId: integer; out Error: string): boolean;
@@ -556,7 +562,7 @@ begin
     else
     begin
       Controller := TJoyControllerJoyStick.Create(DeviceId, JoyStick, s);
-      Controllers.Add(Controller.InstanceId, TJoyControllerJoyStick.Create(DeviceId, JoyStick, s));
+      Controllers.Add(Controller.InstanceId, Controller);
     end;
   end;
 
@@ -572,7 +578,7 @@ begin
   Result := false;
   if GetControllerByInstanceId(InstanceId, Controller) then
   begin
-    Controllers.Remove(Controller.DeviceId);
+    Controllers.Remove(InstanceId);
     Controller.Destroy;
     Result := true;
   end
@@ -580,28 +586,22 @@ begin
 end;
 
 function TJoy.GetControllerByInstanceId(Id: integer; out Controller: TJoyController): boolean;
-var
-  index: integer;
 begin
   Result := false;
-  if Controllers.Find(Id, index) then
-  begin
-    Controller := Controllers.Data[index];
-    Result := true;
-  end;
+   if Controllers.TryGetValue(Id, Controller) then
+      Result := true;
 end;
 
 function TJoy.GetControllerByDeviceId(Id: integer; out Controller: TJoyController): boolean;
 var
-  i: integer;
+  Ctrl: TJoyController;
 begin
   Result := false;
-
-  for i := 0 to Controllers.Count - 1 do
+  for Ctrl in Controllers.Values do
   begin
-    if (Controllers.Data[i] <> nil) and (Id = Controllers.Data[i].DeviceId) then
+    if (Ctrl <> nil) and (Id = Ctrl.DeviceId) then
     begin
-      Controller := Controllers.Data[i];
+      Controller := Ctrl;
       Result := true;
       Exit;
     end;
@@ -697,11 +697,12 @@ end;
 // TODO: implement simulating mouse properly (access to current cached mouse coors)
 procedure TJoy.OnMouseMove(X, Y: integer);
 var
-  i, index: integer;
+  Key: integer;
+  Controller: TJoyController;
 begin
-  for i := 0 to Controllers.Count - 1 do
-    if Controllers.Find(Controllers.Keys[i], index) and Controllers.Data[index].IsEnabled() then
-      Controllers.Data[index].OnMouseMove(X, Y);
+  for Key in Controllers.Keys do
+    if Controllers.TryGetValue(Key, Controller) and Controller.IsEnabled then
+      Controller.OnMouseMove(X, Y);
 end;
 
 
@@ -713,9 +714,7 @@ begin
   //inherited;
 
   DPadStates := TControllerDPadIDStateMap.Create;
-  DPadStates.Sorted := true;
   AxesStates := TControllerAxisIDStateMap.Create;
-  AxesStates.Sorted := true;
 
   MouseMode := false;
 
@@ -725,12 +724,17 @@ end;
 
 destructor TJoyController.Destroy();
 begin
+  if Assigned(MouseRepeatThread) then
+  begin
+    MouseRepeatThreadFlag := false;
+    SDL_WaitThread(MouseRepeatThread, nil);
+    MouseRepeatThread := nil;
+  end;
+
+  FreeAndNil(DPadStates);
+  FreeAndNil(AxesStates);
+
   inherited;
-
-  MouseRepeatThread := nil;
-
-  DPadStates.Free;
-  AxesStates.Free;
 end;
 
 function TJoyController.GetDeviceId(): integer;
@@ -806,7 +810,7 @@ var
 begin
 
   // directly set mouse which switches button simulation for mouse
-  MouseMode := true;
+  MouseMode := false;
 
   DiffTime := SDL_GetTicks() - LastMouseState.Time;
   Speed := (DiffTime / 1000.0) * JOYSTICK_MOUSE_DEFAULTSPEED;
@@ -840,8 +844,31 @@ end;
 function TJoyController.SimulateMouse(Axis: byte; Delta: real): boolean;
 var
   mouseX, mouseY: integer;
+  ScrollEvent: TSDL_Event;
+  ScrollThreshold: real;
+  ScrollSpeed: integer;
 begin
   Result := true;
+
+  ScrollThreshold := 0.1;
+  ScrollSpeed := 1;
+
+  if (Axis = 2) then // scroll axis
+  begin
+    if (Abs(Delta) < ScrollThreshold) then
+    begin
+      Exit;
+    end;
+
+    ScrollEvent := Default(TSDL_Event);
+    ScrollEvent.type_ := SDL_MOUSEWHEEL;
+    
+    // adjust scroll intensity according to pressure
+    ScrollEvent.wheel.y := Round(-Delta * ScrollSpeed);
+    
+    SDL_PushEvent(@ScrollEvent);
+    Exit; 
+  end;
 
   if not LastMouseState.IsSet then
   begin
@@ -851,13 +878,15 @@ begin
     LastMouseState.Time := SDL_GetTicks();
   end;
 
-  if Axis = 0 then LastMouseState.DeltaX := Delta
-  else LastMouseState.DeltaY := Delta;
+  if Axis = 0 then 
+    LastMouseState.DeltaX := Delta
+  else 
+    LastMouseState.DeltaY := Delta;
 
   SimulateMouseSend();
 
-  // check whether we should stop the thread or re-create it, in order to send repeated simulated mouse events
-  if (abs(LastMouseState.DeltaX) < JOYSTICK_MOUSE_DEADZONE) and (abs(LastMouseState.DeltaY) < JOYSTICK_MOUSE_DEADZONE) then
+  if (abs(LastMouseState.DeltaX) < JOYSTICK_MOUSE_DEADZONE) and 
+     (abs(LastMouseState.DeltaY) < JOYSTICK_MOUSE_DEADZONE) then
   begin
     if assigned(MouseRepeatThread) then
     begin
@@ -874,15 +903,16 @@ end;
 
 function TJoyController.HandleControllerDPad(ControllerId: integer; PadId: integer; X, Y: integer): boolean;
 var
-  Index: integer;
   State: TControllerDPadState;
   Key: TSDL_KeyCode;
 begin
   Result := false;
 
   State := Default(TControllerDPadState);
-  if not DPadStates.Find(PadId, index) then DPadStates.Add(PadId, State);
-  State := DPadStates.Data[index];
+  if not DPadStates.TryGetValue(PadId, State) then
+    DPadStates.Add(PadId, State);
+
+  DPadStates.Items[PadId] := State;
 
   if (X <> 0) xor State.X then
   begin
@@ -899,24 +929,54 @@ begin
   State.Y := Y <> 0;
   State.RawX := ifthen(State.X, X, 0);
   State.RawY := ifthen(State.Y, Y, 0);
-  DPadStates.Data[index] := State;
+  DPadStates[PadId] := State;
   Result := true;
 end;
 
 function TJoyController.HandleControllerMotion(ControllerId: integer; Axis: integer; Perc: double; Time: Cardinal): boolean;
 var
-  Index: integer;
   State: TControllerAxisState;
   MouseAxis: Byte;
   Key: TSDL_KeyCode;
+  DeadZone: double;
+  MouseEvent: TSDL_Event;
+  ScrollAmount: integer;
 begin
   Result := false;
 
-  State := Default(TControllerAxisState);
-  if not AxesStates.Find(Axis, index) then AxesStates.Add(Axis, State);
-  State := AxesStates.Data[index];
+  DeadZone := JOYSTICK_MOUSE_DEADZONE;
+  if Abs(Perc) < DeadZone then
+    Perc := 0.0;
 
-  if TranslateAxisToMouseAxis(Axis, Sign(Perc), MouseAxis) then begin
+  if (Axis = SDL_CONTROLLER_AXIS_TRIGGERRIGHT) or (Axis = SDL_CONTROLLER_AXIS_TRIGGERLEFT) then
+  begin
+    if Perc > DeadZone then
+    begin
+      ScrollAmount := Round(Perc * JOYSTICK_SCROLL_SENSITIVITY);
+      
+      MouseEvent := Default(TSDL_Event);
+      MouseEvent.type_ := SDL_MOUSEWHEEL;
+      
+      if Axis = SDL_CONTROLLER_AXIS_TRIGGERRIGHT then
+        MouseEvent.wheel.y := -ScrollAmount // Scroll down
+      else
+        MouseEvent.wheel.y := ScrollAmount; // Scroll up
+        
+      SDL_PushEvent(@MouseEvent);
+      Result := true;
+      Exit;
+    end;
+  end;
+
+  State := Default(TControllerAxisState);
+  if not AxesStates.TryGetValue(Axis, State) then
+  begin
+    State := Default(TControllerAxisState);
+    AxesStates.Add(Axis, State);
+  end;
+
+  if TranslateAxisToMouseAxis(Axis, Sign(Perc), MouseAxis) then 
+  begin
     SimulateMouse(MouseAxis, Perc);
   end
   else if TranslateAxisToKey(Axis, Sign(Perc), Key) then
@@ -932,19 +992,23 @@ begin
     end
     else if not State.Repeat_ then
     begin
-      if (abs(Perc) < JOYSTICK_AXIS_PRESSED_THRESHOLD) then begin
+      if (abs(Perc) < JOYSTICK_AXIS_PRESSED_THRESHOLD) then 
+      begin
         State.Pressed := false;
         if not State.WasRepeat then SimulateKeyboard(Key, false);
         State.WasRepeat := false;
-      end else if (abs(Perc) > JOYSTICK_AXIS_REPEAT_THRESHOLD) then begin
+      end 
+      else if (abs(Perc) > JOYSTICK_AXIS_REPEAT_THRESHOLD) then 
+      begin
         State.Repeat_ := true;
-
-        if (Time - State.Time > JOYSTICK_AXIS_REPEAT_TIME) then begin
+        if (Time - State.Time > JOYSTICK_AXIS_REPEAT_TIME) then 
+        begin
           State.Pressed := true;
           SimulateKeyboard(Key, true);
         end;
       end;
-    end else if {State.Pressed and} (abs(Perc) < JOYSTICK_AXIS_RELEASED_THRESHOLD) then
+    end 
+    else if (abs(Perc) < JOYSTICK_AXIS_RELEASED_THRESHOLD) then
     begin
       State.Repeat_ := false;
       State.WasRepeat := true;
@@ -953,7 +1017,7 @@ begin
   end;
 
   State.Perc := Perc;
-  AxesStates.Data[index] := State;
+  AxesStates[Axis] := State;
   Result := true;
 end;
 
@@ -1036,13 +1100,12 @@ end;
 
 destructor TJoyControllerJoyStick.Destroy();
 begin
-  inherited;
-
-  if assigned(JoyStick) then
+  if Assigned(JoyStick) then
   begin
     SDL_JoystickClose(JoyStick);
     JoyStick := nil;
   end;
+  inherited;
 end;
 
 function TJoyControllerJoyStick.GetJoystick(): Pointer;
@@ -1061,13 +1124,12 @@ end;
 
 destructor TJoyControllerGameController.Destroy();
 begin
-  inherited;
-
-  if assigned(GameController) then
+  if Assigned(GameController) then
   begin
     SDL_GameControllerClose(GameController);
     GameController := nil;
   end;
+  inherited;
 end;
 
 function TJoyControllerGameController.GetJoystick(): Pointer;
@@ -1154,24 +1216,16 @@ begin
     0: Button := SDL_BUTTON_LEFT;
     1: Button := SDL_BUTTON_RIGHT;
 
-    // TODO: Mouse wheel
-
     otherwise Result := false;
   end;
 end;
 
 function TJoyControllerJoyStick.TranslateButtonToKey(ButtonId: integer; State: TJoyButtonState; out Key: TSDL_KeyCode): boolean;
 begin
-  Result := true;
-
-  // default configuration with 4 buttons
-  case ButtonId of
-    0: Key := SDLK_RETURN;
-    1: Key := SDLK_ESCAPE;
-    2: Key := SDLK_m;
-    3: Key := SDLK_r;
-    otherwise Result := false;
-  end;
+  Result := (ButtonId >= Low(JOYSTICK_BUTTON_MAPPING)) and 
+            (ButtonId <= High(JOYSTICK_BUTTON_MAPPING));
+  if Result then
+    Key := JOYSTICK_BUTTON_MAPPING[ButtonId];
 end;
 
 procedure TJoyControllerJoyStick.SwitchMouseModeFor(ButtonId: integer; State: TJoyButtonState);
@@ -1190,7 +1244,7 @@ begin
   begin
     case Axis of
       SDL_CONTROLLER_AXIS_RIGHTX: Key := SDLK_RIGHT;
-      SDL_CONTROLLER_AXIS_RIGHTY: Key := SDLK_UP;
+      SDL_CONTROLLER_AXIS_RIGHTY: Key := SDLK_DOWN;
       otherwise Exit;
     end;
     Result := true;
@@ -1200,7 +1254,7 @@ begin
   begin
     case Axis of
       SDL_CONTROLLER_AXIS_RIGHTX: Key := SDLK_LEFT;
-      SDL_CONTROLLER_AXIS_RIGHTY: Key := SDLK_DOWN;
+      SDL_CONTROLLER_AXIS_RIGHTY: Key := SDLK_UP;
       otherwise Exit;
     end;
     Result := true;
@@ -1233,9 +1287,6 @@ begin
     SDL_CONTROLLER_BUTTON_B: Button := SDL_BUTTON_RIGHT;
     SDL_CONTROLLER_BUTTON_LEFTSTICK,
     SDL_CONTROLLER_BUTTON_RIGHTSTICK: Button := SDL_BUTTON_MIDDLE;
-
-    // TODO: Mouse wheel
-    // Button := SDL_BUTTON_WHEELUP
 
     otherwise Result := false;
   end;
@@ -1272,10 +1323,13 @@ begin
   else
   begin
     case ButtonId of
-      SDL_CONTROLLER_BUTTON_A: Key := SDLK_RETURN;
-      SDL_CONTROLLER_BUTTON_B: Key := SDLK_ESCAPE;
-      SDL_CONTROLLER_BUTTON_Y: Key := SDLK_m;
-      SDL_CONTROLLER_BUTTON_X: Key := SDLK_r;
+      SDL_CONTROLLER_BUTTON_A:             Key := SDLK_RETURN;
+      SDL_CONTROLLER_BUTTON_B:             Key := SDLK_ESCAPE;
+      SDL_CONTROLLER_BUTTON_Y:             Key := SDLK_F10;
+      SDL_CONTROLLER_BUTTON_X:             Key := SDLK_F4;
+      SDL_CONTROLLER_BUTTON_LEFTSHOULDER:  Key := SDLK_F7;
+      SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: Key := SDLK_F11;
+      SDL_CONTROLLER_BUTTON_BACK:          Key := SDLK_F12;
       otherwise Result := false;
     end;
   end;

@@ -48,7 +48,11 @@ type
 
       STicks:      cardinal;
       SelectBlink: boolean;
+      SelectionColorsEnabled: boolean;
+      SelectColR, SelectColG, SelectColB: real;
+      DeselectColR, DeselectColG, DeselectColB: real;
     public
+      Name:   string; // name of the element in the theme, without the screen name
       X:      real;
       Y:      real;
       Z:      real;
@@ -75,11 +79,13 @@ type
 
       procedure SetSelect(Value: boolean);
       property Selected: boolean read SelectBool write SetSelect;
+      procedure SetSelectionColors(SelectR, SelectG, SelectB, DeselectR, DeselectG, DeselectB: real);
 
       procedure SetText(Value: UTF8String);
       property  Text: UTF8String read TextString write SetText;
 
       procedure DeleteLastLetter; //< Deletes the rightmost letter
+      procedure CutWidth(const MaxWidth: real);
 
       procedure Draw;
       constructor Create; overload;
@@ -104,10 +110,37 @@ uses
 procedure TText.SetSelect(Value: boolean);
 begin
   SelectBool := Value;
+  if SelectionColorsEnabled then
+  begin
+    if Value then
+    begin
+      ColR := SelectColR;
+      ColG := SelectColG;
+      ColB := SelectColB;
+    end
+    else
+    begin
+      ColR := DeselectColR;
+      ColG := DeselectColG;
+      ColB := DeselectColB;
+    end;
+  end;
 
   // set cursor visible
   SelectBlink := true;
   STicks := SDL_GetTicks() div 550;
+end;
+
+procedure TText.SetSelectionColors(SelectR, SelectG, SelectB, DeselectR, DeselectG, DeselectB: real);
+begin
+  SelectColR := SelectR;
+  SelectColG := SelectG;
+  SelectColB := SelectB;
+  DeselectColR := DeselectR;
+  DeselectColG := DeselectG;
+  DeselectColB := DeselectB;
+  SelectionColorsEnabled := true;
+  SetSelect(SelectBool);
 end;
 
 procedure TText.SetText(Value: UTF8String);
@@ -261,6 +294,21 @@ begin
   {$ELSE}
   SetText(UTF8Copy(TextString, 1, LengthUTF8(TextString)-1));
   {$ENDIF}
+end;
+
+{ Cut the text and add an ellipsis if it's wider than the maximum width }
+procedure TText.CutWidth(const MaxWidth: real);
+begin
+  TextGL.SetFontStyle(Self.Style);
+  TextGL.SetFontSize(Self.Size);
+  TextGL.SetFontItalic(false);
+  if TextGL.glTextWidth(Self.Text) <= MaxWidth then
+    Exit;
+
+  while (Self.Text <> '') and (TextGL.glTextWidth(Self.Text + '...') > MaxWidth) do
+    Self.DeleteLastLetter();
+
+  Self.Text := Self.Text + '...';
 end;
 
 procedure TText.Draw;

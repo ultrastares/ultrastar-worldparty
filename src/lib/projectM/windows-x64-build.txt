@@ -1,0 +1,32 @@
+projectM 2.2.1 Windows x64 build
+
+Source: https://github.com/projectM-visualizer/projectm/releases/download/v2.2.1/projectM-2.2.1.tar.gz
+SHA256: 9bbb33c5ba048537e97ea5ba2bd9fef76972c881597599a272b0194ec1d5f2a3
+
+Apply the projectm-1-fixes.patch, projectm-2-fixes.patch and
+projectm-3-fixes.patch patches from the UltraStar Deluxe MXE release:
+https://github.com/UltraStar-Deluxe/mxe/tree/USDX-v2026.5.0/src
+Then apply projectm-2.2.1-preset-lifetime.patch from this directory. The latter
+destroys both active presets before the factory they depend on.
+
+Build in an MSYS2 MINGW64 environment with GCC 16.2.0, dlfcn 1.4.2,
+autoconf, automake, libtool and make:
+
+  autoreconf -fi
+  ./configure --disable-sdl --disable-qt --disable-ftgl --disable-static --enable-shared
+  make
+
+From the projectM source directory, compile the wrapper with the same compiler
+(replace WORLD_PARTY with the path to this repository):
+
+  g++ -shared -std=gnu++11 -Isrc/libprojectM \
+    "WORLD_PARTY/src/lib/projectM/cwrapper/projectM-cwrapper.cpp" \
+    -Lsrc/libprojectM/.libs -lprojectM -o projectM-cwrapper.dll
+
+Before distributing libprojectM-0.dll, remove its debug information:
+
+  strip --strip-debug src/libprojectM/.libs/libprojectM-0.dll
+
+The resulting wrapper and library must use the same C++ runtime. The
+distributed DLLs also require the MinGW libdl, libgcc, libstdc++ and
+libwinpthread runtime DLLs.

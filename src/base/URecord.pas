@@ -66,6 +66,9 @@ type
       AnalysisBuffer:  array[0..4095] of smallint; // newest 4096 samples
       AnalysisBufferSize: integer; // number of samples of BufferArray to analyze
 
+      Boost: integer; // index of IMicBoostVals to increase or reduce the volume
+      ThresholdIndex: integer; // index of IThresholdVals, minimum volume to not be ignored as noise
+
       LogBuffer:   TMemoryStream;              // full buffer
 
       // pitch detection
@@ -138,12 +141,24 @@ type
 
       {**
        * Validates the mic settings.
-       * If a player was assigned to multiple mics a popup will be displayed
-       * with the ID of the player.
-       * The return value is the player number of the first player that is not
-       * configured correctly or 0 if all players are correct.
+       * The return value is the number of the first microphone that uses the same
+       * device and channel as a previous one or 0 if all are correct.
        *}
       function ValidateSettings: integer;
+
+      {**
+       * Returns the numbers of the microphone profiles that a singer can use.
+       * Microphones has the one selected by each singer (0 is without microphone).
+       * Two profiles can't be used at the same time with the same channel or
+       * with different inputs of the same device.
+       *}
+      function GetFreeMicrophones(const Microphones: array of integer; Singer: integer): TIntegerDynArray;
+
+      {**
+       * Returns the channel and the device of a microphone profile or an empty
+       * string if there is no microphone (0).
+       *}
+      function GetMicrophoneDescription(Microphone: integer): UTF8String;
 
       {**
        * Checks if players 1 to PlayerCount are configured correctly.
@@ -191,6 +206,7 @@ type
 implementation
 
 uses
+  ULanguage,
   ULog,
   UNote;
 
@@ -248,6 +264,8 @@ end;
 constructor TCaptureBuffer.Create;
 begin
   inherited;
+  Boost := MIC_BOOST_OFF;
+  ThresholdIndex := THRESHOLD_DEFAULT;
   LogBuffer := TMemoryStream.Create;
   fAnalysisBufferLock := SDL_CreateMutex();
   AnalysisBufferSize := Length(AnalysisBuffer);
@@ -363,7 +381,7 @@ begin
          MaxVolume := Volume;
     end;
 
-    Threshold := IThresholdVals[Ini.ThresholdIndex];
+    Threshold := IThresholdVals[Self.ThresholdIndex];
 
     // check if signal has an acceptable volume (ignore background-noise)
     if MaxVolume >= Threshold then
@@ -483,16 +501,12 @@ var
   Value:        longint;
   SampleCount:  integer;
   SampleBuffer: PSmallIntArray; // buffer handled as array of samples
-  Boost:        byte;
+  Gain:         single;
 begin
-  // TODO: set boost per device
-  case Ini.MicBoost of
-    0:   Boost := 1;
-    1:   Boost := 2;
-    2:   Boost := 4;
-    3:   Boost := 8;
-    else Boost := 1;
-  end;
+  if Self.Boost = MIC_BOOST_OFF then
+    Exit;
+
+  Gain := IMicBoostVals[Self.Boost];
 
   // at the moment we will boost SInt16 data only
   if (AudioFormat.Format = asfS16) then
@@ -504,7 +518,7 @@ begin
     // boost buffer
     for i := 0 to SampleCount-1 do
     begin
-      Value := SampleBuffer^[i] * Boost;
+      Value := Round(SampleBuffer^[i] * Gain);
 
       if Value > High(Smallint) then
         Value := High(Smallint);
@@ -597,6 +611,11 @@ begin
           deviceCfg.ChannelToPlayerMap[i] := CHANNEL_OFF;
         end;
 
+        // microphones configured with a non-existing channel use the last one
+        for i := 0 to High(Ini.MicrophonesDevices) do
+          if (Ini.MicrophonesDevices[i] = deviceCfg.Name) and (Ini.MicrophonesChannels[i] > High(deviceCfg.ChannelToPlayerMap)) then
+            Ini.MicrophonesChannels[i] := Max(High(deviceCfg.ChannelToPlayerMap), 0);
+
         // associate ini-index with device
         device.CfgIndex := deviceIniIndex;
         break;
@@ -631,45 +650,77 @@ begin
       end;
     end;
   end;
+  Ini.ApplyMicrophones();
 end;
 
 function TAudioInputProcessor.ValidateSettings: integer;
 var
   I, J: integer;
-  PlayerID: integer;
-  PlayerMap: array [0 .. UIni.IMaxPlayerCount - 1] of boolean;
-  InputDevice: TAudioInputDevice;
-  InputDeviceCfg: PInputDeviceConfig;
 begin
-  // mark all players as unassigned
-  for I := 0 to High(PlayerMap) do
-    PlayerMap[I] := false;
-
-  // iterate over all active devices
-  for I := 0 to High(DeviceList) do
-  begin
-    InputDevice := DeviceList[I];
-    InputDeviceCfg := @Ini.InputDeviceConfig[InputDevice.CfgIndex];
-    // iterate over all channels of the current devices
-    for J := 0 to High(InputDeviceCfg.ChannelToPlayerMap) do
-    begin
-      // get player that was mapped to the current device channel
-      PlayerID := InputDeviceCfg.ChannelToPlayerMap[J];
-      if (PlayerID <> CHANNEL_OFF) then
-      begin
-        // check if player is already assigned to another device/channel
-        if (PlayerMap[PlayerID - 1]) then
+  Result := 0;
+  for I := 1 to High(Ini.MicrophonesDevices) do
+    if Ini.MicrophonesDevices[I] <> '' then
+      for J := 0 to I - 1 do
+        if
+          (Ini.MicrophonesDevices[I] = Ini.MicrophonesDevices[J])
+          and (Ini.MicrophonesChannels[I] = Ini.MicrophonesChannels[J])
+        then
         begin
-          Result := PlayerID;
+          Result := I + 1;
           Exit;
         end;
+end;
 
-        // mark player as assigned to a device
-        PlayerMap[PlayerID - 1] := true;
-      end;
+function TAudioInputProcessor.GetFreeMicrophones(const Microphones: array of integer; Singer: integer): TIntegerDynArray;
+var
+  I, J, Used: integer;
+  IsFree: boolean;
+begin
+  SetLength(Result, 0);
+  for I := 0 to High(Ini.MicrophonesDevices) do
+  begin
+    IsFree := false;
+    for J := 0 to High(Self.DeviceList) do // the device must be plugged in and have the channel
+      if
+        Assigned(Self.DeviceList[J])
+        and (Ini.MicrophonesDevices[I] <> '')
+        and (Ini.MicrophonesDevices[I] = Ini.InputDeviceConfig[Self.DeviceList[J].CfgIndex].Name)
+        and (Ini.MicrophonesChannels[I] < Self.DeviceList[J].AudioFormat.Channels)
+      then
+        IsFree := true;
+
+    for J := 0 to High(Microphones) do
+    begin
+      Used := Microphones[J] - 1;
+      if
+        (J <> Singer)
+        and (Used >= 0)
+        and (Ini.MicrophonesDevices[Used] = Ini.MicrophonesDevices[I])
+        and (
+          (Ini.MicrophonesChannels[Used] = Ini.MicrophonesChannels[I])
+          or (Ini.MicrophonesInputs[Used] <> Ini.MicrophonesInputs[I])
+        )
+      then
+        IsFree := false;
+    end;
+    if IsFree then
+    begin
+      SetLength(Result, Length(Result) + 1);
+      Result[High(Result)] := I + 1;
     end;
   end;
-  Result := 0;
+end;
+
+function TAudioInputProcessor.GetMicrophoneDescription(Microphone: integer): UTF8String;
+begin
+  if Microphone = 0 then
+    Result := ''
+  else
+    Result := Format('%s %d · %s', [
+      ULanguage.Language.Translate('SING_OPTIONS_MICROPHONES_CHANNEL'),
+      Ini.MicrophonesChannels[Microphone - 1] + 1,
+      Ini.MicrophonesDevices[Microphone - 1]
+    ]);
 end;
 
 function TAudioInputProcessor.CheckPlayersConfig(PlayerCount: cardinal;
@@ -827,6 +878,8 @@ begin
       end
       else
       begin
+        AudioInputProcessor.Sound[Player].Boost := Ini.PlayersBoosts[Player];
+        AudioInputProcessor.Sound[Player].ThresholdIndex := Ini.PlayersThresholds[Player];
         Device.LinkCaptureBuffer(ChannelIndex, AudioInputProcessor.Sound[Player]);
         DeviceUsed := true;
       end;

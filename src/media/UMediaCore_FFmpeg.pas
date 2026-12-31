@@ -18,6 +18,9 @@
     You should have received a copy of the GNU General Public License
     along with this program. Check "LICENSE" file. If not, see 
 	<http://www.gnu.org/licenses/>.
+
+    FFmpeg 9 compatibility code adapted from UltraStar Deluxe
+    (GPL-2.0-or-later).
  *}
 
 unit UMediaCore_FFmpeg;
@@ -44,11 +47,16 @@ uses
   UPath;
 
 type
+  PPacketList = ^TPacketList;
+  TPacketList = record
+    pkt: PAVPacket;
+    next: ^TPacketList;
+  end;
   PPacketQueue = ^TPacketQueue;
   TPacketQueue = class
     private
-      FirstListEntry: PAVPacketList;
-      LastListEntry:  PAVPacketList;
+      FirstListEntry: PPacketList;
+      LastListEntry:  PPacketList;
       PacketCount: integer;
       Mutex:     PSDL_Mutex;
       Condition: PSDL_Cond;
@@ -60,13 +68,12 @@ type
 
       function Put(Packet : PAVPacket): integer;
       function PutStatus(StatusFlag: integer; StatusInfo: Pointer): integer;
-      procedure FreeStatusInfo(var Packet: TAVPacket);
-      function GetStatusInfo(var Packet: TAVPacket): Pointer;
-      function Get(var Packet: TAVPacket; Blocking: boolean): integer;
+      procedure FreeStatusInfo(Packet: PAVPacket);
+      function GetStatusInfo(Packet: PAVPacket): Pointer;
+      function Get(var Packet: PAVPacket; Blocking: boolean): integer;
       function GetSize(): integer;
       procedure Flush();
       procedure Abort();
-      function IsAborted(): boolean;
   end;
 
 const
@@ -95,6 +102,7 @@ type
       procedure UnlockAVCodec();
       function AVFormatOpenInput(ps: PPAVFormatContext; filename: {const} PAnsiChar): Integer;
       procedure AVFormatCloseInput(ps: PPAVFormatContext);
+      function GetCodecContext(stream: PAVStream; codec: PAVCodec): PAVCodecContext;
   end;
 
 implementation
@@ -103,7 +111,6 @@ uses
   SysUtils,
   UConfig;
 
-{$IF LIBAVFORMAT_VERSION >= 54029104}
 { redeclaration of constants with the same names as deprecated
   constants in order to reuse old callback definitions }
 const
@@ -111,23 +118,6 @@ const
   URL_WRONLY = 1; (**< write-only *)
   URL_RDWR   = 2; (**< read-write *)
   BLOCKSIZE  = 4 * 1024;
-{$ELSE}
-function FFmpegStreamOpen(h: PURLContext; filename: PAnsiChar; flags: cint): cint; cdecl; forward;
-function FFmpegStreamRead(h: PURLContext; buf: PByteArray; size: cint): cint; cdecl; forward;
-function FFmpegStreamWrite(h: PURLContext; buf: PByteArray; size: cint): cint; cdecl; forward;
-function FFmpegStreamSeek(h: PURLContext; pos: cint64; whence: cint): cint64; cdecl; forward;
-function FFmpegStreamClose(h: PURLContext): cint; cdecl; forward;
-
-const
-  UTF8FileProtocol: TURLProtocol = (
-      name:      'ufile';
-      url_open:  FFmpegStreamOpen;
-      url_read:  FFmpegStreamRead;
-      url_write: FFmpegStreamWrite;
-      url_seek:  FFmpegStreamSeek;
-      url_close: FFmpegStreamClose;
-  );
-{$ENDIF}
 
 var
   Instance: TMediaCore_FFmpeg;
@@ -164,7 +154,6 @@ begin
         ['libavcodec', hexVerToStr(headerVersion), hexVerToStr(libVersion)]));
   end;
 
-  {$IF LIBAVFORMAT_VERSION >= 52020000} // 52.20.0
   libVersion := avformat_version();
   headerVersion := AV_VERSION_INT(
       LIBAVFORMAT_VERSION_MAJOR,
@@ -175,9 +164,7 @@ begin
     Log.LogError(Format('%s header (%s) and DLL (%s) versions do not match.',
         ['libavformat', hexVerToStr(headerVersion), hexVerToStr(libVersion)]));
   end;
-  {$IFEND}
 
-  {$IF LIBAVUTIL_VERSION >= 49008000} // 49.8.0
   libVersion := avutil_version();
   headerVersion := AV_VERSION_INT(
       LIBAVUTIL_VERSION_MAJOR,
@@ -188,9 +175,7 @@ begin
     Log.LogError(Format('%s header (%s) and DLL (%s) versions do not match.',
         ['libavutil', hexVerToStr(headerVersion), hexVerToStr(libVersion)]));
   end;
-  {$IFEND}
   
-  {$IF LIBSWSCALE_VERSION >= 000006001} // 0.6.1
   libVersion := swscale_version();
   headerVersion := AV_VERSION_INT(
       LIBSWSCALE_VERSION_MAJOR,
@@ -201,7 +186,6 @@ begin
     Log.LogError(Format('%s header (%s) and DLL (%s) versions do not match.',
         ['libswscale', hexVerToStr(headerVersion), hexVerToStr(libVersion)]));
   end;
-  {$IFEND}
 end;
 
 constructor TMediaCore_FFmpeg.Create();
@@ -209,13 +193,6 @@ begin
   inherited;
 
   CheckVersions();
-
-  {$IF LIBAVFORMAT_VERSION <= 52111000} // 52.110.0
-  av_register_protocol(@UTF8FileProtocol);
-  {$ELSEIF LIBAVFORMAT_VERSION < 54029104}
-  av_register_protocol2(@UTF8FileProtocol, sizeof(UTF8FileProtocol));
-  {$IFEND}
-
   AVCodecLock := SDL_CreateMutex();
 end;
 
@@ -244,22 +221,11 @@ begin
 end;
 
 function TMediaCore_FFmpeg.GetErrorString(ErrorNum: integer): string;
+var
+  ErrorBuf: array[0..255] of AnsiChar;
 begin
-{$IF LIBAVUTIL_VERSION < 50043000} // < 50.43.0
-  case ErrorNum of
-    AVERROR_IO:           Result := 'AVERROR_IO';
-    AVERROR_NUMEXPECTED:  Result := 'AVERROR_NUMEXPECTED';
-    AVERROR_INVALIDDATA:  Result := 'AVERROR_INVALIDDATA';
-    AVERROR_NOMEM:        Result := 'AVERROR_NOMEM';
-    AVERROR_NOFMT:        Result := 'AVERROR_NOFMT';
-    AVERROR_NOTSUPP:      Result := 'AVERROR_NOTSUPP';
-    AVERROR_NOENT:        Result := 'AVERROR_NOENT';
-    AVERROR_PATCHWELCOME: Result := 'AVERROR_PATCHWELCOME';
-    else                  Result := 'AVERROR_#'+inttostr(ErrorNum);
-  end;
-{$ELSE}
-  Result := '';
-{$IFEND}
+  av_strerror(ErrorNum, @ErrorBuf[0], SizeOf(ErrorBuf));
+  Result := ErrorBuf;
 end;
 
 {
@@ -279,33 +245,31 @@ begin
 
   for i := 0 to FormatCtx.nb_streams-1 do
   begin
-{$IF LIBAVFORMAT_VERSION <= 52111000} // <= 52.111.0
-    Stream := FormatCtx.streams[i];
-{$ELSE}
     Stream := PPAVStream(PtrUInt(FormatCtx.streams) + i * Sizeof(pointer))^;
-{$IFEND}
 
-{$IF LIBAVCODEC_VERSION < 52064000} // < 52.64.0
-    if (Stream.codec.codec_type = CODEC_TYPE_VIDEO) and
-       (FirstVideoStream < 0) then
+{$IF LIBAVFORMAT_VERSION < 59000000}
+    if (Stream.codec.codec_type = AVMEDIA_TYPE_VIDEO) and
+       (FirstVideoStream < 0) and
+       ((Stream.disposition and AV_DISPOSITION_ATTACHED_PIC) <> AV_DISPOSITION_ATTACHED_PIC) then
     begin
       FirstVideoStream := i;
     end;
 
-    if (Stream.codec.codec_type = CODEC_TYPE_AUDIO) and
+    if (Stream.codec.codec_type = AVMEDIA_TYPE_AUDIO) and
        (FirstAudioStream < 0) then
     begin
       FirstAudioStream := i;
     end;
   end;
 {$ELSE}
-    if (Stream.codec.codec_type = AVMEDIA_TYPE_VIDEO) and
-       (FirstVideoStream < 0) then
+    if (Stream.codecpar.codec_type = AVMEDIA_TYPE_VIDEO) and
+       (FirstVideoStream < 0) and
+       ((Stream.disposition and AV_DISPOSITION_ATTACHED_PIC) <> AV_DISPOSITION_ATTACHED_PIC) then
     begin
       FirstVideoStream := i;
     end;
 
-    if (Stream.codec.codec_type = AVMEDIA_TYPE_AUDIO) and
+    if (Stream.codecpar.codec_type = AVMEDIA_TYPE_AUDIO) and
        (FirstAudioStream < 0) then
     begin
       FirstAudioStream := i;
@@ -329,16 +293,12 @@ begin
 
   for i := 0 to FormatCtx^.nb_streams-1 do
   begin
-{$IF LIBAVFORMAT_VERSION <= 52111000} // <= 52.111.0
-    Stream := FormatCtx^.streams[i];
-{$ELSE}
     Stream := PPAVStream(PtrUInt(FormatCtx^.streams) + i * Sizeof(pointer))^;
-{$IFEND}
 
-{$IF LIBAVCODEC_VERSION < 52064000} // < 52.64.0
-    if (Stream.codec^.codec_type = CODEC_TYPE_AUDIO) then
-{$ELSE}
+{$IF LIBAVFORMAT_VERSION < 59000000}
     if (Stream.codec^.codec_type = AVMEDIA_TYPE_AUDIO) then
+{$ELSE}
+    if (Stream.codecpar^.codec_type = AVMEDIA_TYPE_AUDIO) then
 {$IFEND}
     begin
       StreamIndex := i;
@@ -381,11 +341,7 @@ end;
  * http://www.mail-archive.com/libav-user@mplayerhq.hu/msg02460.html
  *}
 
-{$IF LIBAVFORMAT_VERSION >= 54029104}
 function FFmpegStreamOpen(Out h: Pointer; filename: PAnsiChar; flags: Integer): Integer;
-{$ELSE}
-function FFmpegStreamOpen(h: PURLContext; filename: PAnsiChar; flags: cint): cint; cdecl;
-{$ENDIF}
 var
   Stream: TStream;
   Mode: word;
@@ -412,33 +368,17 @@ begin
 
   try
     Stream := TBinaryFileStream.Create(FilePath, Mode);
-    {$IF LIBAVFORMAT_VERSION >= 54029104}
     h := Stream;
-    {$ELSE}
-    h.priv_data := Stream;
-    {$ENDIF}
   except
-{$IF LIBAVUTIL_VERSION < 50043000} // < 50.43.0
-    Result := AVERROR_NOENT;
-{$ELSE}
     Result := -1;
-{$IFEND}
   end;
 end;
 
-{$IF LIBAVFORMAT_VERSION >= 54029104}
 function FFmpegStreamRead(h: Pointer; buf: PByteArray; size: cint): cint; cdecl;
-{$ELSE}
-function FFmpegStreamRead(h: PURLContext; buf: PByteArray; size: cint): cint; cdecl;
-{$ENDIF}
 var
   Stream: TStream;
 begin
-  {$IF LIBAVFORMAT_VERSION >= 54029104}
   Stream := TStream(h);
-  {$ELSE}
-  Stream := TStream(h.priv_data);
-  {$ENDIF}
   if (Stream = nil) then
     raise EInvalidContainer.Create('FFmpegStreamRead on nil');
   try
@@ -446,21 +386,15 @@ begin
   except
     Result := -1;
   end;
+  if Result = 0 then
+    Result := AVERROR_EOF;
 end;
 
-{$IF LIBAVFORMAT_VERSION >= 54029104}
 function FFmpegStreamWrite(h: Pointer; buf: PByteArray; size: cint): cint; cdecl;
-{$ELSE}
-function FFmpegStreamWrite(h: PURLContext; buf: PByteArray; size: cint): cint; cdecl;
-{$ENDIF}
 var
   Stream: TStream;
 begin
-  {$IF LIBAVFORMAT_VERSION >= 54029104}
   Stream := TStream(h);
-  {$ELSE}
-  Stream := TStream(h.priv_data);
-  {$ENDIF}
   if (Stream = nil) then
     raise EInvalidContainer.Create('FFmpegStreamWrite on nil');
   try
@@ -470,20 +404,12 @@ begin
   end;
 end;
 
-{$IF LIBAVFORMAT_VERSION >= 54029104}
 function FFmpegStreamSeek(h: Pointer; pos: cint64; whence: cint): cint64; cdecl;
-{$ELSE}
-function FFmpegStreamSeek(h: PURLContext; pos: cint64; whence: cint): cint64; cdecl;
-{$ENDIF}
 var
   Stream : TStream;
   Origin : TSeekOrigin;
 begin
-  {$IF LIBAVFORMAT_VERSION >= 54029104}
   Stream := TStream(h);
-  {$ELSE}
-  Stream := TStream(h.priv_data);
-  {$ENDIF}
   if (Stream = nil) then
     raise EInvalidContainer.Create('FFmpegStreamSeek on nil');
   case whence of
@@ -500,19 +426,11 @@ begin
   Result := Stream.Seek(pos, Origin);
 end;
 
-{$IF LIBAVFORMAT_VERSION >= 54029104}
 function FFmpegStreamClose(h: Pointer): Integer;
-{$ELSE}
-function FFmpegStreamClose(h: PURLContext): cint; cdecl;
-{$ENDIF}
 var
   Stream : TStream;
 begin
-  {$IF LIBAVFORMAT_VERSION >= 54029104}
   Stream := TStream(h);
-  {$ELSE}
-  Stream := TStream(h.priv_data);
-  {$ENDIF}
   try
     Stream.Free;
   except
@@ -522,31 +440,75 @@ begin
 end;
 
 function TMediaCore_FFmpeg.AVFormatOpenInput(ps: PPAVFormatContext; filename: {const} PAnsiChar): Integer;
-{$IF LIBAVFORMAT_VERSION >= 54029104}
 var
   h: Pointer;
   buffer: Pointer;
-{$ENDIF}
+  pb: PAVIOContext;
 begin
-  {$IF LIBAVFORMAT_VERSION >= 54029104}
+  ps^ := nil;
+  h := nil;
+  Result := FFmpegStreamOpen(h, filename, URL_RDONLY);
+  if Result < 0 then
+    Exit;
+
   ps^ := avformat_alloc_context();
+  if ps^ = nil then
+  begin
+    FFmpegStreamClose(h);
+    Result := AVERROR(12);
+    Exit;
+  end;
   buffer := av_malloc(BLOCKSIZE);
-  FFmpegStreamOpen(h, filename, URL_RDONLY);
-  ps^^.pb := avio_alloc_context(buffer, BLOCKSIZE, 0, h, FFmpegStreamRead, FFmpegStreamWrite, FFmpegStreamSeek);
+  if buffer = nil then
+  begin
+    avformat_free_context(ps^);
+    ps^ := nil;
+    FFmpegStreamClose(h);
+    Result := AVERROR(12);
+    Exit;
+  end;
+  pb := avio_alloc_context(buffer, BLOCKSIZE, 0, h, FFmpegStreamRead, FFmpegStreamWrite, FFmpegStreamSeek);
+  if pb = nil then
+  begin
+    av_free(buffer);
+    avformat_free_context(ps^);
+    ps^ := nil;
+    FFmpegStreamClose(h);
+    Result := AVERROR(12);
+    Exit;
+  end;
+  ps^^.pb := pb;
   Result := avformat_open_input(ps, filename, nil, nil);
-  {$ELSE}
-  Result := 0;
-  {$ENDIF}
+  if Result < 0 then
+  begin
+    av_free(pb^.buffer);
+    FFmpegStreamClose(h);
+    avio_context_free(@pb);
+  end;
 end;
 
 procedure TMediaCore_FFmpeg.AVFormatCloseInput(ps: PPAVFormatContext);
+var
+  pb: PAVIOContext;
 begin
-  {$IF LIBAVFORMAT_VERSION >= 54029104}
-  av_free(ps^^.pb.buffer);
-  FFmpegStreamClose(ps^^.pb.opaque);
-  { avformat_close_input frees AVIOContext pb, no avio_close needed }
+  pb := ps^^.pb;
   { avformat_close_input frees AVFormatContext, no additional avformat_free_context needed }
   avformat_close_input(ps);
+  av_free(pb^.buffer);
+  FFmpegStreamClose(pb^.opaque);
+  avio_context_free(@pb);
+end;
+
+function TMediaCore_FFmpeg.GetCodecContext(stream: PAVStream; codec: PAVCodec): PAVCodecContext;
+begin
+  {$IF LIBAVFORMAT_VERSION < 59000000}
+  Result := stream^.codec;
+  {$ELSE}
+  Result := avcodec_alloc_context3(codec);
+  if (Result <> nil) and (avcodec_parameters_to_context(Result, stream^.codecpar) < 0) then
+    avcodec_free_context(@Result);
+  if Result = nil then
+    Log.LogError('Failed to allocate context', 'TMediaCore_FFmpeg.GetCodecContext');
   {$ENDIF}
 end;
 
@@ -584,33 +546,33 @@ begin
   SDL_UnlockMutex(Mutex);
 end;
 
-function TPacketQueue.IsAborted(): boolean;
-begin
-  SDL_LockMutex(Mutex);
-  Result := AbortRequest;
-  SDL_UnlockMutex(Mutex);
-end;
-
+// The queue will take over memory management of Packet (should not be freed by caller)
 function TPacketQueue.Put(Packet : PAVPacket): integer;
 var
-  CurrentListEntry : PAVPacketList;
+  CurrentListEntry : PPacketList;
 begin
   Result := -1;
 
   if (Packet = nil) then
     Exit;
 
-  if (PChar(Packet^.data) <> STATUS_PACKET) then
-  begin
-    if (av_dup_packet(Packet) < 0) then
-      Exit;
-  end;
-
-  CurrentListEntry := av_malloc(SizeOf(TAVPacketList));
+  New(CurrentListEntry);
   if (CurrentListEntry = nil) then
     Exit;
 
-  CurrentListEntry^.pkt  := Packet^;
+  CurrentListEntry^.pkt := Packet;
+  {$IF LIBAVFORMAT_VERSION < 59000000}
+  if (PChar(Packet^.data) <> STATUS_PACKET) then
+  begin
+    // duplicate data if not valid beyond next av_read_frame
+    if (av_dup_packet(@(CurrentListEntry^.pkt)) < 0) then
+    begin
+      av_free(CurrentListEntry);
+      Exit;
+    end;
+  end;
+  {$ENDIF}
+
   CurrentListEntry^.next := nil;
 
   SDL_LockMutex(Mutex);
@@ -623,7 +585,7 @@ begin
     LastListEntry := CurrentListEntry;
     Inc(PacketCount);
 
-    Size := Size + CurrentListEntry^.pkt.size;
+    Size := Size + CurrentListEntry^.pkt^.size;
     SDL_CondSignal(Condition);
   finally
     SDL_UnlockMutex(Mutex);
@@ -642,37 +604,49 @@ end;
  *)
 function TPacketQueue.PutStatus(StatusFlag: integer; StatusInfo: Pointer): integer;
 var
-  TempPacket: PAVPacket;
+  Packet: PAVPacket;
 begin
-  // create temp. package
-  TempPacket := av_malloc(SizeOf(TAVPacket));
-  if (TempPacket = nil) then
+  Packet := av_packet_alloc();
+  if (Packet = nil) then
   begin
     Result := -1;
     Exit;
   end;
-  // init package
-  av_init_packet(TempPacket^);
-  TempPacket^.data  := Pointer(STATUS_PACKET);
-  TempPacket^.flags := StatusFlag;
-  // put a copy of the package into the queue
-  Result := Put(TempPacket);
-  // data has been copied -> delete temp. package
-  av_free(TempPacket);
+
+  Packet^.data  := Pointer(STATUS_PACKET);
+  Packet^.flags := StatusFlag;
+  {$IF LIBAVCODEC_VERSION_MAJOR >= 59}
+  Packet^.opaque  := StatusInfo;
+  {$ELSE}
+  Packet^.side_data := StatusInfo;
+  {$ENDIF}
+
+  Result := Put(Packet);
 end;
 
-procedure TPacketQueue.FreeStatusInfo(var Packet: TAVPacket);
+procedure TPacketQueue.FreeStatusInfo(Packet: PAVPacket);
 begin
+  {$IF LIBAVCODEC_VERSION_MAJOR >= 59}
+    FreeMemAndNil(Packet^.opaque);
+  {$ELSE}
+    FreeMemAndNil(Packet^.side_data);
+  {$ENDIF}
+
 end;
 
-function TPacketQueue.GetStatusInfo(var Packet: TAVPacket): Pointer;
+function TPacketQueue.GetStatusInfo(Packet: PAVPacket): Pointer;
 begin
-  Result := nil;
+  {$IF LIBAVCODEC_VERSION_MAJOR >= 59}
+  Result := Packet^.opaque;
+  {$ELSE}
+  Result := Packet^.side_data;
+  {$ENDIF}
 end;
 
-function TPacketQueue.Get(var Packet: TAVPacket; Blocking: boolean): integer;
+// The caller takes over memory management of Packet
+function TPacketQueue.Get(var Packet: PAVPacket; Blocking: boolean): integer;
 var
-  CurrentListEntry: PAVPacketList;
+  CurrentListEntry: PPacketList;
 const
   WAIT_TIMEOUT = 10; // timeout in ms
 begin
@@ -693,9 +667,9 @@ begin
           LastListEntry := nil;
         Dec(PacketCount);
 
-        Size := Size - CurrentListEntry^.pkt.size;
+        Size := Size - CurrentListEntry^.pkt^.size;
         Packet := CurrentListEntry^.pkt;
-        av_free(CurrentListEntry);
+        Dispose(CurrentListEntry);
 
         Result := 1;
         Break;
@@ -730,7 +704,7 @@ end;
 
 procedure TPacketQueue.Flush();
 var
-  CurrentListEntry, TempListEntry: PAVPacketList;
+  CurrentListEntry, TempListEntry: PPacketList;
 begin
   SDL_LockMutex(Mutex);
 
@@ -739,12 +713,13 @@ begin
   begin
     TempListEntry := CurrentListEntry^.next;
     // free status data
-    if (PChar(CurrentListEntry^.pkt.data) = STATUS_PACKET) then
+    if (PChar(CurrentListEntry^.pkt^.data) = STATUS_PACKET) then
       FreeStatusInfo(CurrentListEntry^.pkt);
+
     // free packet data
-    av_packet_unref(@CurrentListEntry^.pkt);
-    // Note: param must be a pointer to a pointer!
-    av_freep(@CurrentListEntry);
+    av_packet_free(@(CurrentListEntry^.pkt));
+
+    Dispose(CurrentListEntry);
     CurrentListEntry := TempListEntry;
   end;
   LastListEntry := nil;

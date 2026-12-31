@@ -46,7 +46,7 @@ uses
   UScreenMain,
   UScreenPlayerSelector,
   UScreenOptions,
-  UScreenOptionsGame,
+  UScreenOptionsGeneral,
   UScreenOptionsGraphics,
   UScreenOptionsSound,
   UScreenOptionsLyrics,
@@ -56,18 +56,20 @@ uses
   UScreenOptionsNetwork,
   UScreenOptionsWebcam,
   UScreenOptionsProfiles,
+  UScreenOptionsSongdirs,
   UScreenSong,
   UScreenSingController,
   UScreenJukebox,
   UScreenJukeboxOptions,
-  UScreenJukeboxPlaylist,
   UScreenScore,
-  UScreenTop5,
+  UScreenTop10,
   UScreenOpen,
   UScreenAbout,
   UScreenDevelopers,
   USkins,
   UScreenSongMenu,
+  UScreenSongQueue,
+  UScreenNotification,
   {Party Screens}
   UScreenPartyNewRound,
   UScreenPartyScore,
@@ -119,66 +121,66 @@ var
   Screens:    integer;
   ScreenAct:  integer;
   ScreenX:    integer;
-  LastX, LastY:    integer;
   LastW, LastH:    integer;
-  HasValidPosition:     boolean;
   HasValidSize:         boolean;
 
-  ScreenLoading:      TScreenLoading;
-  ScreenMain:         TScreenMain;
-  ScreenPlayerSelector: TScreenPlayerSelector;
-  ScreenSong:         TScreenSong;
-  ScreenSing:         TScreenSingController;
+  ScreenLoading:            TScreenLoading = nil;
+  ScreenMain:               TScreenMain = nil;
+  ScreenPlayerSelector:     TScreenPlayerSelector = nil;
+  ScreenSong:               TScreenSong = nil;
+  ScreenSing:               TScreenSingController = nil;
 
-  ScreenJukebox:         TScreenJukebox;
-  ScreenJukeboxOptions:  TScreenJukeboxOptions;
-  ScreenJukeboxPlaylist: TScreenJukeboxPlaylist;
+  ScreenJukebox:            TScreenJukebox = nil;
+  ScreenJukeboxOptions:     TScreenJukeboxOptions = nil;
 
-  ScreenScore:        TScreenScore;
-  ScreenTop5:         TScreenTop5;
-  ScreenOptions:          TScreenOptions;
-  ScreenOptionsGame:      TScreenOptionsGame;
-  ScreenOptionsGraphics:  TScreenOptionsGraphics;
-  ScreenOptionsSound:     TScreenOptionsSound;
-  ScreenOptionsLyrics:    TScreenOptionsLyrics;
-  ScreenOptionsThemes:    TScreenOptionsThemes;
-  ScreenOptionsMicrophones:    TScreenOptionsMicrophones;
-  ScreenOptionsAdvanced:  TScreenOptionsAdvanced;
-  ScreenOptionsNetwork:   TScreenOptionsNetwork;
-  ScreenOptionsWebcam:    TScreenOptionsWebcam;
-  ScreenOptionsProfiles:  TScreenOptionsProfiles;
-  ScreenOpen:         TScreenOpen;
-  ScreenAbout:        TScreenAbout;
-  ScreenDevelopers:   TScreenDevelopers;
+  ScreenScore:              TScreenScore = nil;
+  ScreenTop10:              TScreenTop10 = nil;
+  ScreenOptions:            TScreenOptions = nil;
+  ScreenOptionsGeneral:     TScreenOptionsGeneral = nil;
+  ScreenOptionsGraphics:    TScreenOptionsGraphics = nil;
+  ScreenOptionsSound:       TScreenOptionsSound = nil;
+  ScreenOptionsLyrics:      TScreenOptionsLyrics = nil;
+  ScreenOptionsThemes:      TScreenOptionsThemes = nil;
+  ScreenOptionsMicrophones: TScreenOptionsMicrophones = nil;
+  ScreenOptionsAdvanced:    TScreenOptionsAdvanced = nil;
+  ScreenOptionsNetwork:     TScreenOptionsNetwork = nil;
+  ScreenOptionsWebcam:      TScreenOptionsWebcam = nil;
+  ScreenOptionsProfiles:    TScreenOptionsProfiles = nil;
+  ScreenOptionsSongdirs:    TScreenOptionsSongdirs = nil;
+  ScreenOpen:               TScreenOpen = nil;
+  ScreenAbout:              TScreenAbout = nil;
+  ScreenDevelopers:         TScreenDevelopers = nil;
 
-  ScreenSongMenu:     TScreenSongMenu;
+  ScreenSongMenu:           TScreenSongMenu = nil;
+  ScreenSongQueue:          TScreenSongQueue = nil;
+  ScreenNotification:       TScreenNotification = nil;
 
   //Party Screens
   //ScreenSingModi:         TScreenSingModi;
-  ScreenPartyNewRound:    TScreenPartyNewRound;
-  ScreenPartyScore:       TScreenPartyScore;
-  ScreenPartyWin:         TScreenPartyWin;
-  ScreenPartyOptions:     TScreenPartyOptions;
-  ScreenPartyPlayer:      TScreenPartyPlayer;
-  ScreenPartyRounds:      TScreenPartyRounds;
+  ScreenPartyNewRound:      TScreenPartyNewRound = nil;
+  ScreenPartyScore:         TScreenPartyScore = nil;
+  ScreenPartyWin:           TScreenPartyWin = nil;
+  ScreenPartyOptions:       TScreenPartyOptions = nil;
+  ScreenPartyPlayer:        TScreenPartyPlayer = nil;
+  ScreenPartyRounds:        TScreenPartyRounds = nil;
 
   // Tournament
-  ScreenPartyTournamentRounds:   TScreenPartyTournamentRounds;
-  ScreenPartyTournamentPlayer:   TScreenPartyTournamentPlayer;
-  ScreenPartyTournamentOptions:  TScreenPartyTournamentOptions;
-  ScreenPartyTournamentWin:      TScreenPartyTournamentWin;
+  ScreenPartyTournamentRounds:   TScreenPartyTournamentRounds = nil;
+  ScreenPartyTournamentPlayer:   TScreenPartyTournamentPlayer = nil;
+  ScreenPartyTournamentOptions:  TScreenPartyTournamentOptions = nil;
+  ScreenPartyTournamentWin:      TScreenPartyTournamentWin = nil;
 
   //StatsScreens
-  ScreenStatMain:         TScreenStatMain;
-  ScreenStatDetail:       TScreenStatDetail;
+  ScreenStatMain:           TScreenStatMain = nil;
+  ScreenStatDetail:         TScreenStatDetail = nil;
 
   //popup mod
-  ScreenPopupCheck: TScreenPopupCheck;
-  ScreenPopupError: TScreenPopupError;
-  ScreenPopupInfo:  TScreenPopupInfo;
-  ScreenPopupInsertUser: TScreenPopupInsertUser;
-  ScreenPopupSendScore:  TScreenPopupSendScore;
-  ScreenPopupScoreDownload: TScreenPopupScoreDownload;
+  ScreenPopupCheck:         TScreenPopupCheck = nil;
+  ScreenPopupError:         TScreenPopupError = nil;
+  ScreenPopupInfo:          TScreenPopupInfo = nil;
+  ScreenPopupInsertUser:    TScreenPopupInsertUser = nil;
+  ScreenPopupSendScore:     TScreenPopupSendScore = nil;
+  ScreenPopupScoreDownload: TScreenPopupScoreDownload = nil;
 
   //Notes
   Tex_Left:        array[1..UIni.IMaxPlayerCount] of TTexture;   //rename to tex_note_left
@@ -300,7 +302,6 @@ function SwitchVideoMode(Mode: FullscreenModes): FullscreenModes;
 function HasWindowState(Flag: integer): boolean;
 
 // events
-procedure OnWindowMoved(x,y: integer);
 procedure OnWindowResized(w,h: integer);
 
 implementation
@@ -327,9 +328,14 @@ const
 
 procedure Initialize3D(Title: string);
 begin
-  InitializeScreen(Title);
-  LoadTextures();
 
+  SDL_SetWindowIcon(Screen, UImage.LoadImage(UPathUtils.ResourcesPath.Append(WINDOW_ICON))); //load icon image (must be 32x32 for win32)
+
+  InitializeScreen(Title);
+
+  SDL_SetWindowTitle(Screen, PChar(Title));
+
+    LoadTextures();
   //screen loading
   ScreenLoading := TScreenLoading.Create;
   Display := TDisplay.Create;
@@ -355,7 +361,28 @@ end;
 
 procedure Finalize3D;
 begin
+ UnloadScreens;
+
+  if Assigned(Display) then
+    FreeAndNil(Display);
+
+  if Assigned(Texture) then
+    FreeAndNil(Texture);
+
   UnloadFontTextures;
+
+  if (glcontext <> nil) then
+  begin
+    SDL_GL_DeleteContext(glcontext);
+    glcontext := nil;
+  end;
+
+  if (Screen <> nil) then
+  begin
+    SDL_DestroyWindow(Screen);
+    Screen := nil;
+  end;
+
   SDL_QuitSubSystem(SDL_INIT_VIDEO);
 end;
 
@@ -364,6 +391,7 @@ var
   S:      string;
   W, H:   integer;
   X, Y:   integer; // offset for re-positioning
+  winW, winH, winX, winY: integer;
   Borderless, Fullscreen: boolean;
   Split: boolean;
   Disp: TSDL_DisplayMode;
@@ -436,14 +464,14 @@ NoDoubledResolution:
   begin
     Log.LogStatus('Set Video Mode...   Fullscreen', 'SDL_SetVideoMode');
     CurrentWindowMode := Mode_Fullscreen;
-    screen := SDL_CreateWindow('UltraStar Deluxe loading...',
+    screen := SDL_CreateWindow('UltraStar WorldParty is loading...',
               SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, W, H, SDL_WINDOW_OPENGL or SDL_WINDOW_FULLSCREEN or SDL_WINDOW_RESIZABLE);
   end
   else
   begin
     Log.LogStatus('Set Video Mode...   Windowed', 'SDL_SetVideoMode');
     CurrentWindowMode := Mode_Windowed;
-    screen := SDL_CreateWindow('UltraStar Deluxe loading...',
+    screen := SDL_CreateWindow('UltraStar WorldParty is loading...',
               SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, W, H, SDL_WINDOW_OPENGL or SDL_WINDOW_RESIZABLE);
   end;
 
@@ -451,12 +479,14 @@ NoDoubledResolution:
 
   if (screen = nil) then
   begin
-    Log.LogCritical('Creating window failed', 'SDL_SetVideoMode');
+    Log.LogCritical('Creating window failed' + SDL_GetError(), 'SDL_SetVideoMode');
+    Exit; // Exit in case of error
   end
   else
   begin
     X:=0; Y:=0;
-
+    SDL_GetWindowSize(Screen, @winW, @winH);
+	
     // check if created window has the desired size, otherwise override the config resolution value
     if SDL_GetWindowDisplayMode(screen, @Disp) = 0 then
     begin
@@ -471,13 +501,14 @@ NoDoubledResolution:
         Ini.SetResolution(Disp.w, Disp.h, false, true);
       end;
 
-      X := Disp.w - Screen.w;
-      Y := Disp.h - Screen.h;
+      X := Disp.w - WinW;
+      Y := Disp.h - WinH;
     end;
 
     // if screen is out of the visisble desktop area, move it back
     // this likely happens when creating a Window bigger than the possible desktop size
-    if (SDL_GetWindowFlags(screen) and SDL_WINDOW_FULLSCREEN = 0) and ((screen.x < 0) or (screen.Y < 0)) then
+	SDL_GetWindowPosition(screen, @winX, @winY);
+    if (SDL_GetWindowFlags(screen) and SDL_WINDOW_FULLSCREEN = 0) and ((winX < 0) or (winY < 0)) then
     begin
       // TODO: update SDL2
       //SDL_GetWindowBordersSize(screen, w, h, nil, nil);
@@ -505,8 +536,7 @@ NoDoubledResolution:
   // define virtual (Render) and real (Screen) screen size
   RenderW := 800;
   RenderH := 600;
-  ScreenW := Screen.w;
-  ScreenH := Screen.h;
+  SDL_GetWindowSize(Screen, @ScreenW, @ScreenH);
   // Activate Vertical synchronization (Limits FPS to 60, saving power in GPU)
   SDL_GL_SetSwapInterval(1); // VSYNC (currently Windows only)
 
@@ -516,8 +546,6 @@ NoDoubledResolution:
   glClear(GL_COLOR_BUFFER_BIT);
   SwapBuffers;}
 
-  SDL_SetWindowTitle(Screen, PChar(Title));
-  SDL_SetWindowIcon(Screen, UImage.LoadImage(UPathUtils.ResourcesPath.Append(WINDOW_ICON))); //load icon image (must be 32x32 for win32)
 end;
 
 function HasWindowState(Flag: integer): boolean;
@@ -525,10 +553,21 @@ begin
   Result := SDL_GetWindowFlags(screen) and Flag <> 0;
 end;
 
+{ Resizes the window and centers it in the display where it was }
+procedure ResizeAndCenterWindow(W, H: integer);
+var
+  Position: integer;
+begin
+  Position := SDL_WINDOWPOS_CENTERED_MASK or SDL_GetWindowDisplayIndex(screen);
+  SDL_SetWindowSize(screen, W, H); // the final size is needed to center the window properly
+  SDL_SetWindowPosition(screen, Position, Position);
+end;
+
 procedure UpdateResolution();
   var
     Disp: TSDL_DisplayMode;
     Event: TSDL_event;
+    CurrentW, CurrentH: integer;
 begin
   if CurrentWindowMode = Mode_Borderless then Exit;
   case CurrentWindowMode of
@@ -542,13 +581,11 @@ begin
     Mode_Windowed:
     begin
       Ini.GetResolution(Disp.W, Disp.H);
-      SDL_SetWindowSize(screen, Disp.W, Disp.H);
+      SDL_GetWindowSize(screen, @CurrentW, @CurrentH);
 
-      // re-center window if it wasn't moved already, keeps it centered
-      if not HasValidPosition then
-      begin
-        SDL_SetWindowPosition(screen, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
-      end;
+      // re-center window only when the resolution changes, otherwise keep the position chosen by the user
+      if (CurrentW <> Disp.W) or (CurrentH <> Disp.H) then
+        ResizeAndCenterWindow(Disp.W, Disp.H);
 
       // simulate window re-drawing, otherwise the context will be different sized
       Event.user.type_ := SDL_WINDOWEVENT;
@@ -598,7 +635,7 @@ begin
 
     ScreenW := LastW; ScreenH := LastH;
     if not HasValidSize then Ini.GetResolution(ScreenW, ScreenH);
-    SDL_SetWindowSize(screen, ScreenW, ScreenH);
+    ResizeAndCenterWindow(ScreenW, ScreenH);
   end;
 
   CurrentWindowMode := Mode;
@@ -609,19 +646,6 @@ begin
   if Mode = Mode_Windowed then Mode := CurrentWindowMode;
   SetVideoMode(CurrentWindowMode xor Mode);
   Result := CurrentWindowMode;
-end;
-
-procedure OnWindowMoved(x,y: integer);
-begin
-  if CurrentWindowMode <> Mode_Windowed then Exit;
-  if (SDL_GetWindowFlags(screen) and (SDL_WINDOW_MINIMIZED or SDL_WINDOW_MAXIMIZED) <> 0) then Exit;
-
-  if not WindowModeDirty then
-  begin
-    HasValidPosition := true;
-    LastX := x;
-    LastY := y;
-  end;
 end;
 
 procedure OnWindowResized(w,h: integer);
@@ -648,13 +672,7 @@ begin
     // override render size
     ScreenW := LastW;
     ScreenH := LastH;
-    SDL_SetWindowPosition(screen, LastX, LastY);
-
-    // if there wasn't a windowed mode before, center window
-    if not HasValidPosition then
-    begin
-      SDL_SetWindowPosition(screen, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
-    end;
+    ResizeAndCenterWindow(ScreenW, ScreenH);
   end
   else
   begin
@@ -671,8 +689,9 @@ begin
 
   if CurrentWindowMode = Mode_Fullscreen then
   begin
-    Screen.W := ScreenW;
-    Screen.H := ScreenH;
+    SDL_SetWindowFullscreen(Screen, SDL_WINDOW_FULLSCREEN);
+    SDL_SetWindowSize(Screen, ScreenW, ScreenH);
+    SDL_GetWindowSize(Screen, @ScreenW, @ScreenH);
   end
   else
   begin
@@ -692,23 +711,21 @@ begin
   ScreenPopupCheck := TScreenPopupCheck.Create();
   ScreenPopupError := TScreenPopupError.Create();
   ScreenPopupInfo := TScreenPopupInfo.Create();
+  ScreenNotification := TScreenNotification.Create();
   ScreenMain := TScreenMain.Create;
-end;
-
-procedure ShowStatus(Status: string);
-begin
-  ScreenMain.Text[3].Text := Status;
 end;
 
 { Free screen variables in all cases, with an instance or not }
 procedure UnloadScreens;
 begin
+  FreeAndNil(ScreenLoading);
   FreeAndNil(ScreenMain);
   FreeAndNil(ScreenPlayerSelector);
   FreeAndNil(ScreenSong);
+  FreeAndNil(ScreenSing);
   FreeAndNil(ScreenScore);
   FreeAndNil(ScreenOptions);
-  FreeAndNil(ScreenOptionsGame);
+  FreeAndNil(ScreenOptionsGeneral);
   FreeAndNil(ScreenOptionsGraphics);
   FreeAndNil(ScreenOptionsSound);
   FreeAndNil(ScreenOptionsLyrics);
@@ -718,14 +735,16 @@ begin
   FreeAndNil(ScreenOptionsNetwork);
   FreeAndNil(ScreenOptionsWebcam);
   FreeAndNil(ScreenOptionsProfiles);
+  FreeAndNil(ScreenOptionsSongdirs);
   FreeAndNil(ScreenJukebox);
   FreeAndNil(ScreenJukeboxOptions);
-  FreeAndNil(ScreenJukeboxPlaylist);
-  FreeAndNil(ScreenTop5);
+  FreeAndNil(ScreenTop10);
   FreeAndNil(ScreenOpen);
   FreeAndNil(ScreenAbout);
   FreeAndNil(ScreenDevelopers);
   FreeAndNil(ScreenSongMenu);
+  FreeAndNil(ScreenSongQueue);
+  FreeAndNil(ScreenNotification);
   FreeAndNil(ScreenPopupCheck);
   FreeAndNil(ScreenPopupError);
   FreeAndNil(ScreenPopupInfo);

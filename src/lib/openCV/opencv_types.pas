@@ -92,7 +92,11 @@ type
   PPIplImage = ^PIplImage;
   PIplImage = ^IplImage;
 
-  IplImage =  packed record
+  {$IFDEF FPC}
+  {$PUSH}
+  {$PACKRECORDS C}
+  {$ENDIF}
+  IplImage = record
      nSize: integer;               //  /* sizeof(IplImage) */
      ID: integer;                  //  /* version (=0)*/
      nChannels: integer;           //  /* Most of OpenCV functions support 1,2,3 or 4 channels */
@@ -125,6 +129,9 @@ type
                             //   needed for correct deallocation */
 
   end;
+  {$IFDEF FPC}
+  {$POP}
+  {$ENDIF}
 
   PIplConvKernel = ^IplConvKernel;
   IplConvKernel =  packed record

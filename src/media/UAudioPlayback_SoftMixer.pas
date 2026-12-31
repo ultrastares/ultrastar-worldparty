@@ -110,8 +110,6 @@ type
 
       procedure AddSoundEffect(Effect: TSoundEffect);    override;
       procedure RemoveSoundEffect(Effect: TSoundEffect); override;
-      procedure AddSoundFX(FX: TSoundFX); override;
-      procedure RemoveSoundFX(FX: TSoundFX); override;
   end;
 
   TAudioMixerStream = class
@@ -180,7 +178,7 @@ type
       function Open(ChannelMap: integer; FormatInfo: TAudioFormatInfo): boolean; override;
       procedure Close(); override;
       procedure WriteData(Buffer: PByteArray; BufferSize: integer); override;
-      function ReadData(Buffer: PByteArray; BufferSize: integer): integer; override;
+      function ReadData(Buffer: PByte; BufferSize: integer): integer; override;
       function IsEOF(): boolean; override;
       function IsError(): boolean; override;
   end;
@@ -743,13 +741,13 @@ begin
         Exit;
       end;
 
+      // apply effects only to the new data, the rest of the buffer already has them
+      ApplySoundEffects(@SampleBuffer[SampleBufferCount], ConversionOutputCount);
+
       // adjust sample- and source-buffer count by the number of converted bytes
       SampleBufferCount := SampleBufferCount + ConversionOutputCount;
       SourceBufferCount := SourceBufferCount - ConversionInputCount;
     end;
-
-    // apply effects
-    ApplySoundEffects(SampleBuffer, SampleBufferCount);
 
     // copy data to result buffer
     CopyCount := Min(BytesNeeded, SampleBufferCount);
@@ -989,14 +987,6 @@ begin
   UnlockSampleBuffer();
 end;
 
-procedure TGenericPlaybackStream.AddSoundFX(FX: TSoundFX);
-begin
-end;
-
-procedure TGenericPlaybackStream.RemoveSoundFX(FX: TSoundFX);
-begin
-end;
-
 { TGenericVoiceStream }
 
 constructor TGenericVoiceStream.Create(Engine: TAudioPlayback_SoftMixer);
@@ -1068,7 +1058,7 @@ begin
   end;
 end;
 
-function TGenericVoiceStream.ReadData(Buffer: PByteArray; BufferSize: integer): integer;
+function TGenericVoiceStream.ReadData(Buffer: PByte; BufferSize: integer): integer;
 begin
   Result := -1;
 

@@ -36,8 +36,7 @@ uses
   UIni,
   ULanguage,
   UMenu,
-  UMusic,
-  UThemes;
+  UMusic;
 
 type
   TScreenOptionsSound = class(TMenu)
@@ -53,6 +52,7 @@ implementation
 uses
   UGraphic,
   UUnicodeUtils,
+  StrUtils,
   SysUtils;
 
 function TScreenOptionsSound.ParseInput(PressedKey: cardinal;
@@ -72,7 +72,7 @@ begin
       end;
       SDLK_RETURN:
       begin
-        if SelInteraction = 7 then
+        if Self.IsSelected('ButtonExit') then
         begin
           Ini.Save;
           AudioPlayback.PlaySound(SoundLib.Back);
@@ -85,70 +85,44 @@ begin
         InteractPrev;
       SDLK_RIGHT:
       begin
-        if (SelInteraction >= 0) and (SelInteraction < 8) then
-        begin
-          AudioPlayback.PlaySound(SoundLib.Option);
-          InteractInc;
-        end;
+        AudioPlayback.PlaySound(SoundLib.Option);
+        InteractInc;
       end;
       SDLK_LEFT:
       begin
-        if (SelInteraction >= 0) and (SelInteraction < 8) then
-        begin
-          AudioPlayback.PlaySound(SoundLib.Option);
-          InteractDec;
-        end;
+        AudioPlayback.PlaySound(SoundLib.Option);
+        InteractDec;
       end;
     end;
   end;
 
-{**
- * Actually this one isn't pretty - but it does the trick of
- * turning the background music on/off in "real time"
- * bgm = background music
- * TODO: - Fetching the SelectInteraction via something more descriptive
- *       - Obtaining the current value of a select is imho ugly
- *}
-  if (SelInteraction = 1) then
+  if Self.IsSelected('SelectBackgroundMusic') then
   begin
-    if TBackgroundMusicOption(SelectsS[1].SelectedOption) = bmoOn then
-      SoundLib.StartBgMusic
-    else
       SoundLib.PauseBgMusic;
+      SoundLib.StartBgMusic
   end;
 
 end;
 
 constructor TScreenOptionsSound.Create;
 var
-  IMusicAutoGainTranslated: array[0..3] of UTF8String;
-  IPreviewFadingTranslated: array[0..5] of UTF8String;
+  PreviewFading: array[0..High(UIni.IPreviewFading)] of UTF8String;
   I: integer;
 begin
   inherited Create;
+  Self.LoadScreen('OptionsSound');
+  Self.BindSelect('SelectVoicePassthrough', UIni.Ini.VoicePassthrough, UIni.Switch, 'OPTION_VALUE_');
+  Self.BindSelect('SelectBackgroundMusic', UIni.Ini.MusicVolume, UIni.Percentage, 'OPTION_VALUE_');
+  Self.BindSelect('SelectClickAssist', UIni.Ini.ClickAssist, UIni.Switch, 'OPTION_VALUE_');
+  Self.BindSelect('SelectBeatClick', UIni.Ini.BeatClick, UIni.Switch, 'OPTION_VALUE_');
+  Self.BindSelect('SelectSlideMusicAutoGain', UIni.Ini.MusicAutoGain, UIni.Switch, 'OPTION_VALUE_');
+  Self.BindSelect('SelectSlideSongVolume', UIni.Ini.SongVolume, UIni.Percentage, 'OPTION_VALUE_');
+  PreviewFading[0] := ULanguage.Language.Translate('OPTION_VALUE_OFF');
+  for I := 1 to High(PreviewFading) do
+    PreviewFading[I] := IntToStr(I)+' '+LowerCase(ULanguage.Language.Translate(IfThen(I = 1, 'OPTION_VALUE_SEC', 'OPTION_VALUE_SECS')));
 
-  LoadFromTheme(Theme.OptionsSound);
-  AddSelectSlide(Theme.OptionsSound.SelectSlideVoicePassthrough, UIni.Ini.VoicePassthrough, UIni.IVoicePassthrough, 'OPTION_VALUE_');
-  AddSelectSlide(Theme.OptionsSound.SelectBackgroundMusic, UIni.Ini.BackgroundMusicOption, UIni.IBackgroundMusic, 'OPTION_VALUE_');
-  AddSelectSlide(Theme.OptionsSound.SelectClickAssist, UIni.Ini.ClickAssist, UIni.IClickAssist, 'OPTION_VALUE_');
-  AddSelectSlide(Theme.OptionsSound.SelectBeatClick, UIni.Ini.BeatClick, UIni.IBeatClick, 'OPTION_VALUE_');
-  IMusicAutoGainTranslated := UIni.IMusicAutoGain;
-  for I := 1 to High(UIni.IMusicAutoGain) do
-    IMusicAutoGainTranslated[I] := 'GAIN_'+IMusicAutoGainTranslated[I];
-
-  AddSelectSlide(Theme.OptionsSound.SelectSlideMusicAutoGain, UIni.Ini.MusicAutoGain, IMusicAutoGainTranslated, 'OPTION_VALUE_');
-  AddSelectSlide(Theme.OptionsSound.SelectSlidePreviewVolume, UIni.Ini.PreviewVolume, UIni.IPreviewVolume);
-  IPreviewFadingTranslated[0] := ULanguage.Language.Translate('OPTION_VALUE_OFF');
-  IPreviewFadingTranslated[1] := '1 '+LowerCase(ULanguage.Language.Translate('OPTION_VALUE_SEC'));
-  IPreviewFadingTranslated[2] := '2 '+LowerCase(ULanguage.Language.Translate('OPTION_VALUE_SECS'));
-  IPreviewFadingTranslated[3] := '3 '+LowerCase(ULanguage.Language.Translate('OPTION_VALUE_SECS'));
-  IPreviewFadingTranslated[4] := '4 '+LowerCase(ULanguage.Language.Translate('OPTION_VALUE_SECS'));
-  IPreviewFadingTranslated[5] := '5 '+LowerCase(ULanguage.Language.Translate('OPTION_VALUE_SECS'));
-  AddSelectSlide(Theme.OptionsSound.SelectSlidePreviewFading, UIni.Ini.PreviewFading, IPreviewFadingTranslated);
-
-  AddButton(Theme.OptionsSound.ButtonExit);
-
-  Interaction := 0;
+  Self.BindSelect('SelectSlidePreviewFading', UIni.Ini.PreviewFading, PreviewFading);
+  Self.Interaction := 0;
 end;
 
 procedure TScreenOptionsSound.OnShow;

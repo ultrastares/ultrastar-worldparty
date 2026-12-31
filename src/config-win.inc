@@ -29,39 +29,39 @@
   LUA_VERSION_MINOR   = '1';
   LUA_VERSION_MAJOR   = '5';
   LUA_VERSION         = '5.1.5';
-  LUA_INTEGER_BITS    = 32;
+  LUA_INTEGER_BITS    = 64;
 {$IFEND}
 
-//the required DLLs can be downloaded here: https://ffmpeg.zeranoe.com/builds/win32/shared/
+// FFmpeg 9.1 x64 shared runtime from FFmpeg-Builds; details in src/lib/ffmpeg-9.0/README.txt.
 {$MACRO ON}
 {$IFNDEF FFMPEG_DIR}
-  {$DEFINE FFMPEG_DIR := 'ffmpeg-4.0'}
+  {$DEFINE FFMPEG_DIR := 'ffmpeg-9.0'}
 {$ENDIF}
 {$IF Defined(IncludeConstants)}
-  FFMPEG_VERSION_INT = 4002002;
-  av__codec = 'avcodec-58';
-  LIBAVCODEC_VERSION_MAJOR = 58;
-  LIBAVCODEC_VERSION_MINOR = 91;
+  FFMPEG_VERSION_INT = 9001000;
+  av__codec = 'avcodec-63';
+  LIBAVCODEC_VERSION_MAJOR = 63;
+  LIBAVCODEC_VERSION_MINOR = 24;
   LIBAVCODEC_VERSION_RELEASE = 100;
 
-  av__format = 'avformat-58';
-  LIBAVFORMAT_VERSION_MAJOR = 58;
-  LIBAVFORMAT_VERSION_MINOR = 45;
+  av__format = 'avformat-63';
+  LIBAVFORMAT_VERSION_MAJOR = 63;
+  LIBAVFORMAT_VERSION_MINOR = 16;
   LIBAVFORMAT_VERSION_RELEASE = 100;
 
-  av__util = 'avutil-56';
-  LIBAVUTIL_VERSION_MAJOR = 56;
-  LIBAVUTIL_VERSION_MINOR = 51;
+  av__util = 'avutil-61';
+  LIBAVUTIL_VERSION_MAJOR = 61;
+  LIBAVUTIL_VERSION_MINOR = 19;
   LIBAVUTIL_VERSION_RELEASE = 100;
 
-  sw__resample = 'swresample-3';
-  LIBSWRESAMPLE_VERSION_MAJOR   = 3;
-  LIBSWRESAMPLE_VERSION_MINOR   = 7;
+  sw__resample = 'swresample-7';
+  LIBSWRESAMPLE_VERSION_MAJOR   = 7;
+  LIBSWRESAMPLE_VERSION_MINOR   = 6;
   LIBSWRESAMPLE_VERSION_RELEASE = 100;
 
-  sw__scale = 'swscale-5';
-  LIBSWSCALE_VERSION_MAJOR   = 5;
-  LIBSWSCALE_VERSION_MINOR   = 7;
+  sw__scale = 'swscale-10';
+  LIBSWSCALE_VERSION_MAJOR   = 10;
+  LIBSWSCALE_VERSION_MINOR   = 5;
   LIBSWSCALE_VERSION_RELEASE = 100;
 {$IFEND}
 

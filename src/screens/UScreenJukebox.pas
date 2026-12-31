@@ -89,6 +89,9 @@ type
     tbmTotal      // total time
   );
 
+  TJukeboxFilter = (jfAll, jfPlaylist, jfEdition, jfGenre, jfLanguage, jfFolder, jfYear, jfDecade); //same order as options in SelectFilterType
+  TJukeboxFocus = (jfoSongs, jfoFilterType, jfoFilterValue, jfoFind, jfoOrder); //parts of the song list reachable with up and down keys
+
 type
   TScreenJukebox = class(TMenu)
   private
@@ -109,6 +112,7 @@ type
     JukeboxStaticActualSongCover:           integer;
     JukeboxTextActualSongArtist:            integer;
     JukeboxTextActualSongTitle:             integer;
+    JukeboxTextActualSongDescription:       integer;
 
     JukeboxSongListUp:   integer;
     JukeboxSongListDown: integer;
@@ -123,6 +127,9 @@ type
     JukeboxStaticSongMenuTimeBackground: integer;
     JukeboxTextSongMenuTimeText:         integer;
     JukeboxStaticSongMenuBackground:     integer;
+    JukeboxSongMenuVolumeUp: integer;
+    JukeboxSongMenuVolumeDown: integer;
+//    JukeboxSongMenuSpeaker: integer;
 
     SelectColR: real;
     SelectColG: real;
@@ -135,15 +142,24 @@ type
 
     JukeboxFindSong:       integer;
     JukeboxRepeatSongList: integer;
-    JukeboxSongListOrder:  integer;
     JukeboxRandomSongList: integer;
     JukeboxListText:       integer;
+    SelectFilterType:      integer;
+    SelectFilterValue:     integer;
+    SelectOrder:           integer;
     JukeboxCountText:      integer;
     JukeboxLyric:          integer;
     JukeboxOptions:        integer;
     JukeboxSongListClose:  integer;
     JukeboxSongListFixPin: integer;
     JukeboxPlayPause:      integer;
+
+    AllSongs:         array of integer; //all songs available without filters
+    Focus:            TJukeboxFocus; //part of the song list controlled by keyboard
+    FilterType:       integer; //selected option in SelectFilterType, a TJukeboxFilter value
+    FilterValue:      integer; //selected option in SelectFilterValue
+    FilterCategories: array of UTF8String; //category of each option in SelectFilterValue
+    FilterPlaylists:  array of integer; //playlist index of each option in SelectFilterValue
 
     Filter:         UTF8String;
 
@@ -152,6 +168,8 @@ type
     RandomMode:     boolean;
     OrderMode:      boolean;
     OrderType:      integer;
+    OrderOption:    integer; //selected option in SelectOrder, always OrderType - 1
+    JukeboxVolume:  integer;
 
     fShowVisualization: boolean;
     fShowWebcam:        boolean;
@@ -162,6 +180,21 @@ type
     fLyricsSync:   TLyricsSyncSource;
     fMusicSync:    TMusicSyncSource;
     fTimebarMode:  TTimebarMode;
+
+    function GetFilterCategory(ID: integer): UTF8String;
+    procedure LoadFilterValues();
+    procedure LoadFilteredSongs();
+    procedure ApplyFilter();
+    procedure ChangeFilterType(Step: integer);
+    procedure ChangeFilterValue(Step: integer);
+    procedure ChangeOrder(Step: integer);
+    procedure ScrollSongs(Step: integer);
+    procedure UseWheel(Step: integer; X, Y: integer);
+    procedure ChangeFocusedOption(Step: integer);
+    procedure SetFocus(NewFocus: TJukeboxFocus);
+    function MoveFocus(Step: integer): boolean;
+    procedure SetLabelColor(ButtonIndex: integer; Focused: boolean);
+    function GetClickStep(SelectSlide: integer; X: integer): integer;
 
   protected
     eSongLoaded:       THookableEvent; //< event is called after lyrics of a song are loaded on OnShow
@@ -232,7 +265,7 @@ type
     procedure Sort(Order: integer);
     procedure Reset;
 
-    procedure AddSongToJukeboxList(ID: integer);
+    function LoadSongs(): boolean;
     function FinishedMusic: boolean;
 
     procedure RefreshCover;
@@ -255,6 +288,7 @@ implementation
 
 uses
   Classes,
+  DateUtils,
   Math,
   UDraw,
   UGraphic,
@@ -282,6 +316,8 @@ const
   MAX_TIME_SONGMENU = 3000; // msec
 
   MAX_TIME_SONGOPTIONS = 3000; // msec
+
+  MAX_ORDER_TYPE = 8; // 1:Artist, 2:Title, 3:Edition, 4:Genre, 5:Language, 6:Year, 7:Recents, 8:DownloadDate
 
 procedure TScreenJukebox.DrawLine(X, Y, W, H: real);
 begin
@@ -372,35 +408,45 @@ end;
 
 procedure TScreenJukebox.SongListSort(Order: integer);
 begin
-
+  Self.SelectsS[Self.SelectOrder].SelectedOption := Order - 1;
   case Order of
     1 : begin
-          Button[JukeboxSongListOrder].Text[0].Text := Language.Translate('OPTION_VALUE_ARTIST');
           Sort(2);
           Sort(1);
         end;
     2 : begin
-          Button[JukeboxSongListOrder].Text[0].Text := Language.Translate('OPTION_VALUE_TITLE');
           Sort(1);
           Sort(2);
         end;
     3 : begin
-          Button[JukeboxSongListOrder].Text[0].Text := Language.Translate('OPTION_VALUE_EDITION');
           Sort(2);
           Sort(1);
           Sort(3);
         end;
     4 : begin
-          Button[JukeboxSongListOrder].Text[0].Text := Language.Translate('OPTION_VALUE_GENRE');
           Sort(2);
           Sort(1);
           Sort(4);
         end;
     5 : begin
-          Button[JukeboxSongListOrder].Text[0].Text := Language.Translate('OPTION_VALUE_LANGUAGE');
           Sort(2);
           Sort(1);
           Sort(5);
+        end;
+    6 : begin
+          Sort(2);
+          Sort(1);
+          Sort(6);
+        end;
+    7 : begin
+          Sort(2);
+          Sort(1);
+          Sort(7);
+        end;
+    8 : begin
+          Sort(2);
+          Sort(1);
+          Sort(8);
         end;
   end;
 
@@ -426,6 +472,9 @@ begin
         3 : Comp := UTF8CompareText(CatSongs.Song[X].Edition, CatSongs.Song[JukeboxVisibleSongs[J - 1]].Edition);
         4 : Comp := UTF8CompareText(CatSongs.Song[X].Genre, CatSongs.Song[JukeboxVisibleSongs[J - 1]].Genre);
         5 : Comp := UTF8CompareText(CatSongs.Song[X].Language, CatSongs.Song[JukeboxVisibleSongs[J - 1]].Language);
+        6 : Comp := UTF8CompareText(IntToStr(CatSongs.Song[X].Year), IntToStr(CatSongs.Song[JukeboxVisibleSongs[J - 1]].Year));
+        7 : Comp := UTF8CompareText(IntToStr(CatSongs.Song[JukeboxVisibleSongs[J - 1]].Year), IntToStr(CatSongs.Song[X].Year));
+        8 : Comp := CompareDateTime(CatSongs.Song[JukeboxVisibleSongs[J - 1]].FileDate, CatSongs.Song[X].FileDate);
         else Comp := 0;
       end;
 
@@ -532,54 +581,59 @@ begin
   Interaction       := 0;
   ActualInteraction := 0;
   ListMin           := 0;
-  RepeatSongList    := false;
-  RandomMode        := false;
+  RepeatSongList    := (Ini.JukeboxRepeatSongList = 1); //false;
+  RandomMode        := (Ini.JukeboxRandomMode = 1); //false;
   OrderMode         := true;
   FindSongList      := false;
   Filter            := '';
-  ShowLyrics        := true;
+  ShowLyrics        := (Ini.JukeboxShowLyrics = 1); //true;
 
-  Button[JukeboxSongListOrder].SetSelect(true);
 
-  case (Ini.Sorting) of
+  case (Ini.JukeboxOrderMode) of
     5: begin
          OrderType := 1;
-         Button[JukeboxSongListOrder].Text[0].Text := Language.Translate('OPTION_VALUE_ARTIST');
        end;
-    6: begin
+    4: begin
          OrderType := 2;
-         Button[JukeboxSongListOrder].Text[0].Text := Language.Translate('OPTION_VALUE_TITLE');
        end;
     0: begin
          OrderType := 3;
-         Button[JukeboxSongListOrder].Text[0].Text := Language.Translate('OPTION_VALUE_EDITION');
        end;
     1: begin
          OrderType := 4;
-         Button[JukeboxSongListOrder].Text[0].Text := Language.Translate('OPTION_VALUE_GENRE');
        end;
     2: begin
          OrderType := 5;
-         Button[JukeboxSongListOrder].Text[0].Text := Language.Translate('OPTION_VALUE_LANGUAGE');
+       end;
+    6: begin
+         OrderType := 6;
+       end;
+    7: begin
+         OrderType := 7;
+       end;
+    8: begin
+         OrderType := 8;
        end;
     else
     begin
       OrderType := 1;
       OrderMode := false;
-      Button[JukeboxSongListOrder].SetSelect(false);
-      try
-      Button[JukeboxSongListOrder].Text[0].Text := Language.Translate('OPTION_VALUE_ARTIST');
-      finally
-      end;
-
     end;
   end;
 
+  Self.SelectsS[Self.SelectOrder].SelectedOption := OrderType - 1;
+
+  if (RandomMode) then
+    RandomList();
+
+  if (OrderMode) then
+    SongListSort(OrderType);
+
   Button[JukeboxFindSong].Text[0].Text := '';
 
-  Button[JukeboxLyric].SetSelect(true);
-  Button[JukeboxRandomSongList].SetSelect(false);
-  Button[JukeboxRepeatSongList].SetSelect(false);
+  Button[JukeboxLyric].SetSelect(ShowLyrics);
+  Button[JukeboxRandomSongList].SetSelect(RandomMode);
+  Button[JukeboxRepeatSongList].SetSelect(RepeatSongList);
   Button[JukeboxFindSong].SetSelect(false);
   Button[JukeboxPlayPause].SetSelect(false);
   Button[JukeboxFindSong].Text[0].Selected := false;
@@ -717,10 +771,10 @@ begin
       begin
         //song scrolling with mousewheel
         if (MouseButton = SDL_BUTTON_WHEELDOWN) then
-          Result := ParseInput(SDLK_PAGEDOWN, 0, true)
+          Self.UseWheel(1, X, Y)
 
         else if (MouseButton = SDL_BUTTON_WHEELUP) then
-          Result := ParseInput(SDLK_PAGEUP, 0, true)
+          Self.UseWheel(-1, X, Y)
 
         else
         begin
@@ -798,15 +852,16 @@ begin
             SongListVisibleFix := not SongListVisibleFix;
 
             if (SongListVisibleFix) then
-              Ini.JukeboxSongMenu := 0
+              Ini.JukeboxSongMenu := 1
             else
-              Ini.JukeboxSongMenu := 1;
+              Ini.JukeboxSongMenu := 0;
 
             Ini.SaveJukeboxSongMenu;
 
             Button[JukeboxSongListFixPin].SetSelect(SongListVisibleFix);
           end;
 
+          // Change time
           if InRegion(X, Y, Statics[JukeboxStaticTimeProgress].GetMouseOverArea) then
           begin
             Time := ((X - Statics[JukeboxStaticTimeProgress].Texture.X) * LyricsState.TotalTime)/(Statics[JukeboxStaticTimeProgress].Texture.W);
@@ -814,34 +869,46 @@ begin
             ChangeTime(Time);
           end;
 
+          // Repeat song list
           if InRegion(X, Y, Button[JukeboxRepeatSongList].GetMouseOverArea) then
           begin
             RepeatSongList := not RepeatSongList;
             Button[JukeboxRepeatSongList].SetSelect(RepeatSongList);
+            if (RepeatSongList) then
+              Ini.JukeboxRepeatSongList := 1
+            else
+              Ini.JukeboxRepeatSongList := 0;
+
+            Ini.SaveJukeboxRepeatSongList();
           end;
 
-          if InRegion(X, Y, Button[JukeboxSongListOrder].GetMouseOverArea) then
-          begin
-            ChangeOrderList();
-          end;
-
+          // Random function
           if InRegion(X, Y, Button[JukeboxRandomSongList].GetMouseOverArea) then
           begin
             RandomList();
           end;
 
+          // Show lyrics
           if InRegion(X, Y, Button[JukeboxLyric].GetMouseOverArea) then
           begin
             ShowLyrics := not ShowLyrics;
             Button[JukeboxLyric].SetSelect(ShowLyrics);
+            if (ShowLyrics) then
+              Ini.JukeboxShowLyrics := 1
+            else
+              Ini.JukeboxShowLyrics := 0;
+
+            Ini.SaveJukeboxShowLyrics();
           end;
 
+          // Pause
           if InRegion(X, Y, Button[JukeboxPlayPause].GetMouseOverArea) then
           begin
             Pause;
             Button[JukeboxPlayPause].SetSelect(Paused);
           end;
 
+          // Find area
           if InRegion(X, Y, Button[JukeboxFindSong].GetMouseOverArea) then
           begin
             FindSongList := not FindSongList;
@@ -882,6 +949,14 @@ begin
             LastSongOptionsTick := SDL_GetTicks();
           end;
 
+          // change song filter or order
+          if InRegion(X, Y, Self.SelectsS[Self.SelectFilterType].GetMouseOverArea) then
+            Self.ChangeFilterType(Self.GetClickStep(Self.SelectFilterType, X))
+          else if InRegion(X, Y, Self.SelectsS[Self.SelectFilterValue].GetMouseOverArea) then
+            Self.ChangeFilterValue(Self.GetClickStep(Self.SelectFilterValue, X))
+          else if InRegion(X, Y, Self.SelectsS[Self.SelectOrder].GetMouseOverArea) then
+            Self.ChangeOrder(Self.GetClickStep(Self.SelectOrder, X));
+
         end;
       end;
     end
@@ -916,7 +991,7 @@ begin
         begin
           Interaction := I;
           ActualInteraction := ListMin + I;
-          Button[SongDescription[I]].SetSelect(true);
+          SetFocus(jfoSongs);
         end
         else
         begin
@@ -952,11 +1027,6 @@ begin
           Button[JukeboxSongListFixPin].SetSelect(false);
       end;
 
-      if InRegion(X, Y, Button[JukeboxSongListOrder].GetMouseOverArea) then
-        Button[JukeboxSongListOrder].SetSelect(true)
-      else
-        Button[JukeboxSongListOrder].SetSelect(not RandomMode);
-
       if InRegion(X, Y, Button[JukeboxRandomSongList].GetMouseOverArea) then
         Button[JukeboxRandomSongList].SetSelect(true)
       else
@@ -987,6 +1057,13 @@ begin
       else
         Button[JukeboxFindSong].SetSelect(FindSongList);
 
+      if InRegion(X, Y, Self.SelectsS[Self.SelectFilterType].GetMouseOverArea) then
+        Self.SetFocus(jfoFilterType)
+      else if Self.SelectsS[Self.SelectFilterValue].Visible and InRegion(X, Y, Self.SelectsS[Self.SelectFilterValue].GetMouseOverArea) then
+        Self.SetFocus(jfoFilterValue)
+      else if InRegion(X, Y, Self.SelectsS[Self.SelectOrder].GetMouseOverArea) then
+        Self.SetFocus(jfoOrder);
+
     end;
   end;
 
@@ -996,7 +1073,7 @@ begin
     if (BtnDown) and (MouseButton = SDL_BUTTON_LEFT) then
     begin
       if InRegion(X, Y, Button[JukeboxSongMenuPlayPause].GetMouseOverArea) then
-        Result := ParseInput(SDLK_SPACE, 0, true);
+        Result := ParseInput(0, UTF8ToUCS4String('P')[0], true);
 
       if InRegion(X, Y, Button[JukeboxSongMenuPrevious].GetMouseOverArea) then
         Result := ParseInput(SDLK_LEFT, 0, true);
@@ -1042,6 +1119,21 @@ begin
 
         LastSongOptionsTick := SDL_GetTicks();
       end;
+
+      // set up/down volume
+      if InRegion(X, Y, Button[JukeboxSongMenuVolumeUp].GetMouseOverArea) then
+      begin
+        if (Self.JukeboxVolume < 10) then
+          Self.JukeboxVolume := Self.JukeboxVolume + 1;
+        AudioPlayback.SetVolume(UIni.PercentageValues[Self.JukeboxVolume]);
+      end;
+
+      if InRegion(X, Y, Button[JukeboxSongMenuVolumeDown].GetMouseOverArea) then
+      begin
+        if (Self.JukeboxVolume > 0) then
+          Self.JukeboxVolume := Self.JukeboxVolume - 1;
+        AudioPlayback.SetVolume(UIni.PercentageValues[Self.JukeboxVolume]);
+      end;
     end
     else
     begin
@@ -1070,6 +1162,16 @@ begin
         Button[JukeboxSongMenuOptions].SetSelect(true)
       else
         Button[JukeboxSongMenuOptions].SetSelect(false);
+
+      if InRegion(X, Y, Button[JukeboxSongMenuVolumeUp].GetMouseOverArea) then
+        Button[JukeboxSongMenuVolumeUp].SetSelect(true)
+      else
+        Button[JukeboxSongMenuVolumeUp].SetSelect(false);
+
+      if InRegion(X, Y, Button[JukeboxSongMenuVolumeDown].GetMouseOverArea) then
+        Button[JukeboxSongMenuVolumeDown].SetSelect(true)
+      else
+        Button[JukeboxSongMenuVolumeDown].SetSelect(false);
     end
   end;
 
@@ -1099,13 +1201,16 @@ var
   I, RValueI, RValueE: integer;
   tmp: integer;
 begin
+  Randomize();
   LastTick := SDL_GetTicks();
 
   Button[JukeboxRandomSongList].SetSelect(true);
-  Button[JukeboxSongListOrder].SetSelect(false);
 
   RandomMode := true;
   OrderMode := false;
+
+  Ini.JukeboxRandomMode := 1;
+  Ini.SaveJukeboxRandomMode();
 
   for I := 0 to High(JukeboxVisibleSongs) * 2 do
   begin
@@ -1131,11 +1236,10 @@ begin
   LastTick := SDL_GetTicks();
 
   Button[JukeboxRandomSongList].SetSelect(false);
-  Button[JukeboxSongListOrder].SetSelect(true);
 
   if (OrderMode) then
   begin
-    if (OrderType < 5) then
+    if (OrderType < MAX_ORDER_TYPE) then
     begin
       OrderType := OrderType + 1;
     end
@@ -1144,7 +1248,23 @@ begin
   end;
 
   RandomMode := false;
-  OrderMode := true;
+
+  Ini.JukeboxRandomMode := 0;
+  Ini.SaveJukeboxRandomMode();
+
+  case OrderType of
+    1 : Ini.JukeboxOrderMode := 5; //Artist
+    2 : Ini.JukeboxOrderMode := 4; //Title
+    3 : Ini.JukeboxOrderMode := 0; //Edition
+    4 : Ini.JukeboxOrderMode := 1; //Genre
+    5 : Ini.JukeboxOrderMode := 2; //Language
+    6 : Ini.JukeboxOrderMode := 6; //Year
+    7 : Ini.JukeboxOrderMode := 7; //Recents (Year Desc)
+    8 : Ini.JukeboxOrderMode := 8; //Date (Download)
+    else Ini.JukeboxOrderMode := 5;
+  end;
+
+  Ini.SaveJukeboxOrderMode();
 
   SongListSort(OrderType);
 end;
@@ -1269,7 +1389,7 @@ begin
           begin
             Log.LogStatus('decided to switch to video', 'UScreenSing.ParseInput');
             fShowBackground := false;
-		    fShowWebCam := false;
+            fShowWebCam := false;
             fCurrentVideo := nil;
             fShowVisualization := false;
             fCurrentVideo := fVideoClip;
@@ -1283,7 +1403,7 @@ begin
             begin //switch to Background only
               Log.LogStatus('decided to switch to background', 'UScreenSing.ParseInput');
               fShowBackground := true;
-			  fShowWebCam := false;
+              fShowWebCam := false;
               fCurrentVideo := nil;
               fShowVisualization := false;
               Log.LogStatus('finished switching to background', 'UScreenSing.ParseInput');
@@ -1292,7 +1412,7 @@ begin
             begin //Video is currently visible, change to visualization
               Log.LogStatus('decided to switch to visualization', 'UScreenSing.ParseInput');
               fShowVisualization := true;
-			  fShowWebCam := false;
+              fShowWebCam := false;
               fCurrentVideo := Visualization.Open(PATH_NONE);
               fCurrentVideo.play;
               Log.LogStatus('finished switching to visualization', 'UScreenSing.ParseInput');
@@ -1302,34 +1422,34 @@ begin
         end;
 
         // show Webcam
-      Ord('W'):
-      begin
-        if (fShowWebCam = false) then
+        Ord('W'):
         begin
-          fCurrentVideo := nil;
-          fShowVisualization := false;
-          fShowBackground := false;
-          Webcam.Restart;
-          if (Webcam.Capture = nil) then
+          if (fShowWebCam = false) then
           begin
-            fShowWebCam := false;
-            fShowBackground := true;
-            ScreenPopupError.ShowPopup(Language.Translate('SING_OPTIONS_WEBCAM_NO_WEBCAM'))
+            fCurrentVideo := nil;
+            fShowVisualization := false;
+            fShowBackground := false;
+            Webcam.Restart;
+            if (Webcam.Capture = nil) then
+            begin
+              fShowWebCam := false;
+              fShowBackground := true;
+              ScreenPopupError.ShowPopup(Language.Translate('SING_OPTIONS_WEBCAM_NO_WEBCAM'))
+            end
+            else
+              fShowWebCam := true;
+          //  ChangeEffectLastTick := SDL_GetTicks;
+          //  SelectsS[WebcamParamsSlide].Visible := true;
+          //  LastTickFrame := SDL_GetTicks;
           end
           else
-            fShowWebCam := true;
-        //  ChangeEffectLastTick := SDL_GetTicks;
-        //  SelectsS[WebcamParamsSlide].Visible := true;
-        //  LastTickFrame := SDL_GetTicks;
-        end
-        else
-        begin
-          Webcam.Release;
-          fShowWebCam:=false;
-        end;
+          begin
+            Webcam.Release;
+            fShowWebCam:=false;
+          end;
 
-        Exit;
-      end;
+          Exit;
+        end;
 
         // allow search for songs
         Ord('J'):
@@ -1373,9 +1493,9 @@ begin
         end;
 
         // pause
-        Ord('P'):
+        Ord('P'), Ord(' '):
         begin
-          Pause;
+          Pause();
           Exit;
         end;
 
@@ -1402,6 +1522,28 @@ begin
 
           Exit;
         end;
+
+
+        Ord('-'): // decrease jukebox volume
+        begin
+          begin
+            if (Self.JukeboxVolume > 0) then
+              Self.JukeboxVolume := Self.JukeboxVolume - 1;
+            AudioPlayback.SetVolume(UIni.PercentageValues[Self.JukeboxVolume]);
+            Exit;
+          end;
+        end;
+
+        Ord('+'):// increase jukebox volume
+        begin
+          begin
+            if (Self.JukeboxVolume < 10) then
+              Self.JukeboxVolume := Self.JukeboxVolume + 1;
+            AudioPlayback.SetVolume(UIni.PercentageValues[Self.JukeboxVolume]);
+            Exit;
+          end;
+        end;
+
       end;
      end;
 
@@ -1435,6 +1577,12 @@ begin
 
             ShowLyrics := not ShowLyrics;
             Button[JukeboxLyric].SetSelect(ShowLyrics);
+            if (ShowLyrics) then
+              Ini.JukeboxShowLyrics := 1
+            else
+              Ini.JukeboxShowLyrics := 0;
+
+            Ini.SaveJukeboxShowLyrics();
             Exit;
           end;
         end;
@@ -1454,6 +1602,7 @@ begin
 
           if (SongListVisible) and (SDL_ModState = KMOD_LCTRL) then
           begin
+            OrderMode := true;
             ChangeOrderList();
             Exit;
           end;
@@ -1469,6 +1618,11 @@ begin
 
             RepeatSongList := not RepeatSongList;
             Button[JukeboxRepeatSongList].SetSelect(RepeatSongList);
+            if (RepeatSongList) then
+              Ini.JukeboxRepeatSongList := 1
+            else
+              Ini.JukeboxRepeatSongList := 0;
+            Ini.SaveJukeboxRepeatSongList();
             Exit;
           end;
         end;
@@ -1532,6 +1686,7 @@ begin
             begin
               FindSongList:=false;
               Button[JukeboxFindSong].SetSelect(FindSongList);
+              SetFocus(jfoSongs);
               Exit;
             end;
             Button[JukeboxFindSong].Text[0].DeleteLastLetter();
@@ -1542,12 +1697,6 @@ begin
           begin
             ScreenPopupCheck.ShowPopup('MSG_END_JUKEBOX',  @OnEscapeJukebox, nil, false)
           end;
-        end;
-
-        SDLK_SPACE:
-        begin
-          if not (FindSongList) then
-            Pause;
         end;
 
         SDLK_TAB: // change visualization preset
@@ -1578,14 +1727,25 @@ begin
             begin
               FilterSongList('');
             end;
+            SetFocus(jfoSongs);
             CurrentSongList := ActualInteraction - 1;
             Finish;
             PlayMusic(CurrentSongList, True);
+          end
+          else
+          begin
+            SongListVisible := true;
+            LastTick := SDL_GetTicks();
           end;
         end;
 
         SDLK_LEFT:
         begin
+          if (SongListVisible) then
+          begin
+            ChangeFocusedOption(-1);
+            Exit;
+          end;
 
           if not (SongListVisible) and (CurrentSongList > 0) then
           begin
@@ -1597,6 +1757,11 @@ begin
 
         SDLK_RIGHT:
         begin
+          if (SongListVisible) then
+          begin
+            ChangeFocusedOption(1);
+            Exit;
+          end;
 
           if not (SongListVisible) and (CurrentSongList < High(JukeboxVisibleSongs)) then
           begin
@@ -1608,7 +1773,7 @@ begin
 
         SDLK_DELETE:
         begin
-          if (SongListVisible) then
+          if (SongListVisible) and (Focus = jfoSongs) then
           begin
             ScreenPopupCheck.ShowPopup('JUKEBOX_DELETE_SONG', @OnDeleteSong, nil, false)
           end;
@@ -1616,11 +1781,17 @@ begin
 
         SDLK_PAGEDOWN:
         begin
+          if (SongListVisible) then
+            SetFocus(jfoSongs);
+
           PageDown(10);
         end;
 
         SDLK_PAGEUP:
         begin
+          if (SongListVisible) then
+            SetFocus(jfoSongs);
+
           PageUp(10);
         end;
 
@@ -1630,13 +1801,15 @@ begin
 
         SDLK_DOWN:
         begin
+          if (SongListVisible) and ((SDL_ModState = 0) or (Focus <> jfoSongs)) and MoveFocus(1) then
+            Exit;
+
           if (SongListVisible) then
           begin
             LastTick := SDL_GetTicks();
 
             if (SDL_ModState = KMOD_LCTRL) and (ActualInteraction < High(JukeboxVisibleSongs)) then
             begin
-              Button[JukeboxSongListOrder].SetSelect(false);
               OrderMode := false;
 
               tmp := JukeboxVisibleSongs[ActualInteraction];
@@ -1673,13 +1846,15 @@ begin
         end;
         SDLK_UP:
         begin
+          if (SongListVisible) and ((SDL_ModState = 0) or (Focus <> jfoSongs)) and MoveFocus(-1) then
+            Exit;
+
           if (SongListVisible) and (ActualInteraction > 0) then
           begin
             LastTick := SDL_GetTicks();
 
             if (SDL_ModState = KMOD_LCTRL) and (ActualInteraction > 0) then
             begin
-              Button[JukeboxSongListOrder].SetSelect(false);
               OrderMode := false;
 
               tmp := JukeboxVisibleSongs[ActualInteraction];
@@ -1718,16 +1893,40 @@ begin
     end;
 end;
 
+{ Scroll the songs up (negative) or down (positive) keeping the selection in the same row, under the mouse }
+procedure TScreenJukebox.ScrollSongs(Step: integer);
+begin
+  Self.LastTick := SDL_GetTicks();
+  if High(Self.JukeboxVisibleSongs) > High(Self.SongDescription) then
+  begin
+    Self.ListMin := EnsureRange(Self.ListMin + Step, 0, High(Self.JukeboxVisibleSongs) - High(Self.SongDescription));
+    Self.ActualInteraction := Self.ListMin + Self.Interaction;
+  end;
+end;
+
+{ Mouse wheel up (-1) or down (1): change the option of the slide under the mouse or scroll the songs }
+procedure TScreenJukebox.UseWheel(Step: integer; X, Y: integer);
+begin
+  if InRegion(X, Y, Self.SelectsS[Self.SelectFilterType].GetMouseOverArea) then
+    Self.ChangeFilterType(Step)
+  else if Self.SelectsS[Self.SelectFilterValue].Visible and InRegion(X, Y, Self.SelectsS[Self.SelectFilterValue].GetMouseOverArea) then
+    Self.ChangeFilterValue(Step)
+  else if InRegion(X, Y, Self.SelectsS[Self.SelectOrder].GetMouseOverArea) then
+    Self.ChangeOrder(Step)
+  else
+    Self.ScrollSongs(Step * 3);
+end;
+
 procedure TScreenJukebox.PageDown(N: integer);
 begin
   if (SongListVisible) and (High(JukeboxVisibleSongs) > 9) then
   begin
     LastTick := SDL_GetTicks();
 
-    if (ListMin + N + Interaction < High(JukeboxVisibleSongs) - 9) then
+    if (ListMin + N <= High(JukeboxVisibleSongs) - 9) then
     begin
-      ActualInteraction := ListMin + N + Interaction;
       ListMin := ListMin + N;
+      ActualInteraction := ListMin + Interaction;
     end
     else
     begin
@@ -1744,13 +1943,10 @@ begin
   begin
     LastTick := SDL_GetTicks();
 
-    if (ListMin - N > 0) then
+    if (ListMin - N >= 0) then
     begin
-      ActualInteraction := ListMin - N;
       ListMin := ListMin - N;
-
-      if ListMin < 0 then
-        ListMin := 0;
+      ActualInteraction := ListMin + Interaction;
     end
     else
     begin
@@ -1792,6 +1988,10 @@ begin
       fCurrentVideo.Pause;
 
     Paused := false;
+
+    // song info
+    LastTickChangeSong := SDL_GetTicks();
+    DrawSongInfo();
   end;
 
   Button[JukeboxSongMenuPlayPause].SetSelect(Paused);
@@ -1853,7 +2053,6 @@ begin
 
   JukeboxFindSong := AddButton(Theme.Jukebox.FindSong);
   JukeboxRepeatSongList := AddButton(Theme.Jukebox.RepeatSongList);
-  JukeboxSongListOrder := AddButton(Theme.Jukebox.SongListOrder);
   JukeboxRandomSongList := AddButton(Theme.Jukebox.RandomSongList);
   JukeboxLyric := AddButton(Theme.Jukebox.Lyric);
   JukeboxOptions := AddButton(Theme.Jukebox.Options);
@@ -1863,7 +2062,6 @@ begin
 
   Button[JukeboxFindSong].Selectable := false;
   Button[JukeboxRepeatSongList].Selectable := false;
-  Button[JukeboxSongListOrder].Selectable := false;
   Button[JukeboxRandomSongList].Selectable := false;
   Button[JukeboxLyric].Selectable := false;
   Button[JukeboxSongListClose].Selectable := false;
@@ -1874,6 +2072,37 @@ begin
   Button[JukeboxFindSong].Text[0].Writable := true;
 
   JukeboxListText  := AddText(Theme.Jukebox.TextListText);
+  Self.FilterType := Ord(jfAll);
+  Self.FilterValue := 0;
+  Self.SelectFilterType := Self.AddSelectSlide(UThemes.Theme.Jukebox.SelectFilterType, Self.FilterType, [
+    Language.Translate('PARTY_PLAYLIST_ALL'),
+    Language.Translate('PARTY_PLAYLIST_PLAYLIST'),
+    Language.Translate('OPTION_VALUE_EDITION'),
+    Language.Translate('OPTION_VALUE_GENRE'),
+    Language.Translate('OPTION_VALUE_LANGUAGE'),
+    Language.Translate('OPTION_VALUE_FOLDER'),
+    Language.Translate('OPTION_VALUE_YEAR'),
+    Language.Translate('OPTION_VALUE_DECADE')
+  ]);
+  Self.SelectFilterValue := Self.AddSelectSlide(UThemes.Theme.Jukebox.SelectFilterValue, Self.FilterValue, ['-']);
+  Self.SelectsS[Self.SelectFilterValue].Visible := false;
+  Self.SelectsS[Self.SelectFilterType].Text.Style := Self.Button[Self.JukeboxFindSong].Text[1].Style; //same look as find and sort labels
+  Self.SelectsS[Self.SelectFilterValue].Text.Style := Self.Button[Self.JukeboxFindSong].Text[1].Style;
+
+  Self.OrderType := 1;
+  Self.OrderOption := 0;
+  Self.SelectOrder := Self.AddSelectSlide(UThemes.Theme.Jukebox.SelectOrder, Self.OrderOption, [ //same order as OrderType
+    Language.Translate('OPTION_VALUE_ARTIST'),
+    Language.Translate('OPTION_VALUE_TITLE'),
+    Language.Translate('OPTION_VALUE_EDITION'),
+    Language.Translate('OPTION_VALUE_GENRE'),
+    Language.Translate('OPTION_VALUE_LANGUAGE'),
+    Language.Translate('OPTION_VALUE_YEAR'),
+    Language.Translate('OPTION_VALUE_RECENTS'),
+    Language.Translate('OPTION_VALUE_LASTADDED')
+  ]);
+  Self.SelectsS[Self.SelectOrder].Text.Style := Self.Button[Self.JukeboxFindSong].Text[1].Style;
+
   JukeboxCountText := AddText(Theme.Jukebox.TextCountText);
 
   StaticCover := AddStatic(Theme.Jukebox.SongCover);
@@ -1887,6 +2116,7 @@ begin
   JukeboxStaticActualSongCover := AddStatic(Theme.Jukebox.StaticActualSongCover);
   JukeboxTextActualSongArtist := AddText(Theme.Jukebox.TextActualSongArtist);
   JukeboxTextActualSongTitle := AddText(Theme.Jukebox.TextActualSongTitle);
+  JukeboxTextActualSongDescription := AddText(Theme.Jukebox.TextActualSongDescription);
 
   JukeboxSongListUp := AddButton(Theme.Jukebox.SongListUp);
   JukeboxSongListDown := AddButton(Theme.Jukebox.SongListDown);
@@ -1897,17 +2127,25 @@ begin
   JukeboxSongMenuPrevious  := AddButton(Theme.Jukebox.SongMenuPrevious);
   JukeboxSongMenuPlaylist  := AddButton(Theme.Jukebox.SongMenuPlaylist);
   JukeboxSongMenuOptions   := AddButton(Theme.Jukebox.SongMenuOptions);
+  JukeboxSongMenuVolumeDown := AddButton(Theme.Jukebox.SongMenuVolumeDown);
+//  JukeboxSongMenuSpeaker := AddButton(Theme.Jukebox.SongMenuVolume);
+  JukeboxSongMenuVolumeUp := AddButton(Theme.Jukebox.SongMenuVolumeUp);
 
   Button[JukeboxSongMenuPlaylist].Selectable := false;
   Button[JukeboxSongMenuNext].Selectable := false;
   Button[JukeboxSongMenuPrevious].Selectable := false;
   Button[JukeboxSongMenuPlaylist].Selectable := false;
   Button[JukeboxSongMenuOptions].Selectable := false;
+  Button[JukeboxSongMenuVolumeDown].Selectable := false;
+//  Button[JukeboxSongMenuSpeaker].Selectable := false;
+  Button[JukeboxSongMenuVolumeUp].Selectable := false;
 
   JukeboxStaticSongMenuTimeProgress   := AddStatic(Theme.Jukebox.StaticSongMenuTimeProgress);
   JukeboxStaticSongMenuTimeBackground := AddStatic(Theme.Jukebox.StaticSongMenuTimeBackground);
   JukeboxTextSongMenuTimeText         := AddText(Theme.Jukebox.SongMenuTextTime);
   JukeboxStaticSongMenuBackground     := AddStatic(Theme.Jukebox.StaticSongMenuBackground);
+
+  Self.JukeboxVolume := Ini.SongVolume;
 end;
 
 procedure TScreenJukebox.OnShow;
@@ -1919,7 +2157,7 @@ begin
   Log.LogStatus('Begin', 'OnShow');
 
   // songmenu
-  if (Ini.JukeboxSongMenu = 1) then
+  if (Ini.JukeboxSongMenu = 0) then
     SongListVisibleFix := false
   else
     SongListVisibleFix := true;
@@ -1949,7 +2187,7 @@ end;
 procedure TScreenJukebox.Play();
 begin
     AudioPlayback.Open(CurrentSong.Path.Append(CurrentSong.Mp3));
-    AudioPlayback.SetVolume(1.0);
+    UMusic.AudioPlayback.SetVolume(UIni.PercentageValues[Self.JukeboxVolume]);
 
     //AudioPlayback.Position := CurrentSong.Start;
     AudioPlayback.Position := LyricsState.GetCurrentTime();
@@ -1980,7 +2218,7 @@ begin
   LyricsState.Start(true);
 
   // start music
-    AudioPlayback.Play();
+  AudioPlayback.Play();
 
   // start timer
   CountSkipTimeSet;
@@ -2030,7 +2268,7 @@ begin
     SingDrawJukeboxBackground;
 
   if (fShowWebCam) then
-    SingDrawWebCamFrame;
+    UDraw.SingDrawWebCamFrame(UThemes.Theme.Jukebox.Webcam);
 
 
   // retrieve current lyrics time, we have to store the value to avoid
@@ -2082,7 +2320,7 @@ begin
       end;
     end;
 
-    fCurrentVideo.AspectCorrection := acoCrop;
+    fCurrentVideo.AspectCorrection := acoLetterBox;
     fCurrentVideo.SetScreen(ScreenAct);
     fCurrentVideo.Draw;
     //DrawBlackBars();
@@ -2240,36 +2478,338 @@ begin
     Result := AudioPlayback.Position;
 end;
 
-procedure TScreenJukebox.AddSongToJukeboxList(ID: integer);
+{ Load all songs available for the jukebox without any filter; returns false if there are no songs }
+function TScreenJukebox.LoadSongs(): boolean;
 var
-  I: integer;
-  SongExist: boolean;
+  I, Count: integer;
+  AudioFile, PreviousAudioFile: UTF8String;
 begin
-  SongExist := false;
-  if not CatSongs.Song[ID].Main then
-  begin
-    for I := 0 to High(JukeboxSongsList) do
-      if JukeboxSongsList[I] = ID then
-        SongExist := true;
-
-    if
-      (not SongExist)
-      and (not ( //avoid to load songs with same sound source like duets or duplicated songs
-        (ID > 0)
-        and (0 = UUnicodeUtils.UTF8CompareStr(
-          USongs.CatSongs.Song[ID].Path.Append(USongs.CatSongs.Song[ID].Mp3).ToUTF8(),
-          USongs.CatSongs.Song[ID - 1].Path.Append(USongs.CatSongs.Song[ID - 1].Mp3).ToUTF8()
-        ))
-      ))
-    then
+  UGraphic.ScreenSong.Refresh(UIni.Ini.Sorting, false);
+  SetLength(Self.AllSongs, Length(CatSongs.Song));
+  Count := 0;
+  PreviousAudioFile := '';
+  for I := 0 to High(CatSongs.Song) do
+    if not CatSongs.Song[I].Main then
     begin
-      SetLength(JukeboxSongsList, Length(JukeboxSongsList) + 1);
-      JukeboxSongsList[High(JukeboxSongsList)] := ID;
-
-      SetLength(JukeboxVisibleSongs, Length(JukeboxVisibleSongs) + 1);
-      JukeboxVisibleSongs[High(JukeboxVisibleSongs)] := ID;
+      AudioFile := CatSongs.Song[I].Path.Append(CatSongs.Song[I].Mp3).ToUTF8();
+      if (Count = 0) or (AudioFile <> PreviousAudioFile) then //avoid to load songs with same sound source like duets or duplicated songs
+      begin
+        Self.AllSongs[Count] := I;
+        Inc(Count);
+      end;
+      PreviousAudioFile := AudioFile;
     end;
+
+  SetLength(Self.AllSongs, Count);
+  Result := Count > 0;
+  if Result then
+  begin
+    Self.SelectsS[Self.SelectFilterType].SelectedOption := Ord(jfAll);
+    Self.LoadFilterValues();
+    Self.LoadFilteredSongs();
+    Self.SetFocus(jfoSongs);
+    Self.CurrentSongList := 0;
+    Self.CurrentSongID := Self.JukeboxVisibleSongs[0];
+    CurrentSong := CatSongs.Song[Self.CurrentSongID]; //the song list can be drawn before the first song starts
   end;
+end;
+
+{ Get the category of a song in the current filter type }
+function TScreenJukebox.GetFilterCategory(ID: integer): UTF8String;
+var
+  Year: UTF8String;
+begin
+  Result := '';
+  Year := IntToStr(CatSongs.Song[ID].Year);
+  case TJukeboxFilter(Self.FilterType) of
+    jfEdition:
+      Result := CatSongs.Song[ID].Edition;
+    jfGenre:
+      Result := CatSongs.Song[ID].Genre;
+    jfLanguage:
+      Result := CatSongs.Song[ID].Language;
+    jfFolder:
+      Result := CatSongs.Song[ID].Folder;
+    jfYear:
+      if CatSongs.Song[ID].Year <> 0 then
+        Result := Year;
+    jfDecade:
+      if Length(Year) = 4 then
+        Result := Copy(Year, 1, 3) + '0';
+  end;
+  if Result = '' then
+    Result := '-';
+end;
+
+{ Fill the slide of filter values with all options of the current filter type and select the first one }
+procedure TScreenJukebox.LoadFilterValues();
+var
+  Options: array of UTF8String;
+  Counts: array of integer;
+  Category: UTF8String;
+  I, J, First, Last, Middle, Comp: integer;
+  Found: boolean;
+begin
+  SetLength(Self.FilterCategories, 0);
+  SetLength(Self.FilterPlaylists, 0);
+  SetLength(Options, 0);
+  SetLength(Counts, 0);
+  case TJukeboxFilter(Self.FilterType) of
+    jfAll: ;
+    jfPlaylist:
+      for I := 0 to High(UPlaylist.PlayListMan.Playlists) do
+        if Length(UPlaylist.PlayListMan.Playlists[I].Items) > 0 then
+        begin
+          J := Length(Options);
+          SetLength(Options, J + 1);
+          SetLength(Self.FilterPlaylists, J + 1);
+          Options[J] := UPlaylist.PlayListMan.Playlists[I].Name + ' (' + IntToStr(Length(UPlaylist.PlayListMan.Playlists[I].Items)) + ')';
+          Self.FilterPlaylists[J] := I;
+        end;
+    else
+      for I := 0 to High(Self.AllSongs) do
+      begin
+        //binary search to keep the categories sorted
+        Category := Self.GetFilterCategory(Self.AllSongs[I]);
+        First := 0;
+        Last := High(Self.FilterCategories);
+        Found := false;
+        while (not Found) and (First <= Last) do
+        begin
+          Middle := (First + Last) div 2;
+          Comp := UTF8CompareText(Category, Self.FilterCategories[Middle]);
+          if Comp = 0 then
+          begin
+            Found := true;
+            Inc(Counts[Middle]);
+          end
+          else if Comp < 0 then
+            Last := Middle - 1
+          else
+            First := Middle + 1;
+        end;
+        if not Found then
+        begin
+          SetLength(Self.FilterCategories, Length(Self.FilterCategories) + 1);
+          SetLength(Counts, Length(Self.FilterCategories));
+          for J := High(Self.FilterCategories) downto First + 1 do
+          begin
+            Self.FilterCategories[J] := Self.FilterCategories[J - 1];
+            Counts[J] := Counts[J - 1];
+          end;
+          Self.FilterCategories[First] := Category;
+          Counts[First] := 1;
+        end;
+      end;
+      SetLength(Options, Length(Self.FilterCategories));
+      for I := 0 to High(Options) do
+        Options[I] := Self.FilterCategories[I] + ' (' + IntToStr(Counts[I]) + ')';
+  end;
+  Self.FilterValue := 0;
+  Self.SelectsS[Self.SelectFilterValue].Visible := Length(Options) > 0;
+  if Length(Options) > 0 then
+    Self.UpdateSelectSlideOptions(UThemes.Theme.Jukebox.SelectFilterValue, Self.SelectFilterValue, Options, Self.FilterValue);
+end;
+
+{ Fill the song list with the songs of the current filter and clear the search }
+procedure TScreenJukebox.LoadFilteredSongs();
+var
+  I, J, ID, Playlist, Count: integer;
+  Found: boolean;
+begin
+  Count := 0;
+  if TJukeboxFilter(Self.FilterType) = jfPlaylist then
+  begin
+    Playlist := Self.FilterPlaylists[Self.FilterValue];
+    SetLength(Self.JukeboxSongsList, Length(UPlaylist.PlayListMan.Playlists[Playlist].Items));
+    for I := 0 to High(UPlaylist.PlayListMan.Playlists[Playlist].Items) do
+    begin
+      ID := UPlaylist.PlayListMan.Playlists[Playlist].Items[I].SongID;
+      Found := false;
+      for J := 0 to Count - 1 do //a song can be repeated in a playlist
+        if Self.JukeboxSongsList[J] = ID then
+          Found := true;
+
+      if not Found then
+      begin
+        Self.JukeboxSongsList[Count] := ID;
+        Inc(Count);
+      end;
+    end;
+  end
+  else
+  begin
+    SetLength(Self.JukeboxSongsList, Length(Self.AllSongs));
+    for I := 0 to High(Self.AllSongs) do
+      if
+        (TJukeboxFilter(Self.FilterType) = jfAll)
+        or (UTF8CompareText(Self.GetFilterCategory(Self.AllSongs[I]), Self.FilterCategories[Self.FilterValue]) = 0)
+      then
+      begin
+        Self.JukeboxSongsList[Count] := Self.AllSongs[I];
+        Inc(Count);
+      end;
+  end;
+  SetLength(Self.JukeboxSongsList, Count);
+
+  Self.FindSongList := false;
+  Self.Filter := '';
+  Self.Button[Self.JukeboxFindSong].Text[0].Text := '';
+  Self.Button[Self.JukeboxFindSong].Text[0].Selected := false;
+  Self.Button[Self.JukeboxFindSong].SetSelect(false);
+  Self.FilterSongList('');
+end;
+
+{ Apply current filter without stopping the current song: the new list starts when it finishes }
+procedure TScreenJukebox.ApplyFilter();
+begin
+  Self.LoadFilteredSongs();
+  if Self.RandomMode then
+    Self.RandomList()
+  else if Self.OrderMode then
+    Self.SongListSort(Self.OrderType);
+
+  Self.CurrentSongList := -1; //next song will be the first of the new list
+  Self.SetFocus(Self.Focus); //refresh the selection of the first song
+  Self.LastTick := SDL_GetTicks();
+end;
+
+{ Go to previous (-1) or next (1) filter type }
+procedure TScreenJukebox.ChangeFilterType(Step: integer);
+var
+  NewType: integer;
+begin
+  Self.LastTick := SDL_GetTicks();
+  NewType := Self.FilterType + Step;
+  if (Step = 0) or (NewType < Ord(Low(TJukeboxFilter))) or (NewType > Ord(High(TJukeboxFilter))) then
+    Exit();
+
+  Self.SelectsS[Self.SelectFilterType].SelectedOption := NewType;
+  Self.LoadFilterValues();
+  if (TJukeboxFilter(NewType) = jfPlaylist) and (Length(Self.FilterPlaylists) = 0) then //skip playlists if there are none with songs
+    Self.ChangeFilterType(Step)
+  else
+    Self.ApplyFilter();
+end;
+
+{ Go to previous (-1) or next (1) value of the current filter type }
+procedure TScreenJukebox.ChangeFilterValue(Step: integer);
+var
+  NewValue: integer;
+begin
+  Self.LastTick := SDL_GetTicks();
+  NewValue := Self.FilterValue + Step;
+  if
+    (Step = 0)
+    or (not Self.SelectsS[Self.SelectFilterValue].Visible)
+    or (NewValue < 0)
+    or (NewValue > High(Self.SelectsS[Self.SelectFilterValue].TextOptT))
+  then
+    Exit();
+
+  Self.SelectsS[Self.SelectFilterValue].SelectedOption := NewValue;
+  Self.ApplyFilter();
+end;
+
+{ Go to previous (-1) or next (1) order type }
+procedure TScreenJukebox.ChangeOrder(Step: integer);
+var
+  NewType: integer;
+begin
+  Self.LastTick := SDL_GetTicks();
+  NewType := Self.OrderType + Step;
+  if (Step = 0) or (NewType < 1) or (NewType > MAX_ORDER_TYPE) then
+    Exit();
+
+  Self.OrderType := NewType;
+  Self.OrderMode := false; //to apply the order type without advancing to the next one
+  Self.ChangeOrderList();
+  Self.OrderMode := true;
+end;
+
+{ Change the option of the focused control with left (-1) or right (1) keys; nothing to change in the songs }
+procedure TScreenJukebox.ChangeFocusedOption(Step: integer);
+begin
+  Self.LastTick := SDL_GetTicks();
+  case Self.Focus of
+    jfoFilterType:
+      Self.ChangeFilterType(Step);
+    jfoFilterValue:
+      Self.ChangeFilterValue(Step);
+    jfoOrder:
+      Self.ChangeOrder(Step);
+  end;
+end;
+
+{ Set the part of the song list controlled by keyboard }
+procedure TScreenJukebox.SetFocus(NewFocus: TJukeboxFocus);
+begin
+  Self.LastTick := SDL_GetTicks();
+  if (NewFocus <> Self.Focus) and ((NewFocus = jfoFind) or ((Self.Focus = jfoFind) and (Self.Filter = ''))) then //the search remains active if there is something written
+  begin
+    Self.FindSongList := NewFocus = jfoFind;
+    Self.Button[Self.JukeboxFindSong].SetSelect(Self.FindSongList);
+    Self.Button[Self.JukeboxFindSong].Text[0].Selected := Self.FindSongList;
+  end;
+  Self.Focus := NewFocus;
+  Self.SelectsS[Self.SelectFilterType].SetSelect(Self.Focus = jfoFilterType);
+  Self.SelectsS[Self.SelectFilterValue].SetSelect(Self.Focus = jfoFilterValue);
+  Self.SelectsS[Self.SelectOrder].SetSelect(Self.Focus = jfoOrder);
+  if (Self.Interaction >= 0) and (Self.Interaction <= High(Self.SongDescription)) then
+    Self.Button[Self.SongDescription[Self.Interaction]].SetSelect(Self.Focus = jfoSongs);
+end;
+
+{ Move the focus up (-1) or down (1); returns false if the movement is inside the songs }
+function TScreenJukebox.MoveFocus(Step: integer): boolean;
+var
+  NewFocus: integer;
+begin
+  Result := (Self.Focus <> jfoSongs)
+    or ((Step > 0) and (Self.ActualInteraction >= High(Self.JukeboxVisibleSongs)))
+    or ((Step < 0) and (Self.ActualInteraction <= 0));
+  if Result then
+  begin
+    NewFocus := Ord(Self.Focus) + Step;
+    if (NewFocus = Ord(jfoFilterValue)) and (not Self.SelectsS[Self.SelectFilterValue].Visible) then
+      NewFocus := NewFocus + Step;
+
+    if NewFocus < Ord(Low(TJukeboxFocus)) then
+      NewFocus := Ord(High(TJukeboxFocus))
+    else if NewFocus > Ord(High(TJukeboxFocus)) then
+      NewFocus := Ord(Low(TJukeboxFocus));
+
+    if (NewFocus = Ord(jfoSongs)) and (Length(Self.JukeboxVisibleSongs) > 0) then //going down enters by the first song and going up by the last one
+    begin
+      if Step > 0 then
+        Self.ActualInteraction := 0
+      else
+        Self.ActualInteraction := High(Self.JukeboxVisibleSongs);
+
+      Self.ListMin := Max(0, Self.ActualInteraction - High(Self.SongDescription));
+      Self.Interaction := Self.ActualInteraction - Self.ListMin;
+    end;
+
+    Self.SetFocus(TJukeboxFocus(NewFocus));
+  end;
+end;
+
+{ A click in the left half of a slide goes to the previous option (-1), in the right half to the next one (1) and nothing in its label (0) }
+function TScreenJukebox.GetClickStep(SelectSlide: integer; X: integer): integer;
+begin
+  if X < Self.SelectsS[SelectSlide].TextureSBG.X then
+    Result := 0
+  else if X < Self.SelectsS[SelectSlide].TextureSBG.X + Self.SelectsS[SelectSlide].TextureSBG.W / 2 then
+    Result := -1
+  else
+    Result := 1;
+end;
+
+{ Highlight the label in front of a button when it has the focus }
+procedure TScreenJukebox.SetLabelColor(ButtonIndex: integer; Focused: boolean);
+begin
+  Self.Button[ButtonIndex].Text[1].ColR := IfThen(Focused, Self.SelectColR, 1);
+  Self.Button[ButtonIndex].Text[1].ColG := IfThen(Focused, Self.SelectColG, 1);
+  Self.Button[ButtonIndex].Text[1].ColB := IfThen(Focused, Self.SelectColB, 1);
 end;
 
 procedure TScreenJukebox.DrawSongInfo();
@@ -2282,7 +2822,6 @@ begin
   if (not(SongListVisible) and not(ScreenJukeboxOptions.Visible) and (ScreenAct = 1)) or (ScreenAct = 2) then
   begin
     CurrentTick := SDL_GetTicks() - LastTickChangeSong;
-
     if (CurrentTick < MAX_TIME_SONGDESC) then
       Alpha := 0
     else
@@ -2339,7 +2878,7 @@ begin
   fVideoClip := nil;
   fCurrentVideo := nil;
 
-  AspectCorrection := acoCrop;
+  AspectCorrection := acoLetterBox;
 
   fTimebarMode := TTimebarMode(Ini.JukeboxTimebarMode);
 
@@ -2474,7 +3013,6 @@ begin
 
   Button[JukeboxFindSong].Visible := true;
   Button[JukeboxRepeatSongList].Visible := true;
-  Button[JukeboxSongListOrder].Visible := true;
   Button[JukeboxRandomSongList].Visible := true;
   Button[JukeboxLyric].Visible := true;
   Button[JukeboxSongListUp].Visible := true;
@@ -2554,10 +3092,13 @@ begin
     Text[JukeboxCountText].Text := IntToStr(ActualInteraction + 1) + '/' + IntToStr(length(JukeboxVisibleSongs));
 
     Text[JukeboxListText].Draw;
+    Self.SelectsS[Self.SelectFilterType].Draw();
+    Self.SelectsS[Self.SelectFilterValue].Draw();
+    Self.SelectsS[Self.SelectOrder].Draw();
     Text[JukeboxCountText].Draw;
 
+    Self.SetLabelColor(Self.JukeboxFindSong, Self.Focus = jfoFind);
     Button[JukeboxFindSong].Draw;
-    Button[JukeboxSongListOrder].Draw;
     Button[JukeboxRepeatSongList].Draw;
     Button[JukeboxRandomSongList].Draw;
     Button[JukeboxLyric].Draw;
@@ -2606,7 +3147,7 @@ begin
 
       if (Max > -1) then
       begin
-        if (JukeboxVisibleSongs[I + ListMin] = CurrentSongID) and (not Button[SongDescription[I]].Selected) then
+        if (I <= Max) and (JukeboxVisibleSongs[I + ListMin] = CurrentSongID) and (not Button[SongDescription[I]].Selected) then
         begin
           Button[SongDescription[I]].Text[0].ColR := SelectColR;
           Button[SongDescription[I]].Text[0].ColG := SelectColG;
@@ -2634,6 +3175,13 @@ begin
       Button[SongDescription[I]].Text[1].Text := TimeString;
       Button[SongDescription[I]].Draw;
     end;
+
+    if (OrderType = 2) then
+      SongDesc := CurrentSong.Title + ' - ' + CurrentSong.Artist
+    else
+      SongDesc := CurrentSong.Artist + ' - ' + CurrentSong.Title;
+    Text[JukeboxTextActualSongDescription].Text := SongDesc;
+    Text[JukeboxTextActualSongDescription].Draw;
 
     {
     DrawLine(Button[JukeboxSongListUp].X,
@@ -2665,6 +3213,9 @@ begin
     Button[JukeboxSongMenuNext].Draw;
     Button[JukeboxSongMenuPrevious].Draw;
     Button[JukeboxSongMenuPlayPause].Draw;
+    Button[JukeboxSongMenuVolumeDown].Draw;
+//    Button[JukeboxSongMenuSpeaker].Draw;
+    Button[JukeboxSongMenuVolumeUp].Draw;
   end
   else
     SongMenuVisible := false;

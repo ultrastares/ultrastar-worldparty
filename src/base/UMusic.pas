@@ -239,23 +239,6 @@ type
       procedure Callback(Buffer: PByteArray; BufSize: integer); override;
   end;
 
-  TSoundFX = class
-    public
-      EngineData: Pointer; // can be used for engine-specific data
-      procedure Init(); virtual; abstract;
-      procedure Removed(); virtual; abstract;
-
-      class function CanEnable: boolean; virtual; abstract;
-
-      function GetType: DWORD; virtual; abstract;
-      function GetPriority: LongInt; virtual; abstract;
-      function GetName: string; virtual; abstract;
-
-  end;
-
-  TReplayGain = class(TSoundFX)
-  end;
-
 type
   TAudioProcessingStream = class;
   TOnCloseHandler = procedure(Stream: TAudioProcessingStream);
@@ -294,7 +277,7 @@ type
       function IsEOF(): boolean;            virtual; abstract;
       function IsError(): boolean;          virtual; abstract;
     public
-      function ReadData(Buffer: PByteArray; BufferSize: integer): integer; virtual; abstract;
+      function ReadData(Buffer: PByte; BufferSize: integer): integer; virtual; abstract;
 
       property EOF: boolean read IsEOF;
       property Error: boolean read IsError;
@@ -347,9 +330,6 @@ type
 
       procedure AddSoundEffect(Effect: TSoundEffect);    virtual; abstract;
       procedure RemoveSoundEffect(Effect: TSoundEffect); virtual; abstract;
-
-      procedure AddSoundFX(FX: TSoundFX);    virtual; abstract;
-      procedure RemoveSoundFX(FX: TSoundFX); virtual; abstract;
 
       procedure SetSyncSource(SyncSource: TSyncSource);
       function GetSourceStream(): TAudioSourceStream;
@@ -1011,9 +991,9 @@ end;
 
 procedure TSoundLibrary.StartBgMusic();
 begin
-  if (TBackgroundMusicOption(Ini.BackgroundMusicOption) = bmoOn) and
-    (Soundlib.BGMusic <> nil) and not (Soundlib.BGMusic.Status = ssPlaying) then
+  if (TBackgroundMusicOption(Ini.MusicVolume) <> bmoOff) and not (Soundlib.BGMusic.Status = ssPlaying) then
   begin
+    SoundLib.BGMusic.SetVolume(UIni.PercentageValues[UIni.Ini.MusicVolume]);
     AudioPlayback.PlaySound(Soundlib.BGMusic);
   end;
 end;

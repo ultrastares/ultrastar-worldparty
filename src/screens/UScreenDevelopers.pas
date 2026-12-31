@@ -37,17 +37,13 @@ uses
   SysUtils,
   UIni,
   UMenu,
-  UMusic,
-  UThemes;
+  UMusic;
 
 type
   TScreenDevelopers = class(TMenu)
     public
       constructor Create; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean; override;
-      procedure SetAnimationProgress(Progress: real); override;
-    private
-      TextOverview: integer;
   end;
 
 implementation
@@ -75,7 +71,7 @@ begin
       SDLK_RETURN:
         begin
           //Exit Button Pressed
-          if Interaction = 0 then
+          if Self.IsSelected('ButtonExit') then
           begin
             AudioPlayback.PlaySound(SoundLib.Back);
             FadeTo(@ScreenAbout);
@@ -105,25 +101,11 @@ end;
 constructor TScreenDevelopers.Create;
 begin
   inherited Create;
-
-  Self.TextOverview := Self.AddText(UThemes.Theme.Developers.TextOverview);
-  Self.Text[Self.TextOverview].Text := Format(Self.Text[Self.TextOverview].Text, [
+  Self.LoadScreen('Developers');
+  Self.TextByName('TextOverview').Text := Format(Self.TextByName('TextOverview').Text, [
     'Zup3r_vock\n\nDaniel20\n\njmfb\n\nTeLiXj',
     'https://ultrastar-es.org'
   ]);
-
-  LoadFromTheme(Theme.Developers);
-
-  AddButton(Theme.Developers.ButtonExit);
-
-  Interaction := 0;
 end;
 
-procedure TScreenDevelopers.SetAnimationProgress(Progress: real);
-var
-  I: integer;
-begin
-  for I := 0 to high(Button) do
-    Button[I].Texture.ScaleW := Progress;
-end;
 end.

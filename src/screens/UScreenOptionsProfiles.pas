@@ -32,89 +32,160 @@ interface
 uses
   UCommon,
   sdl2,
+  UAvatars,
   UMenu,
   UDisplay,
   UMusic,
   UFiles,
   UIni,
+  UScreenPlayerSelectorBase,
   UThemes;
 
 type
 
-  TScreenOptionsProfiles = class(TMenu)
+  TScreenOptionsProfiles = class(UScreenPlayerSelectorBase.TScreenPlayerSelectorBase)
     public
+      ReturnScreen: PMenu; //screen to go on close, options if it isn't set
       constructor Create; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean; override;
+      function ParseMouse(MouseButton: integer; BtnDown: boolean; X, Y: integer): boolean; override;
       procedure OnShow; override;
+    private
+      ProfileIndex: integer;
+      procedure RefreshProfile();
   end;
 
 implementation
 
 uses
+  SysUtils,
   UGraphic,
-  UUnicodeUtils,
-  SysUtils;
+  ULog,
+  UUnicodeUtils;
+
+function TScreenOptionsProfiles.ParseMouse(MouseButton: integer; BtnDown: boolean; X, Y: integer): boolean;
+var
+  MouseX, MouseY: integer;
+  AvatarClicked: boolean;
+begin
+  MouseX := X;
+  MouseY := Y;
+  Self.TransferMouseCords(MouseX, MouseY);
+  if Self.ParseAvatarMouse(MouseButton, BtnDown, MouseX, MouseY, AvatarClicked) then
+  begin
+    if AvatarClicked then
+      Self.Avatars[Self.ProfileIndex] := Self.PlayerAvatarButtonMD5[Self.AvatarTarget];
+    Exit(true);
+  end;
+  Result := inherited ParseMouse(MouseButton, BtnDown, X, Y);
+end;
 
 function TScreenOptionsProfiles.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean;
 begin
   Result := true;
-  if (PressedDown) then
-  begin // Key Down
-    // check special keys
-    case PressedKey of
-      SDLK_ESCAPE,
-      SDLK_BACKSPACE :
-        begin
-          UIni.Ini.Save;
-          AudioPlayback.PlaySound(SoundLib.Back);
-          FadeTo(@ScreenOptions);
-        end;
-      SDLK_RETURN:
-        begin
-          if SelInteraction = 0 then
-          begin
-            UIni.Ini.Save;
-            AudioPlayback.PlaySound(SoundLib.Back);
-            FadeTo(@ScreenOptions);
-          end;
-        end;
-      SDLK_LEFT:
+  if PressedDown then
+  begin
+    if Self.IsSelected('ButtonName') and UUnicodeUtils.IsPrintableChar(CharCode) then
+    begin
+      if (CharCode <> Ord('|')) and (Length(Self.ButtonByName('ButtonName').Text[1].Text) < 12) then //| is the separator used to save the profiles
       begin
-          InteractPrev;
+        Self.ButtonByName('ButtonName').Text[1].Text := Self.ButtonByName('ButtonName').Text[1].Text + UCS4ToUTF8String(CharCode);
+        Self.Names[Self.ProfileIndex] := Self.ButtonByName('ButtonName').Text[1].Text;
       end;
-      SDLK_RIGHT:
-      begin
-          InteractNext;
-      end;
-      SDLK_UP:
-      begin
-          InteractPrev;
-      end;
-      SDLK_DOWN:
-      begin
-          InteractNext;
-      end;
-
-
+      Exit;
     end;
+
+    case PressedKey of
+      SDLK_ESCAPE:
+        begin
+          UIni.Ini.SaveProfiles(Self.Names, Self.Colors, Self.Levels, Self.Avatars);
+          UAvatars.GetAvatarsList().LoadConfig();
+          if Assigned(Self.ReturnScreen) then
+            Self.FadeTo(Self.ReturnScreen, UMusic.SoundLib.Back)
+          else
+            Self.FadeTo(@UGraphic.ScreenOptions, UMusic.SoundLib.Back);
+
+          Self.ReturnScreen := nil;
+        end;
+      SDLK_BACKSPACE:
+        if Self.IsSelected('ButtonName') then
+          Self.ButtonByName('ButtonName').Text[1].DeleteLastLetter()
+        else
+            Self.ParseInput(SDLK_ESCAPE, CharCode, PressedDown);
+      SDLK_RETURN:
+        if Self.IsSelected('ButtonExit') then
+          Self.ParseInput(SDLK_ESCAPE, 0, true);
+      SDLK_UP :
+        Self.InteractPrev();
+      SDLK_DOWN:
+        Self.InteractNext();
+      SDLK_LEFT, SDLK_RIGHT:
+        if Self.IsSelected('ButtonAvatar') then
+        begin
+          Self.MoveAvatar(PressedKey = SDLK_RIGHT);
+          Self.Avatars[Self.ProfileIndex] := Self.PlayerAvatarButtonMD5[Self.AvatarTarget];
+        end
+        else if Self.ChangeSelect(PressedKey = SDLK_RIGHT) then
+          case Self.InteractionName of
+            'SelectProfile': Self.RefreshProfile();
+            'SelectColor':
+              begin
+                Self.Colors[Self.ProfileIndex] := Self.ColorIndex;
+                Self.RefreshProfile();
+              end;
+            'SelectLevel': Self.Levels[Self.ProfileIndex] := Self.LevelIndex;
+          end;
+    end;
+    if Self.IsSelected('ButtonName') then //save name value on write or delete
+      Self.Names[Self.ProfileIndex] := Self.ButtonByName('ButtonName').Text[1].Text;
   end;
 end;
 
-constructor TScreenOptionsProfiles.Create;
+constructor TScreenOptionsProfiles.Create();
+var
+  I: integer;
+  Profiles: array [0..UIni.MaxProfiles] of UTF8String;
 begin
   inherited Create;
+  for I := 0 to UIni.MaxProfiles do
+    Profiles[I] := IntToStr(I + 1);
 
-  LoadFromTheme(Theme.OptionsProfiles);
-
-  AddButton(Theme.OptionsProfiles.ButtonExit);
-
-  Interaction := 0;
+  Self.LoadScreen('OptionsProfiles');
+  Self.BindSelect('SelectProfile', Self.ProfileIndex, Profiles);
+  Self.BindSelect('SelectColor', Self.ColorIndex, PlayerColors, 'C_COLOR_');
+  Self.BindSelect('SelectLevel', Self.LevelIndex, UIni.IDifficulty, 'OPTION_VALUE_');
+  Self.ButtonByName('ButtonName').Text[1].Writable := true;
+  Self.GenerateAvatars();
 end;
 
-procedure TScreenOptionsProfiles.OnShow;
+procedure TScreenOptionsProfiles.OnShow();
+var
+  I: integer;
 begin
   inherited;
-
-  Interaction := 0;
+  for I := 0 to UIni.MaxProfiles do
+  begin
+    Self.Names[I] := UIni.Ini.ProfilesNames[I];
+    Self.Colors[I] := UIni.Ini.ProfilesColors[I];
+    Self.Levels[I] := UIni.Ini.ProfilesLevels[I];
+    Self.Avatars[I] := UIni.Ini.ProfilesAvatars[I];
+  end;
+  Self.RefreshProfile();
+  Self.AvatarCurrent := Self.AvatarTarget;
+  Self.IsScrolling := false;
 end;
+
+procedure TScreenOptionsProfiles.RefreshProfile();
+begin
+  Self.ButtonByName('ButtonName').Text[1].Text := Self.Names[Self.ProfileIndex];
+  Self.SelectByName('SelectColor').SetSelectOpt(Self.Colors[Self.ProfileIndex]);
+  Self.SelectByName('SelectLevel').SetSelectOpt(Self.Levels[Self.ProfileIndex]);
+  Self.SkipTo(Self.GetAvatarIndex(Self.Avatars[Self.ProfileIndex]));
+  if (Self.AvatarTarget = 0) and (Self.Avatars[Self.ProfileIndex] <> '') then
+    ULog.Log.LogWarn('Avatar is no longer available for profile ' + IntToStr(Self.ProfileIndex + 1), 'TScreenOptionsProfiles.RefreshProfile');
+  Self.PlayerColorButton(Self.Colors[Self.ProfileIndex] + 1);
+  if UThemes.Theme.PlayerColorFields then
+    Self.SetPlayerColor(Self.SelectByName('SelectProfile'), Self.Colors[Self.ProfileIndex] + 1);
+end;
+
 end.

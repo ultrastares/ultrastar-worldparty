@@ -131,6 +131,7 @@ type
     Modes: array of TParty_ModeInfo;  //< holds info of registred party modes
 
     SungPartySongs: array of integer;
+    Microphones: array of integer; //< microphone number of each team (or singer in tournament)
 
     property CurrentRound: Integer read CurRound;
 
@@ -233,7 +234,7 @@ const
   Party_Players_Max = 4;
 
   { amount of jokers each team gets at the beginning of the game }
-  PartyJokers = 5;
+  PartyJokers = 3;
 
   { to indicate that element (mode) should set randomly in ARounds array }
   Party_Round_Random = -1;
@@ -256,7 +257,9 @@ uses
   ULog,
   ULuaCore,
   UDisplay,
+  UIni,
   USong,
+  USongQueue,
   USongs,
   UNote,
   SysUtils;
@@ -886,6 +889,11 @@ begin
   if (ScreenSong.Mode = smPartyTournament) then
     PlayersPlay := 2;
 
+  if (bPartyGame) or (ScreenSong.Mode = smPartyTournament) then
+    UIni.Ini.ApplyMicrophones(Self.Microphones)
+  else
+    UIni.Ini.ApplyMicrophones();
+
   // execute default function:
   if ExecuteDefault then
   begin
@@ -946,7 +954,7 @@ begin
       if (ScreenSong.Mode = smPartyTournament) then
         Display.FadeTo(@ScreenPartyTournamentWin)
       else
-        Display.FadeTo(@ScreenScore);
+        UDisplay.Display.FadeTo(USongQueue.SongQueue.GetScreenAfterSing());
     end;
   end;
 end;
