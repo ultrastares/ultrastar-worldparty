@@ -53,9 +53,9 @@ OutFile "dist\${installerexe}.exe"
 InstallDir "${PRODUCT_PATH}"
 InstallDirRegKey "${PRODUCT_UNINST_ROOT_KEY}" "${PRODUCT_UNINST_KEY}" "InstallDir"
 
-; Windows Vista / Windows 7:
-; must be "user" for UAC plugin 
-RequestExecutionLevel user
+; Windows asks for admin rights when the installer starts (manifest), so the
+; UAC plugin doesn't need to relaunch it (that relaunch failed with "Unable to elevate")
+RequestExecutionLevel admin
 
 ; ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~
 ; Interface Settings
@@ -493,8 +493,6 @@ SectionEnd
 ; ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~
 
 Function .onInit
-
-	${UAC.I.Elevate.AdminOnly}
 
 	System::Call 'kernel32::CreateMutexA(i 0, i 0, t "${exe} Installer.exe") ?e'
 

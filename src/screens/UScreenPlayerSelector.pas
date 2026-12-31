@@ -196,8 +196,8 @@ begin
       end
       else if Self.IsSelected('ButtonSing') then
       begin
-        //without devices there is nothing to assign, so it's still possible to go to song selection
-        UseMicrophones := (not Assigned(Self.ReturnScreen)) or (Length(URecord.AudioInputProcessor.DeviceList) > 0);
+        //without devices or configured microphones there is nothing to assign, so it's still possible to go to song selection
+        UseMicrophones := (not Assigned(Self.ReturnScreen)) or ((Length(URecord.AudioInputProcessor.DeviceList) > 0) and UIni.Ini.HasMicrophones());
         for I := 0 to Self.ActivePlayers - 1 do
           if UseMicrophones and (Self.SelectedMicrophones[I] = 0) then
           begin

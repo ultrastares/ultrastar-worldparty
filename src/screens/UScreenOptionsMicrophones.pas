@@ -339,6 +339,13 @@ begin
   UMusic.SoundLib.PauseBgMusic();
 
   Self.Interaction := 0;
+  if //opened before singing without microphones, so propose the first device to have one configured on close
+    Assigned(Self.ReturnScreen)
+    and (not UIni.Ini.HasMicrophones())
+    and (Length(URecord.AudioInputProcessor.DeviceList) > 0)
+  then
+    UIni.Ini.MicrophonesDevices[Self.ProfileIndex] := UIni.Ini.InputDeviceConfig[URecord.AudioInputProcessor.DeviceList[0].CfgIndex].Name;
+
   Self.LoadProfile();
   Self.StartPreview();
 end;
