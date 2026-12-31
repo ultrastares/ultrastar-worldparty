@@ -1484,27 +1484,6 @@ begin
         Levels[I] := 0;
         Avatars[I] := '';
       end;
-      if //the player with the number of an edited profile uses it
-        (I < IMaxPlayerCount)
-        and (Names[I] <> '')
-        and (
-          (Names[I] <> Self.ProfilesNames[I])
-          or (Colors[I] <> Self.ProfilesColors[I])
-          or (Levels[I] <> Self.ProfilesLevels[I])
-          or (Avatars[I] <> Self.ProfilesAvatars[I])
-        )
-      then
-      begin
-        Self.Name[I] := Names[I];
-        Self.PlayerColor[I] := Colors[I] + 1;
-        Self.SingColor[I] := Self.PlayerColor[I];
-        Self.PlayerLevel[I] := Levels[I];
-        Self.PlayerAvatar[I] := Avatars[I];
-        IniFile.WriteString('Name', 'P' + IntToStr(I + 1), Self.Name[I]);
-        IniFile.WriteInteger('PlayerColor', 'P' + IntToStr(I + 1), Self.PlayerColor[I]);
-        IniFile.WriteInteger('PlayerLevel', 'P' + IntToStr(I + 1), Self.PlayerLevel[I]);
-        IniFile.WriteString('PlayerAvatar', 'P' + IntToStr(I + 1), Self.PlayerAvatar[I]);
-      end;
       Self.ProfilesNames[I] := Names[I];
       Self.ProfilesColors[I] := Colors[I];
       Self.ProfilesLevels[I] := Levels[I];

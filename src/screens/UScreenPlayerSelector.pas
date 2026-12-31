@@ -380,7 +380,7 @@ begin
 end;
 
 { Prepare the players added or removed with the selected number of players.
-  The user profile and the microphone of the removed ones are released }
+  The profile and the microphone of the removed ones are released, but they keep their values }
 procedure TScreenPlayerSelector.UpdatePlayersCount();
 var
   I, CurrentPlayer, PreviousPlayers: integer;
@@ -392,9 +392,12 @@ begin
   begin
     Self.PlayerIndex := I;
     Self.SelectedMicrophones[I] := IfThen(I < Self.ActivePlayers, Self.GetFreeMicrophone(), 0);
-    Self.SelectProfile(IfThen(I < Self.ActivePlayers, I + 1, 0)); //added players use the profile with their number
-    if Self.ProfileOption = 0 then //remove the profile because it's already assigned to another player or doesn't exist
-      Self.SelectProfile(0);
+    Self.SelectedProfiles[I] := 0;
+    if I < Self.ActivePlayers then
+    begin
+      Self.UpdateProfileOptions();
+      Self.CheckProfile();
+    end;
   end;
   Self.PlayerIndex := Min(CurrentPlayer, Self.ActivePlayers - 1);
   Self.RefreshPlayers();
@@ -602,14 +605,15 @@ begin
     Self.PlayerAvatars[I] := 0;
     Self.PlayerIndex := I;
     Self.SaveDraft();
+    if UIni.Ini.IsPlayerSaved(I) then
+      Self.Names[I] := UIni.Ini.Name[I];
+
+    Self.Num[I] := EnsureRange(UIni.Ini.PlayerColor[I], 1, Length(UIni.PlayerColors));
+    Self.Levels[I] := EnsureRange(UIni.Ini.PlayerLevel[I], 0, High(UIni.IDifficulty));
+    Self.PlayerAvatars[I] := Self.GetAvatarIndex(UIni.Ini.PlayerAvatar[I]);
     if I < Self.ActivePlayers then
     begin
       Self.SelectedMicrophones[I] := Self.GetFreeMicrophone();
-      if UIni.Ini.IsPlayerSaved(I) then //players never saved keep the translated name
-        Self.Names[I] := UIni.Ini.Name[I];
-      Self.Num[I] := EnsureRange(UIni.Ini.PlayerColor[I], 1, Length(UIni.PlayerColors));
-      Self.Levels[I] := EnsureRange(UIni.Ini.PlayerLevel[I], 0, High(UIni.IDifficulty));
-      Self.PlayerAvatars[I] := Self.GetAvatarIndex(UIni.Ini.PlayerAvatar[I]);
       Self.UpdateProfileOptions();
       Self.CheckProfile();
     end;
