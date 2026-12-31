@@ -31,6 +31,7 @@ interface
 
 uses
   UIni,
+  UMenu,
   UScreenPlayerSelectorBase;
 
 type
@@ -70,9 +71,10 @@ type
       procedure LoadProfile();
       procedure CheckProfile();
       procedure ReloadProfiles();
+      procedure Cancel();
       function GetFreeMicrophone(): integer;
     public
-      ReturnToSongs: boolean; //go to song selection instead of singing the selected song, set each time the screen is opened
+      ReturnScreen: PMenu; //screen to go on close, if it isn't set the selected song is sung. It must be set each time the screen is opened
       constructor Create; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean; override;
       function ParseMouse(MouseButton: integer; BtnDown: boolean; X, Y: integer): boolean; override;
@@ -177,9 +179,9 @@ begin
         Self.TextByName('TextPlayer'+IntToStr(Self.PlayerIndex + 1)).Text := Self.Names[Self.PlayerIndex];
       end
       else
-        Self.FadeTo(@UGraphic.ScreenSong);
+        Self.Cancel();
     SDLK_ESCAPE:
-      Self.FadeTo(@UGraphic.ScreenSong);
+      Self.Cancel();
     SDLK_RETURN:
       if Self.IsSelected('ButtonMicrophones') then
         Self.OpenMicrophones()
@@ -195,7 +197,7 @@ begin
       else if Self.IsSelected('ButtonSing') then
       begin
         //without devices there is nothing to assign, so it's still possible to go to song selection
-        UseMicrophones := (not Self.ReturnToSongs) or (Length(URecord.AudioInputProcessor.DeviceList) > 0);
+        UseMicrophones := (not Assigned(Self.ReturnScreen)) or (Length(URecord.AudioInputProcessor.DeviceList) > 0);
         for I := 0 to Self.ActivePlayers - 1 do
           if UseMicrophones and (Self.SelectedMicrophones[I] = 0) then
           begin
@@ -217,8 +219,8 @@ begin
             UIni.Ini.PlayersMicrophones[I] := Self.SelectedMicrophones[I];
         UNote.PlayersPlay := Self.ActivePlayers;
         UAvatars.GetAvatarsList().LoadConfig();
-        if Self.ReturnToSongs then
-          Self.FadeTo(@UGraphic.ScreenSong)
+        if Assigned(Self.ReturnScreen) then
+          Self.FadeTo(Self.ReturnScreen)
         else
           Self.FadeTo(@UGraphic.ScreenSing);
       end;
@@ -263,6 +265,15 @@ begin
     end;
   end;
   Self.CheckProfile();
+end;
+
+{ Close the screen without save the players }
+procedure TScreenPlayerSelector.Cancel();
+begin
+  if Assigned(Self.ReturnScreen) then
+    Self.FadeTo(Self.ReturnScreen)
+  else
+    Self.FadeTo(@UGraphic.ScreenSong);
 end;
 
 procedure TScreenPlayerSelector.ChangeSelectPlayerPosition(Player: integer);

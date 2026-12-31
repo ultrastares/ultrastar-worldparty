@@ -68,6 +68,8 @@ uses
   UScreenDevelopers,
   USkins,
   UScreenSongMenu,
+  UScreenSongQueue,
+  UScreenNotification,
   {Party Screens}
   UScreenPartyNewRound,
   UScreenPartyScore,
@@ -150,6 +152,8 @@ var
   ScreenDevelopers:         TScreenDevelopers = nil;
 
   ScreenSongMenu:           TScreenSongMenu = nil;
+  ScreenSongQueue:          TScreenSongQueue = nil;
+  ScreenNotification:       TScreenNotification = nil;
 
   //Party Screens
   //ScreenSingModi:         TScreenSingModi;
@@ -707,6 +711,7 @@ begin
   ScreenPopupCheck := TScreenPopupCheck.Create();
   ScreenPopupError := TScreenPopupError.Create();
   ScreenPopupInfo := TScreenPopupInfo.Create();
+  ScreenNotification := TScreenNotification.Create();
   ScreenMain := TScreenMain.Create;
 end;
 
@@ -738,6 +743,8 @@ begin
   FreeAndNil(ScreenAbout);
   FreeAndNil(ScreenDevelopers);
   FreeAndNil(ScreenSongMenu);
+  FreeAndNil(ScreenSongQueue);
+  FreeAndNil(ScreenNotification);
   FreeAndNil(ScreenPopupCheck);
   FreeAndNil(ScreenPopupError);
   FreeAndNil(ScreenPopupInfo);

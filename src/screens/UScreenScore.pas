@@ -220,6 +220,7 @@ uses
   UPathUtils,
   USkins,
   USong,
+  USongQueue,
   UScreenTop10,
   UScreenPopup,
   UScreenSong,
@@ -355,7 +356,7 @@ begin
           if (FinishScreenDraw = true) then
           begin
             if (CurrentSong.isDuet) or (ScreenSong.Mode = smMedley) then
-              FadeTo(@ScreenSong)
+              Self.FadeTo(USongQueue.SongQueue.GetNextScreen())
             else
               FadeTo(@ScreenTop10);
             Exit;
@@ -374,7 +375,7 @@ begin
            begin
 
              if (CurrentSong.isDuet) or (ScreenSong.Mode = smMedley) then
-               FadeTo(@ScreenSong)
+               Self.FadeTo(USongQueue.SongQueue.GetNextScreen())
              else
                FadeTo(@ScreenTop10);
 
@@ -1280,6 +1281,7 @@ begin
   end;
 
   BarTime := SDL_GetTicks();
+  USongQueue.SongQueue.ShowNotification();
 end;
 
 function TScreenScore.Draw: boolean;

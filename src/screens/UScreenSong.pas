@@ -219,6 +219,7 @@ type
       //procedures for Menu
       procedure StartSong;
       procedure SelectPlayers(ReturnToSongs: boolean = false);
+      procedure StartQueuedSong(const Song: USong.TSong);
       //Medley
       procedure StartMedley(NumSongs: integer; MinSource: TMedleySource);
       function  getVisibleMedleyArr(MinSource: TMedleySource): TVisArr;
@@ -1921,8 +1922,42 @@ begin
   if not Assigned(UGraphic.ScreenPlayerSelector) then
     UGraphic.ScreenPlayerSelector := TScreenPlayerSelector.Create();
 
-  UGraphic.ScreenPlayerSelector.ReturnToSongs := ReturnToSongs;
+  UGraphic.ScreenPlayerSelector.ReturnScreen := nil;
+  if ReturnToSongs then
+    UGraphic.ScreenPlayerSelector.ReturnScreen := @UGraphic.ScreenSong;
+
   Self.FadeTo(@UGraphic.ScreenPlayerSelector);
+end;
+
+{ Sing a song of the queue and move the list to it, because the scores screen uses the selected song }
+procedure TScreenSong.StartQueuedSong(const Song: USong.TSong);
+var
+  I: integer;
+begin
+  I := High(USongs.CatSongs.Song);
+  while (I >= 0) and (USongs.CatSongs.Song[I] <> Song) do
+    Dec(I);
+
+  if I = -1 then //the song or its duet version is hidden, so show all of them until return to this screen
+  begin
+    Self.Text[Self.SearchText].Text := '';
+    Self.Refresh(UIni.Ini.Sorting, UIni.Ini.Tabs = 1, 2);
+    I := High(USongs.CatSongs.Song);
+    while (I > 0) and (USongs.CatSongs.Song[I] <> Song) do
+      Dec(I);
+  end;
+
+  if not Song.Visible then //leave the current search, playlist or category
+  begin
+    Self.Text[Self.SearchText].Text := '';
+    if UIni.Ini.Tabs = 1 then
+      Self.SetSubselection(Song.OrderNum, sfCategory)
+    else
+      Self.SetSubselection();
+  end;
+
+  Self.SkipTo(USongs.CatSongs.FindVisibleIndex(I), true);
+  Self.StartSong();
 end;
 
 { Set teams jokers colors }

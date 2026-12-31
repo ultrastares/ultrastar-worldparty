@@ -85,6 +85,7 @@ type
       property  Text: UTF8String read TextString write SetText;
 
       procedure DeleteLastLetter; //< Deletes the rightmost letter
+      procedure CutWidth(const MaxWidth: real);
 
       procedure Draw;
       constructor Create; overload;
@@ -293,6 +294,21 @@ begin
   {$ELSE}
   SetText(UTF8Copy(TextString, 1, LengthUTF8(TextString)-1));
   {$ENDIF}
+end;
+
+{ Cut the text and add an ellipsis if it's wider than the maximum width }
+procedure TText.CutWidth(const MaxWidth: real);
+begin
+  TextGL.SetFontStyle(Self.Style);
+  TextGL.SetFontSize(Self.Size);
+  TextGL.SetFontItalic(false);
+  if TextGL.glTextWidth(Self.Text) <= MaxWidth then
+    Exit;
+
+  while (Self.Text <> '') and (TextGL.glTextWidth(Self.Text + '...') > MaxWidth) do
+    Self.DeleteLastLetter();
+
+  Self.Text := Self.Text + '...';
 end;
 
 procedure TText.Draw;

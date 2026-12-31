@@ -46,9 +46,11 @@ type
     public
       Fadeout:         boolean;
 
+      class procedure SaveScores();
       constructor Create; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean; override;
       procedure OnShow; override;
+      procedure OnShowFinish; override;
       function Draw: boolean; override;
   end;
 
@@ -61,6 +63,7 @@ uses
   UMain,
   UIni,
   UNote,
+  USongQueue,
   UUnicodeUtils;
 
 function TScreenTop10.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean;
@@ -76,7 +79,7 @@ begin
         begin
           if (not Fadeout) then
           begin
-            FadeTo(@ScreenSong);
+            Self.FadeTo(USongQueue.SongQueue.GetNextScreen());
             Fadeout := true;
           end;
         end;
@@ -94,39 +97,44 @@ begin
   Self.LoadScreen('Top10');
 end;
 
+{ Save the scores of the current song in the database if it was sung to the end }
+class procedure TScreenTop10.SaveScores();
+var
+  I, PMax: integer;
+  Sung: boolean; //score added? otherwise in wasn't sung!
+begin
+  Sung := false;
+  PMax := UIni.Ini.Players;
+  if PMax = 4 then
+    PMax := 5;
+
+  for I := 0 to PMax do
+    if (Round(UNote.Player[I].ScoreTotalInt) > 0) and (UGraphic.ScreenSing.SungToEnd) then
+    begin
+      UDataBase.DataBase.AddScore(UNote.CurrentSong, UIni.Ini.PlayerLevel[I], UIni.Ini.Name[I], Round(UNote.Player[I].ScoreTotalInt));
+      Sung := true;
+    end;
+
+  if Sung then
+    UDataBase.DataBase.WriteScore(UNote.CurrentSong);
+end;
+
 procedure TScreenTop10.OnShow;
 var
   I, J:		integer;
   Line: string;
   HasScore: boolean;
   data:   boolean;
-  PMax:		integer;
-  sung:		boolean; //score added? otherwise in wasn't sung!
   Report:	string;
+  NextScreen: PMenu;
 begin
   inherited;
 
-  sung := false;
   data := false;
   Fadeout := false;
 
-  PMax := Ini.Players;
-  if PMax = 4 then
-    PMax := 5;
-  for I := 0 to PMax do
-  begin
-    if (Round(Player[I].ScoreTotalInt) > 0) and (ScreenSing.SungToEnd) then
-    begin
-      DataBase.AddScore(CurrentSong, Ini.PlayerLevel[I], Ini.Name[I], Round(Player[I].ScoreTotalInt));
-      sung:=true;
-    end;
-  end;
-
+  Self.SaveScores();
   try
-    if sung then
-    begin
-       DataBase.WriteScore(CurrentSong);
-    end;
     DataBase.ReadScore(CurrentSong);
   except
     on E : Exception do
@@ -170,9 +178,16 @@ begin
   // If there are no scores to show, go to next screen
   If (not data) then
   begin
-    FadeTo(@ScreenSong);
-    ScreenSong.OnShow(); //to restart background video
+    NextScreen := USongQueue.SongQueue.GetNextScreen();
+    Self.FadeTo(NextScreen);
+    NextScreen^.OnShow(); //to restart background video
   end;
+end;
+
+procedure TScreenTop10.OnShowFinish;
+begin
+  inherited;
+  USongQueue.SongQueue.ShowNotification();
 end;
 
 function TScreenTop10.Draw: boolean;

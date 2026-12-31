@@ -99,6 +99,7 @@ uses
   ULuaTextGL,
   ULuaParty,
   ULuaScreenSing,
+  USongQueue,
   USongs,
   UTime,
   UWebcam;
@@ -191,6 +192,7 @@ begin
 
     // Playlist Manager
     PlaylistMan := TPlaylistManager.Create;
+    USongQueue.SongQueue := USongQueue.TSongQueue.Create();
 
     // GoldenStarsTwinkleMod
     GoldenRec := TEffectManager.Create;

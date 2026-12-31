@@ -97,6 +97,7 @@ uses
   UParty,
   UPlaylist,
   USong,
+  USongQueue,
   USongs,
   UAudioPlaybackBase,
   UUnicodeUtils;
@@ -299,13 +300,14 @@ begin
 
     SM_Playlist_Load:
       begin
-        Self.ShowMenu(sMenu, 'C_PLAYLIST', ['SONG_MENU_PLAYLIST_DELCURRENT', '', '', 'SONG_MENU_PLAYLIST_LOAD', 'C_BACK']);
+        Self.ShowMenu(sMenu, 'C_PLAYLIST', ['SONG_MENU_PLAYLIST_DELCURRENT', '', '', 'SONG_MENU_PLAYLIST_LOAD', 'SONG_QUEUE_PLAYLIST', 'C_BACK']);
         Self.ButtonByName('Button1').Visible := USongs.CatSongs.CatNumShow = -3; //only when a playlist is opened
         ShowPlaylists();
+        Self.ButtonByName('Button5').Visible := Length(Names) > 0;
         if Length(Names) > 0 then
           Self.InteractionName := 'SelectSlide3'
         else
-          Self.InteractionName := 'Button5';
+          Self.InteractionName := 'Button6';
       end;
 
     SM_Playlist_Del:
@@ -576,7 +578,14 @@ begin
               UGraphic.ScreenSong.SetSubselection(SelectValue3, sfPlaylist);
               Visible := false;
             end;
-          'Button5':
+          'Button5': // sing all songs of the playlist one after another
+            begin
+              USongQueue.SongQueue.LoadPlaylist(SelectValue3);
+              Self.Visible := false;
+              if USongQueue.SongQueue.IsAvailable() then
+                Self.FadeTo(USongQueue.SongQueue.GetNextScreen());
+            end;
+          'Button6':
             MenuShow(SM_Main);
         end;
       end;

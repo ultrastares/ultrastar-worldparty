@@ -121,7 +121,7 @@ begin
                   if not Assigned(UGraphic.ScreenPlayerSelector) then //load the screens only the first time
                     UGraphic.ScreenPlayerSelector := TScreenPlayerSelector.Create();
 
-                  UGraphic.ScreenPlayerSelector.ReturnToSongs := true;
+                  UGraphic.ScreenPlayerSelector.ReturnScreen := @UGraphic.ScreenSong;
                   Screen := @UGraphic.ScreenPlayerSelector;
                 end;
                 if (Length(URecord.AudioInputProcessor.DeviceList) > 0) and (not UIni.Ini.HasMicrophones()) then //and before configure a microphone

@@ -304,6 +304,9 @@ begin
       ePreDraw.CallHookChain(false);
       CurrentScreen.Draw;
 
+      if Assigned(UGraphic.ScreenNotification) then
+        UGraphic.ScreenNotification.Draw();
+
       // popup
       if (ScreenPopupError <> nil) and ScreenPopupError.Visible then
         ScreenPopupError.Draw
@@ -447,6 +450,9 @@ begin
         // fade out complete...
         FadeStartTime := 0;
         DoneOnShow := false;
+        if Assigned(UGraphic.ScreenNotification) then
+          UGraphic.ScreenNotification.Close();
+
         CurrentScreen.onHide;
         CurrentScreen.ShowFinish := false;
         CurrentScreen := NextScreen;

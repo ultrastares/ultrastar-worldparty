@@ -259,6 +259,7 @@ uses
   UDisplay,
   UIni,
   USong,
+  USongQueue,
   USongs,
   UNote,
   SysUtils;
@@ -953,7 +954,7 @@ begin
       if (ScreenSong.Mode = smPartyTournament) then
         Display.FadeTo(@ScreenPartyTournamentWin)
       else
-        Display.FadeTo(@ScreenScore);
+        UDisplay.Display.FadeTo(USongQueue.SongQueue.GetScreenAfterSing());
     end;
   end;
 end;
