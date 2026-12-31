@@ -44,6 +44,20 @@ uses
 type
   TVisArr = array of integer;
 
+  { Function keys shown next to the search box, in their own menu because the buttons of the screen are the songs }
+  TSongShortcuts = class(TMenu)
+    private
+      Page: integer; //group that is visible
+      Pages: integer; //number of groups
+      Time: real; //seconds that the current group has been visible
+      procedure AddShortcut(const Key: cardinal; const TextId: string);
+    public
+      Keys: array of cardinal; //key of each button
+      constructor Create; override;
+      function Draw: boolean; override;
+      procedure SetPositions(const NormalMode, FreeListMode: boolean);
+  end;
+
   TScreenSong = class(TMenu)
     private
       DefaultCover: TTexture;
@@ -63,6 +77,7 @@ type
       TextYear: integer;
       TextCreator: integer;
       TextFixer: integer;
+      Shortcuts: TSongShortcuts;
       procedure ColorDuetNameSingers;
       procedure EnableSearch(const Enable: boolean);
       procedure LoadCover(const I: integer);
@@ -218,7 +233,7 @@ uses
   sdl2,
   SysUtils,
   StrUtils,
-  UAudioPlaybackBase,
+  TextGL,
   UDataBase,
   UDllManager,
   UGraphic,
@@ -226,6 +241,7 @@ uses
   ULog,
   UMain,
   UMenuButton,
+  UMenuText,
   UNote,
   UPath,
   UPlaylist,
@@ -243,6 +259,133 @@ const
   MAX_TIME = 30;
   MAX_MESSAGE = 3;
   MAX_TIME_MOUSE_SELECT = 800;
+
+constructor TSongShortcuts.Create();
+begin
+  inherited Create;
+
+  Self.AddShortcut(SDLK_F2, 'C_SWAP_DUET_VOICES');
+  Self.AddShortcut(SDLK_F4, 'C_RANDOM_SONG');
+  Self.AddShortcut(SDLK_F5, 'C_RELOAD_SONGS');
+  Self.AddShortcut(SDLK_F6, 'C_REFRESH_SCORES');
+  Self.AddShortcut(SDLK_F7, 'C_SORT_SONGS');
+  Self.AddShortcut(SDLK_F8, 'SONG_MENU_NAME_PLAYLIST_LOAD');
+  Self.AddShortcut(SDLK_F9, 'OPTION_VALUE_SELECT_PLAYERS');
+  Self.AddShortcut(SDLK_F10, 'SING_SONG_SELECTION_MENU');
+end;
+
+{ Add a button with the name of the key and its description, both with the style of the theme }
+procedure TSongShortcuts.AddShortcut(const Key: cardinal; const TextId: string);
+var
+  ThemeButton: TThemeButton;
+begin
+  ThemeButton := Default(TThemeButton);
+  SetLength(ThemeButton.Text, 2);
+  ThemeButton.Text[0] := UThemes.Theme.Song.TextShortcutsKey;
+  ThemeButton.Text[0].Text := SDL_GetKeyName(Key);
+  ThemeButton.Text[1] := UThemes.Theme.Song.TextShortcuts;
+  ThemeButton.Text[1].Text := ULanguage.Language.Translate(TextId);
+  Self.AddButton(ThemeButton);
+  SetLength(Self.Keys, Length(Self.Button));
+  Self.Keys[High(Self.Keys)] := Key;
+end;
+
+{ Show the current group of function keys and change it every 10 seconds, except with the mouse over them or with the menu opened }
+function TSongShortcuts.Draw: boolean;
+var
+  I: integer;
+  Alpha: real;
+begin
+  Alpha := 1;
+  if Self.Pages > 1 then
+  begin
+    if (Self.Interaction <> -1) or UGraphic.ScreenSongMenu.Visible then
+      Self.Time := EnsureRange(Self.Time, 0.3, 9.7) //without fade
+    else
+      Self.Time += UTime.TimeSkip;
+
+    if Self.Time >= 10 then
+    begin
+      Self.Time := 0;
+      Self.Page := (Self.Page + 1) mod Self.Pages;
+    end;
+    Alpha := Min(1, Min(Self.Time, 10 - Self.Time) / 0.3); //fade at the start and at the end
+  end;
+
+  for I := 0 to High(Self.Button) do
+  begin
+    Self.Button[I].Visible := Self.Button[I].Selectable and ((Self.Pages = 1) or (I div 4 = Self.Page)); //only with all keys there are more groups
+    Self.Button[I].Text[0].Alpha := Alpha;
+    Self.Button[I].Text[1].Alpha := Alpha;
+  end;
+  Result := Self.DrawFG();
+end;
+
+{ Place the keys available in the current mode in groups of two rows and two columns. With space at both sides of the search box there is one at each side, otherwise all are at the right }
+procedure TSongShortcuts.SetPositions(const NormalMode, FreeListMode: boolean);
+var
+  Count, I: integer;
+  BothSides: boolean;
+  Columns: array[0..1] of real; //widths
+  Scale: real;
+  Shortcut: TButton;
+  Element: TText;
+begin
+  TextGL.SetFontStyle(UThemes.Theme.Song.TextShortcuts.Font);
+  TextGL.SetFontSize(UThemes.Theme.Song.TextShortcuts.Size);
+  TextGL.SetFontItalic(false);
+  Count := 0;
+  Columns[0] := 0;
+  Columns[1] := 0;
+  for I := 0 to High(Self.Button) do
+  begin
+    case Self.Keys[I] of
+      SDLK_F10:
+        Self.Button[I].Selectable := true;
+      SDLK_F4, SDLK_F5, SDLK_F6:
+        Self.Button[I].Selectable := FreeListMode;
+      else
+        Self.Button[I].Selectable := NormalMode;
+    end;
+    if Self.Button[I].Selectable then
+    begin
+      Columns[Count mod 4 div 2] := Max(Columns[Count mod 4 div 2], TextGL.glTextWidth(Self.Button[I].Text[0].Text + ' ' + Self.Button[I].Text[1].Text));
+      Inc(Count);
+    end;
+  end;
+  BothSides := NormalMode and (UThemes.Theme.Song.TextShortcutsLeft.W > 0); //the other modes have few keys
+  Scale := Min(1, UThemes.Theme.Song.TextShortcuts.W / (Columns[0] + 14 + Columns[1])); //reduce long translations
+  Self.Pages := IfThen(BothSides, 1, Ceil(Count / 4));
+  Self.Page := 0;
+  Self.Time := 0;
+  Self.Interaction := -1; //none selected until the mouse is over one
+
+  TextGL.SetFontSize(UThemes.Theme.Song.TextShortcuts.Size * Scale);
+  Count := 0;
+  for Shortcut in Self.Button do
+    if Shortcut.Selectable then
+    begin
+      if BothSides and (Count < 4) then //the first four at the left of the search box
+        Shortcut.X := UThemes.Theme.Song.TextShortcutsLeft.X + UThemes.Theme.Song.TextShortcutsLeft.W - (Columns[0] + 14 + Columns[1]) * Scale
+      else
+        Shortcut.X := UThemes.Theme.Song.TextShortcuts.X;
+
+      if Count mod 4 > 1 then //second column
+        Shortcut.X := Shortcut.X + (Columns[0] + 14) * Scale;
+
+      Shortcut.Y := UThemes.Theme.Song.TextShortcuts.Y + (Count mod 2) * UThemes.Theme.Song.TextShortcuts.Size;
+      Shortcut.W := Columns[Count mod 4 div 2] * Scale;
+      Shortcut.H := UThemes.Theme.Song.TextShortcuts.Size;
+      for Element in Shortcut.Text do //they don't move with the button
+      begin
+        Element.X := Shortcut.X;
+        Element.Y := Shortcut.Y;
+        Element.Size := UThemes.Theme.Song.TextShortcuts.Size * Scale;
+      end;
+      Shortcut.Text[1].MoveX := TextGL.glTextWidth(Shortcut.Text[0].Text + ' '); //just after the key
+      Inc(Count);
+    end;
+end;
 
 // ***** Public methods ****** //
 function TScreenSong.FreeListMode: boolean;
@@ -502,11 +645,15 @@ begin
       SDLK_F6: //online update songs
         if (not Usongs.CatSongs.Song[Self.Interaction].Main) and Self.FreeListMode() then
           UGraphic.ScreenPopupScoreDownload.ShowPopup(0, IfThen(SDL_GetModState and KMOD_CTRL <> 0, 1, 0), 0);
-      SDLK_F7: //voice removal
-        begin
-          UAudioPlaybackBase.ToggleVoiceRemoval();
-          Self.StartPreview();
-        end;
+      SDLK_F7: //show sorting menu
+        if Self.Mode = smNormal then
+          UGraphic.ScreenSongMenu.MenuShow(UScreenSongMenu.SM_Sorting);
+      SDLK_F8: //show menu to open a playlist
+        if Self.Mode = smNormal then
+          UGraphic.ScreenSongMenu.MenuShow(UScreenSongMenu.SM_Playlist_Load);
+      SDLK_F9: //select players and return
+        if Self.Mode = smNormal then
+          Self.SelectPlayers(true);
       SDLK_F10: //show menu
         begin
           I := -1;
@@ -558,6 +705,8 @@ begin
             Self.ParseInput(SDLK_RETURN, 0, true)
           else if Self.InRegion(X, Y, Self.Statics[Self.SearchIcon].GetMouseOverArea()) then
             Self.EnableSearch(true)
+          else if Self.Shortcuts.InteractAt(X, Y) <> -1 then
+            Self.ParseInput(Self.Shortcuts.Keys[Self.Shortcuts.InteractAt(X, Y)], 0, true)
           else
           begin
             if Self.Mode = smPartyChallenge then
@@ -624,6 +773,7 @@ begin
       1,
       UThemes.Theme.Song.SearchIcon.Alpha
     );
+    Self.Shortcuts.Interaction := Self.Shortcuts.InteractAt(X, Y);
     B := Round(Self.SongTarget);
     case UIni.TSongMenuMode(UIni.Ini.SongMenu) of
       smList, smCompactList:
@@ -656,6 +806,7 @@ end;
 
 destructor TScreenSong.Destroy();
 begin
+  Self.Shortcuts.Free();
   Self.DefaultCover.Shared := false; //only the original is unloaded, not the copies of the buttons
   UTexture.Texture.UnLoadTexture(Self.DefaultCover);
   inherited;
@@ -696,6 +847,9 @@ begin
   Self.SearchIcon := Self.AddStatic(UThemes.Theme.Song.SearchIcon);
   Self.SearchTextPlaceholder := Self.AddText(UThemes.Theme.Song.SearchTextPlaceholder);
   Self.SearchText := Self.AddText(UThemes.Theme.Song.SearchText);
+
+  if not Assigned(Self.Shortcuts) then //on reload it's already updated as the rest of the menus
+    Self.Shortcuts := TSongShortcuts.Create();
 
   //Show Scores
   Self.TextMyScores := Self.AddText(UThemes.Theme.Song.TextMyScores);
@@ -1425,6 +1579,7 @@ begin
   Self.Statics[Self.SearchIcon].Visible := Visible;
   Self.Text[Self.SearchTextPlaceholder].Visible := Visible;
   Self.Text[Self.SearchText].Visible := Visible;
+  Self.Shortcuts.SetPositions(Self.Mode = smNormal, Self.FreeListMode());
   if Visible then
   begin
     Self.Refresh(UIni.Ini.Sorting, UIni.Ini.Tabs = 1, IfThen(UNote.PlayersPlay > 1, UIni.Ini.ShowDuets, 0));
@@ -1619,6 +1774,7 @@ begin
   for I := 0 to Length(Text) - 1 do
     Text[I].Draw;
 
+  Self.Shortcuts.Draw();
   Equalizer.Draw;
 
   if UGraphic.ScreenSongMenu.Visible then

@@ -750,8 +750,10 @@
 ;TODO: C_QUIT=Quit
 
 ;TODO: C_RANDOM=Random
+;TODO: C_RANDOM_SONG=Random song
 ;TODO: C_RAP=Rap
 ;TODO: C_REFRESH_SCORES=Refresh scores
+;TODO: C_RELOAD_SONGS=Reload songs
 ;TODO: C_REPEAT=Repeat
 
 ;TODO: C_SAVE=Save
@@ -768,6 +770,7 @@
 ;TODO: C_SOUND=Sound
 ;TODO: C_STATISTICS=Statistics
 ;TODO: C_STATS=Stats
+;TODO: C_SWAP_DUET_VOICES=Swap duet voices
 
 ;TODO: C_TEAM=Team
 ;TODO: C_THEME=Theme
