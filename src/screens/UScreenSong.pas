@@ -681,6 +681,10 @@ begin
   Self.TextYear := Self.AddText(UThemes.Theme.Song.TextYear);
   Self.TextCreator := Self.AddText(UThemes.Theme.Song.TextCreator);
   Self.TextFixer := Self.AddText(UThemes.Theme.Song.TextFixer);
+  SetLength(Self.StaticNonParty, Length(UThemes.Theme.Song.StaticNonParty)); //before icons because it's the info panel in list modes and must be drawn behind them
+  for I := 0 to High(UThemes.Theme.Song.StaticNonParty) do
+    Self.StaticNonParty[I] := Self.AddStatic(UThemes.Theme.Song.StaticNonParty[I]);
+
   Self.CalcMedleyIcon := Self.AddStatic(UThemes.Theme.Song.CalculatedMedleyIcon);
   Self.DuetIcon := Self.AddStatic(UThemes.Theme.Song.DuetIcon);
   Self.MedleyIcon := Self.AddStatic(UThemes.Theme.Song.MedleyIcon);
@@ -726,10 +730,6 @@ begin
   SetLength(TextParty, Length(Theme.Song.TextParty));
   for i := 0 to High(Theme.Song.TextParty) do
     TextParty[i] := AddText(Theme.Song.TextParty[i]);
-
-  SetLength(StaticNonParty, Length(Theme.Song.StaticNonParty));
-  for i := 0 to High(Theme.Song.StaticNonParty) do
-    StaticNonParty[i] := AddStatic(Theme.Song.StaticNonParty[i]);
 
   SetLength(TextNonParty, Length(Theme.Song.TextNonParty));
   for i := 0 to High(Theme.Song.TextNonParty) do
