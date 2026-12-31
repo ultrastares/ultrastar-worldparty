@@ -170,8 +170,6 @@ begin
 end;
 
 procedure TScreenOptionsProfiles.RefreshProfile();
-var
-  Col: TRGB;
 begin
   Self.ButtonByName('ButtonName').Text[1].Text := Self.Names[Self.ProfileIndex];
   Self.SelectByName('SelectColor').SetSelectOpt(Self.Colors[Self.ProfileIndex]);
@@ -180,15 +178,8 @@ begin
   if (Self.AvatarTarget = 0) and (Self.Avatars[Self.ProfileIndex] <> '') then
     ULog.Log.LogWarn('Avatar is no longer available for profile ' + IntToStr(Self.ProfileIndex + 1), 'TScreenOptionsProfiles.RefreshProfile');
   Self.PlayerColorButton(Self.Colors[Self.ProfileIndex] + 1);
-  Col := UThemes.GetPlayerLightColor(Self.Colors[Self.ProfileIndex] + 1);
-  Self.SelectByName('SelectProfile').SBGColR:= Col.R;
-  Self.SelectByName('SelectProfile').SBGColG:= Col.G;
-  Self.SelectByName('SelectProfile').SBGColB:= Col.B;
-  Col := UThemes.GetPlayerColor(Self.Colors[Self.ProfileIndex] + 1);
-  Self.SelectByName('SelectProfile').SBGDColR:= Col.R;
-  Self.SelectByName('SelectProfile').SBGDColG:= Col.G;
-  Self.SelectByName('SelectProfile').SBGDColB:= Col.B;
-  Self.SelectByName('SelectProfile').SetSelect(false);
+  if UThemes.Theme.PlayerColorFields then
+    Self.SetPlayerColor(Self.SelectByName('SelectProfile'), Self.Colors[Self.ProfileIndex] + 1);
 end;
 
 end.

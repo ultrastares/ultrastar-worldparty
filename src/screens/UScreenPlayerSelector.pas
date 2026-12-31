@@ -222,7 +222,6 @@ begin
         begin
           Self.Num[Self.PlayerIndex] := Self.ColorIndex + 1;
           Self.PlayerColorButton(Self.Num[Self.PlayerIndex]);
-          Self.SelectByName('SelectColor').SetSelect(true);
         end;
         'SelectLevel':
           Self.Levels[Self.PlayerIndex] := Self.LevelIndex;
@@ -273,10 +272,6 @@ begin
   Self.SelectByName('SelectColor').SetSelectOpt(Self.Num[Self.PlayerIndex] - 1);
   Self.UpdateMicrophoneOptions();
   Self.UpdateProfileOptions();
-  Self.ButtonByName('ButtonName').SetSelect(Self.IsSelected('ButtonName'));
-  Self.ButtonByName('ButtonAvatar').SetSelect(Self.IsSelected('ButtonAvatar'));
-  Self.SelectByName('SelectColor').SetSelect(Self.IsSelected('SelectColor'));
-  Self.SelectByName('SelectLevel').SetSelect(Self.IsSelected('SelectLevel'));
 end;
 
 { Return the first microphone available for current player or 0 if there are none }

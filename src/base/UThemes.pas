@@ -737,6 +737,7 @@ type
   public
     Themes:           array of TThemeEntry;
     AvatarList:             TThemeAvatarList;
+    PlayerColorFields:      boolean; //fields of the player selector and the profiles with the color of the player
     Song:                   TThemeSong;
     Sing:                   TThemeSing;
     LyricBar:               TThemeLyricBar;
@@ -1028,6 +1029,8 @@ begin
       Self.SetSection('NameAvatars');
       Self.ReadProperty('Count', 5, Self.AvatarList.Count);
       Self.ReadProperty('Distance', 40, Self.AvatarList.Distance);
+      Self.SetSection('NameFields');
+      Self.ReadProperty('PlayerColor', false, Self.PlayerColorFields);
 
       //Song
       ThemeSongLoad();

@@ -37,6 +37,8 @@ uses
   UFiles,
   md5,
   UMenu,
+  UMenuButton,
+  UMenuSelectSlide,
   UIni,
   UMusic,
   UNote,
@@ -72,6 +74,8 @@ type
       procedure GenerateAvatars();
       function GetAvatarIndex(const MD5: string): integer;
       procedure PlayerColorButton(K: integer);
+      procedure SetPlayerColor(Element: TButton; K: integer); overload;
+      procedure SetPlayerColor(Element: TSelectSlide; K: integer); overload;
       function ParseAvatarMouse(MouseButton: integer; BtnDown: boolean; X, Y: integer; out AvatarClicked: boolean): boolean;
       procedure MoveAvatar(Forward: boolean);
       procedure SkipTo(Target: cardinal); virtual;
@@ -86,8 +90,6 @@ uses
   UCommon,
   UGraphic,
   ULanguage,
-  UMenuButton,
-  UMenuSelectSlide,
   UPath,
   USkins,
   USongs,
@@ -211,42 +213,52 @@ begin
     Dec(Result);
 end;
 
+{ Set the player color in the frame of the avatars and in the picture of the player without avatar, and in the fields if the theme wants it }
 procedure TScreenPlayerSelectorBase.PlayerColorButton(K: integer);
 var
-  Col, DesCol: TRGB;
-
-  procedure ColorButton(Element: TButton);
+  Col: TRGB;
+begin
+  Col := GetPlayerColor(K);
+  Self.Button[Self.PlayerAvatarButton[0]].Texture.ColR := Col.R;
+  Self.Button[Self.PlayerAvatarButton[0]].Texture.ColG := Col.G;
+  Self.Button[Self.PlayerAvatarButton[0]].Texture.ColB := Col.B;
+  Self.SetPlayerColor(Self.ButtonByName('ButtonAvatar'), K);
+  if UThemes.Theme.PlayerColorFields then
   begin
-    Element.SelectColR := Col.R;
-    Element.SelectColG := Col.G;
-    Element.SelectColB := Col.B;
-    Element.DeselectColR := DesCol.R;
-    Element.DeselectColG := DesCol.G;
-    Element.DeselectColB := DesCol.B;
-    Element.SetSelect(false);
+    Self.SetPlayerColor(Self.ButtonByName('ButtonName'), K);
+    Self.SetPlayerColor(Self.SelectByName('SelectColor'), K);
+    Self.SetPlayerColor(Self.SelectByName('SelectLevel'), K);
   end;
+end;
 
-  procedure ColorSelect(Element: TSelectSlide);
-  begin
-    Element.SBGColR := Col.R;
-    Element.SBGColG := Col.G;
-    Element.SBGColB := Col.B;
-    Element.SBGDColR := DesCol.R;
-    Element.SBGDColG := DesCol.G;
-    Element.SBGDColB := DesCol.B;
-    Element.SetSelect(false);
-  end;
-
+procedure TScreenPlayerSelectorBase.SetPlayerColor(Element: TButton; K: integer);
+var
+  Col: TRGB;
 begin
   Col := GetPlayerLightColor(K);
-  DesCol := GetPlayerColor(K);
-  Self.Button[Self.PlayerAvatarButton[0]].Texture.ColR := DesCol.R;
-  Self.Button[Self.PlayerAvatarButton[0]].Texture.ColG := DesCol.G;
-  Self.Button[Self.PlayerAvatarButton[0]].Texture.ColB := DesCol.B;
-  ColorSelect(Self.SelectByName('SelectColor'));
-  ColorSelect(Self.SelectByName('SelectLevel'));
-  ColorButton(Self.ButtonByName('ButtonName'));
-  ColorButton(Self.ButtonByName('ButtonAvatar'));
+  Element.SelectColR := Col.R;
+  Element.SelectColG := Col.G;
+  Element.SelectColB := Col.B;
+  Col := GetPlayerColor(K);
+  Element.DeselectColR := Col.R;
+  Element.DeselectColG := Col.G;
+  Element.DeselectColB := Col.B;
+  Element.SetSelect(Element.Selected); //to apply the new colors
+end;
+
+procedure TScreenPlayerSelectorBase.SetPlayerColor(Element: TSelectSlide; K: integer);
+var
+  Col: TRGB;
+begin
+  Col := GetPlayerLightColor(K);
+  Element.SBGColR := Col.R;
+  Element.SBGColG := Col.G;
+  Element.SBGColB := Col.B;
+  Col := GetPlayerColor(K);
+  Element.SBGDColR := Col.R;
+  Element.SBGDColG := Col.G;
+  Element.SBGDColB := Col.B;
+  Element.SetSelect(Element.Selected); //to apply the new colors
 end;
 
 function TScreenPlayerSelectorBase.ParseAvatarMouse(MouseButton: integer; BtnDown: boolean; X, Y: integer; out AvatarClicked: boolean): boolean;
