@@ -709,6 +709,9 @@ begin
 
   end;
 
+  if Self.Index_Song = UGraphic.ScreenSong.Interaction then
+    UGraphic.ScreenSong.SetScores();
+
   Index_Song := Index_Song + 1;
 
 end;
@@ -764,6 +767,9 @@ begin
 
     Reset(ScoreFile);
   end;
+
+  if Self.Index_Song = UGraphic.ScreenSong.Interaction then
+    UGraphic.ScreenSong.SetScores();
 
   Index_Song := Index_Song + 1;
 

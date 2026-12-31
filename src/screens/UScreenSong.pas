@@ -210,6 +210,7 @@ type
       procedure SetSubselection(Id: UTF8String = ''; Filter: TSongFilter = sfAll); overload;
       procedure SkipTo(Target: cardinal; Force: boolean = false);
       procedure Refresh(Sort: integer; Categories: boolean; Duets: integer = 0);
+      procedure SetScores();
       function FreeListMode: boolean;
       procedure SelectRandomSong(RandomCategory: boolean = false);
       procedure ColorizeJokers;
@@ -2072,6 +2073,62 @@ begin
   end;
 end;
 
+{ Set the local and online scores of the selected song }
+procedure TScreenSong.SetScores();
+var
+  Song: USong.TSong;
+  I: integer;
+begin
+  Song := USongs.CatSongs.Song[Self.Interaction];
+  Self.Text[Self.TextWebsite].text := UTF8Decode('UltraStar España'); //FIXME use the constant
+  if //show scores
+    (UIni.Ini.ShowScores > 0)
+    and (Self.Mode = smNormal)
+    and (not Song.isDuet)
+    and (USongs.CatSongs.GetVisibleSongs() <> 0)
+  then
+  begin
+    Self.Text[Self.TextLocalScore1].Text := IntToStr(UDataBase.DataBase.ReadMaxScoreLocal(Song.Artist, Song.Title, 0));
+    Self.Text[Self.TextLocalScore2].Text := IntToStr(UDataBase.DataBase.ReadMaxScoreLocal(Song.Artist, Song.Title, 1));
+    Self.Text[Self.TextLocalScore3].Text := IntToStr(UDataBase.DataBase.ReadMaxScoreLocal(Song.Artist, Song.Title, 2));
+    Self.Text[Self.TextUserLocalScore1].Text := UDataBase.DataBase.ReadUserScoreLocal(Song.Artist, Song.Title, 0);
+    Self.Text[Self.TextUserLocalScore2].Text := UDataBase.DataBase.ReadUserScoreLocal(Song.Artist, Song.Title, 1);
+    Self.Text[Self.TextUserLocalScore3].Text := UDataBase.DataBase.ReadUserScoreLocal(Song.Artist, Song.Title, 2);
+
+    if (High(UDllManager.DLLMan.Websites) >= 0) then
+    begin
+      Self.Text[Self.TextOnlineScore1].Text := IntToStr(UDataBase.DataBase.ReadMaxScore(Song.Artist, Song.Title, UDllManager.DLLMan.Websites[UIni.Ini.ShowWebScore].ID, 0));
+      Self.Text[Self.TextOnlineScore2].Text := IntToStr(UDataBase.DataBase.ReadMaxScore(Song.Artist, Song.Title, UDllManager.DLLMan.Websites[UIni.Ini.ShowWebScore].ID, 1));
+      Self.Text[Self.TextOnlineScore3].Text := IntToStr(UDataBase.DataBase.ReadMaxScore(Song.Artist, Song.Title, UDllManager.DLLMan.Websites[UIni.Ini.ShowWebScore].ID, 2));
+      Self.Text[Self.TextUserOnlineScore1].Text := UDataBase.DataBase.ReadUser_Score(Song.Artist, Song.Title, UDllManager.DLLMan.Websites[UIni.Ini.ShowWebScore].ID, 0);
+      Self.Text[Self.TextUserOnlineScore2].Text := UDataBase.DataBase.ReadUser_Score(Song.Artist, Song.Title, UDllManager.DLLMan.Websites[UIni.Ini.ShowWebScore].ID, 1);
+      Self.Text[Self.TextUserOnlineScore3].Text := UDataBase.DataBase.ReadUser_Score(Song.Artist, Song.Title, UDllManager.DLLMan.Websites[UIni.Ini.ShowWebScore].ID, 2);
+    end;
+    for I := Self.TextLocalScore1 to Self.TextOnlineScore3 do //show a dash on levels without score
+      Self.Text[I].Text := IfThen(Self.Text[I].Text = '0', '-', Self.Text[I].Text);
+
+    //show local score, web score and captions
+    Self.SetRangeVisibilityText(
+      (UIni.Ini.ShowScores = 2)
+      or (Self.Text[Self.TextLocalScore1].Text <> '-')
+      or (Self.Text[Self.TextLocalScore2].Text <> '-')
+      or (Self.Text[Self.TextLocalScore3].Text <> '-'),
+      [Self.TextUserLocalScore1, Self.TextLocalScore3]
+    );
+    Self.Text[Self.TextMyScores].Visible := Self.Text[Self.TextUserLocalScore1].Visible;
+    Self.SetRangeVisibilityText(
+      (UIni.Ini.ShowScores = 2)
+      or ((Self.Text[Self.TextOnlineScore1].Text <> '-') and (Self.Text[Self.TextUserOnlineScore1].Text <> ''))
+      or ((Self.Text[Self.TextOnlineScore2].Text <> '-') and (Self.Text[Self.TextUserOnlineScore2].Text <> ''))
+      or ((Self.Text[Self.TextOnlineScore3].Text <> '-') and (Self.Text[Self.TextUserOnlineScore3].Text <> '')),
+      [Self.TextUserOnlineScore1, Self.TextOnlineScore3]
+    );
+    Self.Text[Self.TextWebsite].Visible := Self.Text[Self.TextUserOnlineScore1].Visible;
+  end
+  else
+    Self.SetRangeVisibilityText(false, [Self.TextMyScores, Self.TextOnlineScore3]);
+end;
+
 { Set info of selected song and the position and visibility of all songs }
 procedure TScreenSong.SetScroll(Force: boolean = false);
 var
@@ -2192,48 +2249,7 @@ begin
       end;
     end;
 
-    Self.Text[Self.TextWebsite].text := UTF8Decode('UltraStar España'); //FIXME use the constant
-    if (UIni.Ini.ShowScores > 0) and (Self.Mode = smNormal) and (not Song.isDuet) then //show scores
-    begin
-      Self.Text[Self.TextLocalScore1].Text := IntToStr(UDataBase.DataBase.ReadMaxScoreLocal(Song.Artist, Song.Title, 0));
-      Self.Text[Self.TextLocalScore2].Text := IntToStr(UDataBase.DataBase.ReadMaxScoreLocal(Song.Artist, Song.Title, 1));
-      Self.Text[Self.TextLocalScore3].Text := IntToStr(UDataBase.DataBase.ReadMaxScoreLocal(Song.Artist, Song.Title, 2));
-      Self.Text[Self.TextUserLocalScore1].Text := UDataBase.DataBase.ReadUserScoreLocal(Song.Artist, Song.Title, 0);
-      Self.Text[Self.TextUserLocalScore2].Text := UDataBase.DataBase.ReadUserScoreLocal(Song.Artist, Song.Title, 1);
-      Self.Text[Self.TextUserLocalScore3].Text := UDataBase.DataBase.ReadUserScoreLocal(Song.Artist, Song.Title, 2);
-
-      if (High(UDllManager.DLLMan.Websites) >= 0) then
-      begin
-        Self.Text[Self.TextOnlineScore1].Text := IntToStr(UDataBase.DataBase.ReadMaxScore(Song.Artist, Song.Title, DllMan.Websites[UIni.Ini.ShowWebScore].ID, 0));
-        Self.Text[Self.TextOnlineScore2].Text := IntToStr(UDataBase.DataBase.ReadMaxScore(Song.Artist, Song.Title, DllMan.Websites[UIni.Ini.ShowWebScore].ID, 1));
-        Self.Text[Self.TextOnlineScore3].Text := IntToStr(UDataBase.DataBase.ReadMaxScore(Song.Artist, Song.Title, DllMan.Websites[UIni.Ini.ShowWebScore].ID, 2));
-        Self.Text[Self.TextUserOnlineScore1].Text := UDataBase.DataBase.ReadUser_Score(Song.Artist, Song.Title, DllMan.Websites[UIni.Ini.ShowWebScore].ID, 0);
-        Self.Text[Self.TextUserOnlineScore2].Text := UDataBase.DataBase.ReadUser_Score(Song.Artist, Song.Title, DllMan.Websites[UIni.Ini.ShowWebScore].ID, 1);
-        Self.Text[Self.TextUserOnlineScore3].Text := UDataBase.DataBase.ReadUser_Score(Song.Artist, Song.Title, DllMan.Websites[UIni.Ini.ShowWebScore].ID, 2);
-      end;
-      for I := Self.TextLocalScore1 to Self.TextOnlineScore3 do //show a dash on levels without score
-        Self.Text[I].Text := IfThen(Self.Text[I].Text = '0', '-', Self.Text[I].Text);
-
-      //show local score, web score and captions
-      Self.SetRangeVisibilityText(
-        (UIni.Ini.ShowScores = 2)
-        or (Self.Text[Self.TextLocalScore1].Text <> '-')
-        or (Self.Text[Self.TextLocalScore2].Text <> '-')
-        or (Self.Text[Self.TextLocalScore3].Text <> '-'),
-        [Self.TextUserLocalScore1, Self.TextLocalScore3]
-      );
-      Self.Text[Self.TextMyScores].Visible := Self.Text[Self.TextUserLocalScore1].Visible;
-      Self.SetRangeVisibilityText(
-        (UIni.Ini.ShowScores = 2)
-        or ((Self.Text[Self.TextOnlineScore1].Text <> '-') and (Self.Text[Self.TextUserOnlineScore1].Text <> ''))
-        or ((Self.Text[Self.TextOnlineScore2].Text <> '-') and (Self.Text[Self.TextUserOnlineScore2].Text <> ''))
-        or ((Self.Text[Self.TextOnlineScore3].Text <> '-') and (Self.Text[Self.TextUserOnlineScore3].Text <> '')),
-        [Self.TextUserOnlineScore1, Self.TextOnlineScore3]
-      );
-      Self.Text[Self.TextWebsite].Visible := Self.Text[Self.TextUserOnlineScore1].Visible;
-    end
-    else
-      Self.SetRangeVisibilityText(false, [Self.TextMyScores, Self.TextOnlineScore3]);
+    Self.SetScores();
   end;
   case UIni.TSongMenuMode(UIni.Ini.SongMenu) of
     smRoulette: Self.SetRouletteScroll();
