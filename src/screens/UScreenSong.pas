@@ -203,7 +203,7 @@ type
 
       //procedures for Menu
       procedure StartSong;
-      procedure SelectPlayers;
+      procedure SelectPlayers(ReturnToSongs: boolean = false);
       //Medley
       procedure StartMedley(NumSongs: integer; MinSource: TMedleySource);
       function  getVisibleMedleyArr(MinSource: TMedleySource): TVisArr;
@@ -1757,13 +1757,15 @@ begin
   FadeTo(@ScreenSing);
 end;
 
-procedure TScreenSong.SelectPlayers;
+{ Open the player selector to sing the selected song or to return to this screen after it }
+procedure TScreenSong.SelectPlayers(ReturnToSongs: boolean = false);
 begin
   USongs.CatSongs.Selected := Self.Interaction;
   Self.StopPreview();
   if not Assigned(UGraphic.ScreenPlayerSelector) then
     UGraphic.ScreenPlayerSelector := TScreenPlayerSelector.Create();
 
+  UGraphic.ScreenPlayerSelector.ReturnToSongs := ReturnToSongs;
   Self.FadeTo(@UGraphic.ScreenPlayerSelector);
 end;
 

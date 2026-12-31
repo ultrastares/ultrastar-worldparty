@@ -69,6 +69,7 @@ uses
   UScreenPartyOptions,
   UScreenJukebox,
   UScreenOptions,
+  UScreenPlayerSelector,
   UScreenStatMain,
   UScreenAbout,
   UUnicodeUtils;
@@ -113,6 +114,14 @@ begin
                   UAvatars.GetAvatarsList().LoadConfig();
                 end;
                 Screen := @UGraphic.ScreenSong;
+                if not UIni.Ini.IsPlayerSaved(0) then //choose the players before the first time
+                begin
+                  if not Assigned(UGraphic.ScreenPlayerSelector) then //load the screens only the first time
+                    UGraphic.ScreenPlayerSelector := TScreenPlayerSelector.Create();
+
+                  UGraphic.ScreenPlayerSelector.ReturnToSongs := true;
+                  Screen := @UGraphic.ScreenPlayerSelector;
+                end;
               end;
             end;
             'ButtonMulti':

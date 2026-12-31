@@ -300,6 +300,8 @@ type
       function GetPlayerColorIndex(const Name: UTF8String): integer;
       { Return the position in the palette, starting from 1, of the default color of a player or team (first is 0) }
       function GetDefaultPlayerColor(Player: integer): integer;
+      { Check if a player (first is 0) has been saved or still has the default name }
+      function IsPlayerSaved(Player: integer): boolean;
       { Return the first color not used by others from ColorIndex, going forward (Step = 1) or backward (Step = -1) }
       function GetFreePlayerColor(ColorIndex, Current, Step: integer; const UsedColors: array of integer): integer;
       { Return the translated names of all sorting options }
@@ -1810,6 +1812,11 @@ end;
 function TIni.GetDefaultPlayerColor(Player: integer): integer;
 begin
   Result := Self.GetPlayerColorIndex(DefaultPlayerColorNames[Player]);
+end;
+
+function TIni.IsPlayerSaved(Player: integer): boolean;
+begin
+  Result := Self.Name[Player] <> 'Player' + IntToStr(Player + 1);
 end;
 
 function TIni.GetFreePlayerColor(ColorIndex, Current, Step: integer; const UsedColors: array of integer): integer;

@@ -67,6 +67,7 @@ type
       procedure CheckProfile();
       function GetFreeMicrophone(): integer;
     public
+      ReturnToSongs: boolean; //go to song selection instead of singing the selected song, set each time the screen is opened
       constructor Create; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean; override;
       function ParseMouse(MouseButton: integer; BtnDown: boolean; X, Y: integer): boolean; override;
@@ -193,7 +194,10 @@ begin
           UIni.Ini.PlayersMicrophones[I] := Self.SelectedMicrophones[I];
         UNote.PlayersPlay := Self.ActivePlayers;
         UAvatars.GetAvatarsList().LoadConfig();
-        Self.FadeTo(@UGraphic.ScreenSing);
+        if Self.ReturnToSongs then
+          Self.FadeTo(@UGraphic.ScreenSong)
+        else
+          Self.FadeTo(@UGraphic.ScreenSing);
       end;
     SDLK_DOWN: Self.InteractNext();
     SDLK_UP: Self.InteractPrev();
@@ -509,7 +513,7 @@ begin
     if I < Self.ActivePlayers then
     begin
       Self.SelectedMicrophones[I] := Self.GetFreeMicrophone();
-      if UIni.Ini.Name[I] <> 'Player' + IntToStr(I + 1) then //players never saved keep the translated name
+      if UIni.Ini.IsPlayerSaved(I) then //players never saved keep the translated name
         Self.Names[I] := UIni.Ini.Name[I];
       Self.Num[I] := EnsureRange(UIni.Ini.PlayerColor[I], 1, Length(UIni.PlayerColors));
       Self.Levels[I] := EnsureRange(UIni.Ini.PlayerLevel[I], 0, High(UIni.IDifficulty));
