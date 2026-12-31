@@ -393,7 +393,7 @@ begin
         end;
       end;
     end
-    else if (FadeText) then
+    else if FadeText and (Length(Text) > 0) then
     begin
       Text[T].MoveX := (SelectW - DeSelectW);
       Text[T].MoveY := (SelectH - DeSelectH);
