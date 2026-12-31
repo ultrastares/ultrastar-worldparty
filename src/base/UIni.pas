@@ -401,7 +401,7 @@ const
 
   IHexGrayColor: array[0..9] of UTF8String = ('000000', '202020', '303030', '606060', '808080', 'A0A0A0', 'C0C0C0', 'D6D6D6', 'FFFFFF', '');
   IHexOColor:    array[0..2] of UTF8String = ('000000', 'FFFFFF', '');
-  IColor:             array[0..9] of UTF8String = ('Blue', 'Green', 'Pink', 'Red', 'DarkViolet', 'Orange', 'Yellow', 'Magenta', 'Brown', 'Black');
+  IColor:             array[0..9] of UTF8String = ('DodgerBlue', 'Green', 'Pink', 'Red', 'DarkViolet', 'Orange', 'Yellow', 'Magenta', 'Brown', 'Black');
   IJukeboxTimebarMode:    array[0..2] of UTF8String = ('Current', 'Remaining', 'Total');
   IJukeboxOrderMode:      array[0..9] of UTF8String = ('Edition', 'Genre', 'Language', 'Folder', 'Title', 'Artist', 'Year', 'Decade', 'Recents', 'LastAdded');
   ITopScores:          array[0..1] of UTF8String = ('All players', 'Player');
