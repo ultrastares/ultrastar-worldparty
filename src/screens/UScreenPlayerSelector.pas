@@ -51,7 +51,7 @@ type
       ProfileOptions: array of integer;
       SelectedProfiles: array[0..UIni.IMaxPlayerCount-1] of integer;
       Drafts: array[0..UIni.IMaxPlayerCount-1] of TPlayerDraft; //values of the players without profile
-      KeepPlayers: boolean; //don't load the saved players on show because it returns from an options screen opened here
+      ReturnButton: string; //button that opened an options screen, to keep the players that aren't saved yet when it returns from there
       procedure ChangeSelectPlayerPosition(Player: integer);
       procedure RefreshPlayers();
       procedure RefreshProfile();
@@ -69,6 +69,7 @@ type
       procedure SaveDraft();
       procedure LoadProfile();
       procedure CheckProfile();
+      procedure ReloadProfiles();
       function GetFreeMicrophone(): integer;
     public
       ReturnToSongs: boolean; //go to song selection instead of singing the selected song, set each time the screen is opened
@@ -84,6 +85,7 @@ implementation
 uses
   Math,
   sdl2,
+  StrUtils,
   SysUtils,
   UAvatars,
   UCommon,
@@ -95,6 +97,7 @@ uses
   UNote,
   URecord,
   UScreenOptionsMicrophones,
+  UScreenOptionsProfiles,
   UTexture,
   UThemes,
   UUnicodeUtils;
@@ -180,6 +183,15 @@ begin
     SDLK_RETURN:
       if Self.IsSelected('ButtonMicrophones') then
         Self.OpenMicrophones()
+      else if Self.IsSelected('ButtonProfiles') then
+      begin
+        if not Assigned(UGraphic.ScreenOptionsProfiles) then //load the screens only the first time
+          UGraphic.ScreenOptionsProfiles := UScreenOptionsProfiles.TScreenOptionsProfiles.Create();
+
+        UGraphic.ScreenOptionsProfiles.ReturnScreen := @UGraphic.ScreenPlayerSelector;
+        Self.ReturnButton := 'ButtonProfiles';
+        Self.FadeTo(@UGraphic.ScreenOptionsProfiles);
+      end
       else if Self.IsSelected('ButtonSing') then
       begin
         //without devices there is nothing to assign, so it's still possible to go to song selection
@@ -242,7 +254,7 @@ begin
           Self.Levels[Self.PlayerIndex] := Self.LevelIndex;
         'ButtonAvatar':
           Self.MoveAvatar(PressedKey = SDLK_RIGHT);
-        'ButtonSing', 'ButtonMicrophones': //buttons without values to change, move to the next or previous element
+        'ButtonSing', 'ButtonMicrophones', 'ButtonProfiles': //buttons without values to change, move to the next or previous element
           if PressedKey = SDLK_RIGHT then
             Self.InteractNext()
           else
@@ -363,7 +375,7 @@ begin
     UGraphic.ScreenOptionsMicrophones := TScreenOptionsMicrophones.Create();
 
   UGraphic.ScreenOptionsMicrophones.ReturnScreen := @UGraphic.ScreenPlayerSelector;
-  Self.KeepPlayers := true;
+  Self.ReturnButton := 'ButtonMicrophones';
   Self.FadeTo(@UGraphic.ScreenOptionsMicrophones);
 end;
 
@@ -514,6 +526,25 @@ begin
   end;
 end;
 
+{ Show the current values of the profiles in the players that have one selected, because they could be edited in the profiles options }
+procedure TScreenPlayerSelector.ReloadProfiles();
+var
+  I, CurrentPlayer: integer;
+begin
+  CurrentPlayer := Self.PlayerIndex;
+  for I := 0 to Self.ActivePlayers - 1 do
+    if Self.SelectedProfiles[I] > 0 then
+    begin
+      Self.PlayerIndex := I;
+      if Trim(UIni.Ini.ProfilesNames[Self.SelectedProfiles[I] - 1]) = '' then //deleted, so the player keeps its values without profile
+        Self.SelectedProfiles[I] := 0
+      else
+        Self.LoadProfile();
+    end;
+
+  Self.PlayerIndex := CurrentPlayer;
+end;
+
 constructor TScreenPlayerSelector.Create;
 begin
   inherited Create;
@@ -534,19 +565,19 @@ procedure TScreenPlayerSelector.OnShow;
 begin
   inherited;
 
-  if Self.KeepPlayers then
-    Self.UpdateMicrophones()
-  else
-    Self.LoadPlayers();
+  case Self.ReturnButton of
+    'ButtonMicrophones':
+      Self.UpdateMicrophones();
+    'ButtonProfiles':
+      Self.ReloadProfiles();
+    else
+      Self.LoadPlayers();
+  end;
 
   Self.RefreshPlayers();
-  if Self.KeepPlayers then
-    Self.InteractionName := 'ButtonMicrophones'
-  else
-    Self.InteractionName := 'ButtonSing';
-
+  Self.InteractionName := IfThen(Self.ReturnButton <> '', Self.ReturnButton, 'ButtonSing');
   Self.ButtonByName('ButtonPlayer').Selected := false;
-  Self.KeepPlayers := false;
+  Self.ReturnButton := '';
 end;
 
 { Load the saved players and assign them their profile and a microphone }

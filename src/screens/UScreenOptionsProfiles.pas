@@ -45,6 +45,7 @@ type
 
   TScreenOptionsProfiles = class(UScreenPlayerSelectorBase.TScreenPlayerSelectorBase)
     public
+      ReturnScreen: PMenu; //screen to go on close, options if it isn't set
       constructor Create; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean; override;
       function ParseMouse(MouseButton: integer; BtnDown: boolean; X, Y: integer): boolean; override;
@@ -99,7 +100,12 @@ begin
         begin
           UIni.Ini.SaveProfiles(Self.Names, Self.Colors, Self.Levels, Self.Avatars);
           UAvatars.GetAvatarsList().LoadConfig();
-          Self.FadeTo(@UGraphic.ScreenOptions, UMusic.SoundLib.Back);
+          if Assigned(Self.ReturnScreen) then
+            Self.FadeTo(Self.ReturnScreen, UMusic.SoundLib.Back)
+          else
+            Self.FadeTo(@UGraphic.ScreenOptions, UMusic.SoundLib.Back);
+
+          Self.ReturnScreen := nil;
         end;
       SDLK_BACKSPACE:
         if Self.IsSelected('ButtonName') then
