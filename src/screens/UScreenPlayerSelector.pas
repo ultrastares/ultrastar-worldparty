@@ -573,7 +573,7 @@ begin
   Avatar.Texture.H := Previous.H;
   Avatar.Texture.Z := Previous.Z;
 
-  Intensity := IfThen(Player <> Self.PlayerIndex, 0.5, IfThen(Self.IsSelected('ButtonPlayer'), 1.0, 0.9));
+  Intensity := IfThen(Player <> Self.PlayerIndex, 0.4, IfThen(Self.IsSelected('ButtonPlayer'), 1.0, 0.75));
   Avatar.Texture.Int := Intensity;
   Frame.Texture.Int := Intensity;
   NameText.Int := Intensity;
