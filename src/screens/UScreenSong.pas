@@ -2063,6 +2063,8 @@ begin
   Self.SetRangeVisibilityText(VisibilityNoList, [Self.TextTitle, Self.TextYear]);
   Self.SetRangeVisibility(Visibility and Self.FreeListMode(), [Self.StaticNonParty[0], High(Self.StaticNonParty)], [Self.TextNonParty[0], High(Self.TextNonParty)]); //set legend visibility
   Self.SetRangeVisibility(false, [Self.Static6PlayersDuetSingerP6, Self.Static2PlayersDuetSingerP1], [Self.Text2PlayersDuetSingerP1, Self.Text3PlayersDuetSingerP3]); //hide duets
+  Self.SetRangeVisibilityText(false, [Self.TextMyScores, Self.TextOnlineScore3]); //hide scores, they are shown again below if there is a song
+  Self.Text[Self.TextWebsite].Visible := false;
   for I := 0 to High(Self.StaticsList) do //hide items in smList, too after change from other mode
   begin
     Self.StaticsList[I].Visible := false;
