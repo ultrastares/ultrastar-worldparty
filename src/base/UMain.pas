@@ -513,6 +513,7 @@ begin
               UGraphic.LoadTextures();
               ULanguage.Language.ChangeLanguage(UIni.ILanguage[UIni.Ini.Language]);
               UThemes.Theme.LoadTheme(UIni.Ini.Theme, UIni.Ini.Color);
+              Display.LoadCursor();
               UThemes.LoadPlayersColors(UIni.Ini.SingColor);
               UThemes.Theme.ThemeScoreLoad();
               UMenu.ReloadMenus();

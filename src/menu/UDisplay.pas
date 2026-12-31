@@ -138,6 +138,9 @@ type
       { abort fading to the current screen, may be used in OnShow, or during fade process }
       procedure AbortScreenChange;
 
+      { loads the cursor textures of the current skin }
+      procedure LoadCursor;
+
       { draws software cursor }
       procedure DrawCursor;
 
@@ -218,6 +221,13 @@ begin
   Cursor_Fade     := false;
   Cursor_Update   := false;
 
+  Self.LoadCursor();
+end;
+
+procedure TDisplay.LoadCursor;
+begin
+  UTexture.Texture.UnLoadTexture(Tex_Cursor_Unpressed);
+  UTexture.Texture.UnLoadTexture(Tex_Cursor_Pressed);
   Tex_Cursor_Unpressed := UTexture.Texture.LoadTexture('Cursor', TEXTURE_TYPE_TRANSPARENT, 0);
   Tex_Cursor_Pressed := UTexture.Texture.LoadTexture('Cursor_Pressed', TEXTURE_TYPE_TRANSPARENT, 0);
 end;
