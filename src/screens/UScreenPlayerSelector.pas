@@ -483,7 +483,6 @@ begin
   Self.BindSelect('SelectColor', Self.ColorIndex, UIni.PlayerColors, 'C_COLOR_');
   Self.BindSelect('SelectLevel', Self.LevelIndex, UIni.IDifficulty, 'OPTION_VALUE_');
   Self.ButtonByName('ButtonName').Text[0].Writable := true;
-  Self.ButtonByName('ButtonPlayer').Texture.Alpha := 0; //the selected player is highlighted with its color, see SetPlayerAvatar
   Self.SelectionX := Self.ButtonByName('ButtonPlayer').X;
   Self.SelectionY := Self.ButtonByName('ButtonPlayer').Y;
   Self.GenerateAvatars();
