@@ -51,12 +51,16 @@ type
       ProfileOptions: array of integer;
       SelectedProfiles: array[0..UIni.IMaxPlayerCount-1] of integer;
       Drafts: array[0..UIni.IMaxPlayerCount-1] of TPlayerDraft; //values of the players without profile
+      KeepPlayers: boolean; //don't load the saved players on show because it returns from an options screen opened here
       procedure ChangeSelectPlayerPosition(Player: integer);
       procedure RefreshPlayers();
       procedure RefreshProfile();
       procedure SetPlayerAvatar(Player: integer);
       procedure UpdateMicrophoneOptions();
       procedure UpdateMicrophoneText();
+      procedure UpdateMicrophones();
+      procedure OpenMicrophones();
+      procedure LoadPlayers();
       procedure UpdateProfileOptions();
       procedure UpdatePlayersCount();
       procedure SetPlayerMicrophone(Player: integer);
@@ -90,6 +94,7 @@ uses
   UMenuText,
   UNote,
   URecord,
+  UScreenOptionsMicrophones,
   UTexture,
   UThemes,
   UUnicodeUtils;
@@ -130,6 +135,7 @@ end;
 function TScreenPlayerSelector.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean;
 var
   I, J, NewAvatar, NewPlayer: integer;
+  UseMicrophones: boolean;
 begin
   Result := true;
   if not PressedDown then
@@ -172,10 +178,14 @@ begin
     SDLK_ESCAPE:
       Self.FadeTo(@UGraphic.ScreenSong);
     SDLK_RETURN:
-      if Self.IsSelected('ButtonSing') then
+      if Self.IsSelected('ButtonMicrophones') then
+        Self.OpenMicrophones()
+      else if Self.IsSelected('ButtonSing') then
       begin
+        //without devices there is nothing to assign, so it's still possible to go to song selection
+        UseMicrophones := (not Self.ReturnToSongs) or (Length(URecord.AudioInputProcessor.DeviceList) > 0);
         for I := 0 to Self.ActivePlayers - 1 do
-          if Self.SelectedMicrophones[I] = 0 then
+          if UseMicrophones and (Self.SelectedMicrophones[I] = 0) then
           begin
             UGraphic.ScreenPopupError.ShowPopup(ULanguage.Language.Translate('ERROR_MICROPHONE_MISSING'));
             Exit;
@@ -190,8 +200,9 @@ begin
             end;
 
         UIni.Ini.SavePlayers(Self.CountIndex, Self.Names, Self.Num, Self.Levels, Self.PlayerAvatarButtonMD5, Self.PlayerAvatars);
-        for I := 0 to UIni.IMaxPlayerCount - 1 do
-          UIni.Ini.PlayersMicrophones[I] := Self.SelectedMicrophones[I];
+        if UseMicrophones then
+          for I := 0 to UIni.IMaxPlayerCount - 1 do
+            UIni.Ini.PlayersMicrophones[I] := Self.SelectedMicrophones[I];
         UNote.PlayersPlay := Self.ActivePlayers;
         UAvatars.GetAvatarsList().LoadConfig();
         if Self.ReturnToSongs then
@@ -231,7 +242,7 @@ begin
           Self.Levels[Self.PlayerIndex] := Self.LevelIndex;
         'ButtonAvatar':
           Self.MoveAvatar(PressedKey = SDLK_RIGHT);
-        'ButtonSing': //button without values to change, move to the next or previous element
+        'ButtonSing', 'ButtonMicrophones': //buttons without values to change, move to the next or previous element
           if PressedKey = SDLK_RIGHT then
             Self.InteractNext()
           else
@@ -322,6 +333,38 @@ begin
   Microphone := Self.SelectedMicrophones[Self.PlayerIndex];
   Self.TextByName('TextMicrophone').Visible := Microphone > 0;
   Self.TextByName('TextMicrophone').Text := URecord.AudioInputProcessor.GetMicrophoneDescription(Microphone);
+end;
+
+{ Assign a free microphone to the players without it or with one that isn't available after change the microphones options }
+procedure TScreenPlayerSelector.UpdateMicrophones();
+var
+  I, Microphone, CurrentPlayer: integer;
+  Available: boolean;
+begin
+  CurrentPlayer := Self.PlayerIndex;
+  for I := 0 to Self.ActivePlayers - 1 do
+  begin
+    Self.PlayerIndex := I;
+    Available := false;
+    for Microphone in URecord.AudioInputProcessor.GetFreeMicrophones(Self.SelectedMicrophones, I) do
+      if Microphone = Self.SelectedMicrophones[I] then
+        Available := true;
+
+    if not Available then
+      Self.SelectedMicrophones[I] := Self.GetFreeMicrophone();
+  end;
+  Self.PlayerIndex := CurrentPlayer;
+end;
+
+{ Open the microphones options to return here later }
+procedure TScreenPlayerSelector.OpenMicrophones();
+begin
+  if not Assigned(UGraphic.ScreenOptionsMicrophones) then //load the screens only the first time
+    UGraphic.ScreenOptionsMicrophones := TScreenOptionsMicrophones.Create();
+
+  UGraphic.ScreenOptionsMicrophones.ReturnScreen := @UGraphic.ScreenPlayerSelector;
+  Self.KeepPlayers := true;
+  Self.FadeTo(@UGraphic.ScreenOptionsMicrophones);
 end;
 
 { Prepare the players added or removed with the selected number of players.
@@ -488,11 +531,29 @@ begin
 end;
 
 procedure TScreenPlayerSelector.OnShow;
-var
-  I: integer;
 begin
   inherited;
 
+  if Self.KeepPlayers then
+    Self.UpdateMicrophones()
+  else
+    Self.LoadPlayers();
+
+  Self.RefreshPlayers();
+  if Self.KeepPlayers then
+    Self.InteractionName := 'ButtonMicrophones'
+  else
+    Self.InteractionName := 'ButtonSing';
+
+  Self.ButtonByName('ButtonPlayer').Selected := false;
+  Self.KeepPlayers := false;
+end;
+
+{ Load the saved players and assign them their profile and a microphone }
+procedure TScreenPlayerSelector.LoadPlayers();
+var
+  I: integer;
+begin
   Self.CountIndex := UIni.Ini.Players;
   Self.SelectByName('SelectPlayerCount').SetSelectOpt(Self.CountIndex);
   Self.ActivePlayers := StrToInt(UIni.IPlayers[Self.CountIndex]);
@@ -523,9 +584,6 @@ begin
     end;
   end;
   Self.PlayerIndex := 0;
-  Self.RefreshPlayers();
-  Self.InteractionName := 'ButtonSing';
-  Self.ButtonByName('ButtonPlayer').Selected := false;
 end;
 
 function TScreenPlayerSelector.Draw(): boolean;

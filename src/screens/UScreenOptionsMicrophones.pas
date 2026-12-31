@@ -79,6 +79,7 @@ type
       procedure DrawVUMeter(const State: TDrawState; x, y, Width, Height: single);
       procedure DrawPitch(const State: TDrawState; x, y, Width, Height: single);
     public
+      ReturnScreen: PMenu; // screen to go on close, options if it isn't set
       constructor Create; override;
       destructor  Destroy; override;
       function    Draw: boolean; override;
@@ -177,7 +178,7 @@ begin
   Self.StartPreview();
 end;
 
-{ Save all profiles and return to options if there are no errors }
+{ Save all profiles and return to options, or to the screen that opened this one, if there are no errors }
 procedure TScreenOptionsMicrophones.Close;
 begin
   if Self.ValidateSettings() then
@@ -185,7 +186,12 @@ begin
     UIni.Ini.ApplyMicrophones();
     UIni.Ini.Save();
     UMusic.AudioPlayback.PlaySound(UMusic.SoundLib.Back);
-    Self.FadeTo(@UGraphic.ScreenOptions);
+    if Assigned(Self.ReturnScreen) then
+      Self.FadeTo(Self.ReturnScreen)
+    else
+      Self.FadeTo(@UGraphic.ScreenOptions);
+
+    Self.ReturnScreen := nil;
   end;
 end;
 

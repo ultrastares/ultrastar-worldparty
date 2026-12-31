@@ -248,6 +248,8 @@ type
       procedure ApplyMicrophones(); overload;
       { Assigns to each player the microphone with the number in its position, 0 is without microphone }
       procedure ApplyMicrophones(const Microphones: array of integer); overload;
+      { Check if there is any microphone configured, even if it is unplugged }
+      function HasMicrophones(): boolean;
       procedure SaveNames();
       procedure SaveLevel();
       procedure SavePlayers(
@@ -736,6 +738,16 @@ begin
       IniFile.WriteString('Microphones', Format('Boost%d', [I + 1]), IMicBoost[Self.MicrophonesBoosts[I]]);
       IniFile.WriteString('Microphones', Format('Threshold%d', [I + 1]), IThreshold[Self.MicrophonesThresholds[I]]);
     end;
+end;
+
+function TIni.HasMicrophones(): boolean;
+var
+  I: integer;
+begin
+  Result := false;
+  for I := 0 to High(Self.MicrophonesDevices) do
+    if Self.MicrophonesDevices[I] <> '' then
+      Exit(true);
 end;
 
 procedure TIni.ApplyMicrophones();

@@ -65,10 +65,12 @@ uses
   USongs,
   ULanguage,
   UParty,
+  URecord,
   UScreenSong,
   UScreenPartyOptions,
   UScreenJukebox,
   UScreenOptions,
+  UScreenOptionsMicrophones,
   UScreenPlayerSelector,
   UScreenStatMain,
   UScreenAbout,
@@ -121,6 +123,14 @@ begin
 
                   UGraphic.ScreenPlayerSelector.ReturnToSongs := true;
                   Screen := @UGraphic.ScreenPlayerSelector;
+                end;
+                if (Length(URecord.AudioInputProcessor.DeviceList) > 0) and (not UIni.Ini.HasMicrophones()) then //and before configure a microphone
+                begin
+                  if not Assigned(UGraphic.ScreenOptionsMicrophones) then //load the screens only the first time
+                    UGraphic.ScreenOptionsMicrophones := TScreenOptionsMicrophones.Create();
+
+                  UGraphic.ScreenOptionsMicrophones.ReturnScreen := Screen;
+                  Screen := @UGraphic.ScreenOptionsMicrophones;
                 end;
               end;
             end;
