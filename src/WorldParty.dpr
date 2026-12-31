@@ -123,7 +123,6 @@ uses
   UMenuSelectSlide       in 'menu\UMenuSelectSlide.pas',
   UMenuEqualizer         in 'menu\UMenuEqualizer.pas',
   UDrawTexture           in 'menu\UDrawTexture.pas',
-  UMenuButtonCollection  in 'menu\UMenuButtonCollection.pas',
 
   UMenuBackground        in 'menu\UMenuBackground.pas',
   UMenuBackgroundNone    in 'menu\UMenuBackgroundNone.pas',
@@ -159,6 +158,7 @@ uses
   UFiles                 in 'base\UFiles.pas',
   UGraphicClasses        in 'base\UGraphicClasses.pas',
   UPlaylist              in 'base\UPlaylist.pas',
+  USongQueue             in 'base\USongQueue.pas',
   UCommandLine           in 'base\UCommandLine.pas',
   URingBuffer            in 'base\URingBuffer.pas',
   USingScores            in 'base\USingScores.pas',
@@ -197,6 +197,7 @@ uses
   //------------------------------
 
   UMusic                     in 'base\UMusic.pas',
+  UMusicAutoGain             in 'media\UMusicAutoGain.pas',
   UAudioPlaybackBase         in 'media\UAudioPlaybackBase.pas',
   UFFT                       in 'lib\fft\UFFT.pas',
   UAudioPlayback_SoftMixer   in 'media\UAudioPlayback_SoftMixer.pas',
@@ -216,7 +217,6 @@ UVideo                       in 'media\UVideo.pas',
 
 
   BASS                       in 'lib\bass\bass.pas',
-  BASS_FX                    in 'lib\bass_fx\bass_fx.pas',
   UAudioCore_Bass            in 'media\UAudioCore_Bass.pas',
   UAudioInput_Bass           in 'media\UAudioInput_Bass.pas',
   UAudioPlayback_Bass        in 'media\UAudioPlayback_Bass.pas',
@@ -254,6 +254,8 @@ UVideo                       in 'media\UVideo.pas',
   UScreenOpen                in 'screens\UScreenOpen.pas',
   UScreenTop10               in 'screens\UScreenTop10.pas',
   UScreenSongMenu            in 'screens\UScreenSongMenu.pas',
+  UScreenSongQueue           in 'screens\UScreenSongQueue.pas',
+  UScreenNotification        in 'screens\UScreenNotification.pas',
   UScreenStatMain            in 'screens\UScreenStatMain.pas',
   UScreenStatDetail          in 'screens\UScreenStatDetail.pas',
   UScreenPopup               in 'screens\UScreenPopup.pas',
@@ -268,7 +270,6 @@ UVideo                       in 'media\UVideo.pas',
   UScreenPartyWin            in 'screens\UScreenPartyWin.pas',
 
   UWebSDK                    in 'webSDK\UWebSDK.pas',
-  //curlobj                  in 'webSDK\cURL\src\curlobj.pas',
 
   opencv_highgui             in 'lib\openCV\opencv_highgui.pas',
   opencv_core                in 'lib\openCV\opencv_core.pas',

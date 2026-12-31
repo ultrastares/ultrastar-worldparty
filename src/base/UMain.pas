@@ -64,6 +64,7 @@ implementation
 uses
   math,
   dglOpenGL,
+  TextGL,
   UAvatars,
   UCatCovers,
   UCommandLine,
@@ -80,6 +81,7 @@ uses
   UJoystick,
   ULanguage,
   ULog,
+  UMenu,
   UPathUtils,
   UPlaylist,
   UMusic,
@@ -97,6 +99,7 @@ uses
   ULuaTextGL,
   ULuaParty,
   ULuaScreenSing,
+  USongQueue,
   USongs,
   UTime,
   UWebcam;
@@ -189,6 +192,7 @@ begin
 
     // Playlist Manager
     PlaylistMan := TPlaylistManager.Create;
+    USongQueue.SongQueue := USongQueue.TSongQueue.Create();
 
     // GoldenStarsTwinkleMod
     GoldenRec := TEffectManager.Create;
@@ -365,6 +369,7 @@ var
   KeepGoing: boolean;
   SuppressKey: boolean;
   UpdateMouse: boolean;
+  Current: TMenu;
 begin
   KeepGoing := true;
   SuppressKey := false;
@@ -492,6 +497,34 @@ begin
 
               Break;
             end;
+          end;
+
+          // reload theme and translations in debug mode
+          if
+            ((UIni.Ini.Debug = 1) or UCommandLine.Params.Debug)
+            and (Event.type_ = SDL_KEYDOWN)
+            and (Event.key.keysym.sym = SDLK_F5)
+            and ((SDL_GetModState and KMOD_CTRL) <> 0)
+          then
+          begin
+            if (Event.key.repeat_ = 0) and (not Assigned(Display.NextScreen)) then
+            begin
+              Current := Display.CurrentScreen^;
+              Current.OnHide();
+              TextGL.KillFonts();
+              UGraphic.LoadTextures();
+              ULanguage.Language.ChangeLanguage(UIni.ILanguage[UIni.Ini.Language]);
+              UThemes.Theme.LoadTheme(UIni.Ini.Theme, UIni.Ini.Color);
+              Display.LoadCursor();
+              UAvatars.GetAvatarsList().LoadPlayersNo();
+              UThemes.LoadPlayersColors(UIni.Ini.SingColor);
+              UThemes.Theme.ThemeScoreLoad();
+              UMenu.ReloadMenus();
+              Current.OnShow();
+              Current.OnShowFinish();
+            end;
+
+            Break;
           end;
 
           // remap the "keypad enter" key to the "standard enter" key

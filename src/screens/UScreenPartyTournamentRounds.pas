@@ -42,8 +42,7 @@ uses
   UDisplay,
   UMusic,
   UPartyTournament,
-  UScreenPartyTournamentWin,
-  UThemes;
+  UScreenPartyTournamentWin;
 
 type
 
@@ -59,7 +58,6 @@ type
 
       TextNamePlayer: array[0..1, 0..7] of cardinal;
       NextPlayersMark: array [0..15] of cardinal;
-      TextWinner: cardinal;
 
       ButtonPlayer1: cardinal;
       ButtonPlayer2: cardinal;
@@ -89,7 +87,6 @@ type
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean; override;
       procedure OnShow; override;
       function Draw: boolean; override;
-      procedure SetAnimationProgress(Progress: real); override;
 
       procedure DrawLine(X, Y, W, H: real);
       procedure DrawLinePlayer1(X, Y, W, H: real);
@@ -118,7 +115,8 @@ uses
   UMain,
   ULanguage,
   ULog,
-  UUnicodeUtils, UMenuText;
+  UThemes,
+  UUnicodeUtils;
 
 procedure OnFinish(Value: boolean; Data: Pointer);
 begin
@@ -264,43 +262,40 @@ constructor TScreenPartyTournamentRounds.Create;
 var
   I, J: integer;
   Col: TRGB;
-  R, G, B: real;
+  NextPlayers, TextResult: TThemeText;
   X, Y: integer;
 begin
   inherited Create;
 
-  LoadFromTheme(Theme.PartyTournamentRounds);
-
-  X := Theme.PartyTournamentRounds.NextPlayers.X;
-  Y := Theme.PartyTournamentRounds.NextPlayers.Y;
+  Self.LoadScreen('PartyTournamentRounds');
+  UThemes.Theme.ThemeLoadText(NextPlayers, 'PartyTournamentRoundsNextPlayers');
+  X := NextPlayers.X;
+  Y := NextPlayers.Y;
 
   for I := 0 to 1 do
   begin
     for J := 0 to 7 do
     begin
-      TextNamePlayer[I, J] := AddButton (Theme.PartyTournamentRounds.TextNamePlayer[I, J]);
-      TextColorPlayerR[I, J] := Theme.PartyTournamentRounds.TextNamePlayer[I, J].ColR;
-      TextColorPlayerG[I, J] := Theme.PartyTournamentRounds.TextNamePlayer[I, J].ColG;
-      TextColorPlayerB[I, J] := Theme.PartyTournamentRounds.TextNamePlayer[I, J].ColB;
-
-      if (I = 0) then
-        Theme.PartyTournamentRounds.NextPlayers.X := X +
-                                                   Theme.PartyTournamentRounds.TextNamePlayer[I, J].X +
-                                                   Theme.PartyTournamentRounds.TextNamePlayer[I, J].W
-      else
+      TextNamePlayer[I, J] := Self.ElementByName('ButtonBlock'+IntToStr(I + 1)+'Player'+IntToStr(J + 1));
+      with Button[TextNamePlayer[I, J]] do
       begin
-        Theme.PartyTournamentRounds.NextPlayers.X := Theme.PartyTournamentRounds.TextNamePlayer[I, J].X - X;
-        Theme.PartyTournamentRounds.NextPlayers.Align := 2;
+        TextColorPlayerR[I, J] := SelectColR;
+        TextColorPlayerG[I, J] := SelectColG;
+        TextColorPlayerB[I, J] := SelectColB;
       end;
 
-      Theme.PartyTournamentRounds.NextPlayers.Y := Y +
-                                                   Theme.PartyTournamentRounds.TextNamePlayer[I, J].Y;
-
-      NextPlayersMark[J + I * 8] := AddText (Theme.PartyTournamentRounds.NextPlayers);
+      // mark at the inner side of the button
+      if (I = 0) then
+        NextPlayers.X := X + Round(Button[TextNamePlayer[I, J]].X + Button[TextNamePlayer[I, J]].W)
+      else
+      begin
+        NextPlayers.X := Round(Button[TextNamePlayer[I, J]].X) - X;
+        NextPlayers.Align := 2;
+      end;
+      NextPlayers.Y := Y + Round(Button[TextNamePlayer[I, J]].Y);
+      NextPlayersMark[J + I * 8] := AddText(NextPlayers);
     end;
   end;
-
-  TextWinner := AddText(Theme.PartyTournamentRounds.TextWinner);
 
   Num[0] := UIni.Ini.GetDefaultPlayerColor(0);
   Num[1] := UIni.Ini.GetDefaultPlayerColor(1);
@@ -329,16 +324,14 @@ begin
   DG2 := Col.G;
   DB2 := Col.B;
 
-  XResult :=    Theme.PartyTournamentRounds.TextResult.X;
-  YResult :=    Theme.PartyTournamentRounds.TextResult.Y;
-  FontResult := Theme.PartyTournamentRounds.TextResult.Font;
-  SizeResult := Theme.PartyTournamentRounds.TextResult.Size;
-
-  LoadColor(R, G, B, Theme.PartyTournamentRounds.TextResult.Color);
-
-  ColorResult.R := R;
-  ColorResult.G := G;
-  ColorResult.B := B;
+  UThemes.Theme.ThemeLoadText(TextResult, 'PartyTournamentRoundsResult');
+  XResult := TextResult.X;
+  YResult := TextResult.Y;
+  FontResult := TextResult.Font;
+  SizeResult := TextResult.Size;
+  ColorResult.R := TextResult.ColR;
+  ColorResult.G := TextResult.ColG;
+  ColorResult.B := TextResult.ColB;
 
 end;
 
@@ -540,7 +533,7 @@ begin
     ScreenPopupInfo.ShowPopup(Format(Language.Translate('PARTY_MODE_TOURNAMENT_CHAMPION'), [PartyTournament.Winner]))
   end;
 
-  Text[TextWinner].Text := PartyTournament.Winner;
+  Self.TextByName('TextWinner').Text := PartyTournament.Winner;
 
 end;
 
@@ -1669,16 +1662,6 @@ begin
    glVertex2f(X + W, Y + H);
    glVertex2f(X + W, Y);
   glEnd;
-end;
-
-procedure TScreenPartyTournamentRounds.SetAnimationProgress(Progress: real);
-begin
-  {if (ScreenSingModi.PlayerInfo.NumPlayers >= 1) then
-    Statics[StaticTeam1].Texture.ScaleW := Progress * ScreenSingModi.PlayerInfo.Playerinfo[0].Score / maxScore;
-  if (ScreenSingModi.PlayerInfo.NumPlayers >= 2) then
-    Statics[StaticTeam2].Texture.ScaleW := Progress * ScreenSingModi.PlayerInfo.Playerinfo[1].Score / maxScore;
-  if (ScreenSingModi.PlayerInfo.NumPlayers >= 3) then
-    Statics[StaticTeam3].Texture.ScaleW := Progress * ScreenSingModi.PlayerInfo.Playerinfo[2].Score / maxScore;}
 end;
 
 end.

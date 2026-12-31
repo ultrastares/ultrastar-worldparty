@@ -449,6 +449,12 @@
 ;TODO: SONG_MENU_OPEN_CATEGORY=Open category
 ;TODO: SONG_MENU_CLOSE_CATEGORY=Close category
 
+;TODO: SONG_QUEUE_NEXT=Next song
+;TODO: SONG_QUEUE_PLAYLIST=Sing in a row
+;TODO: SONG_QUEUE_START=Start
+;TODO: SONG_QUEUE_SKIP=Skip song
+;TODO: SONG_QUEUE_FOLLOWING=Next in the playlist: %s
+
 ;TODO: SONG_SEARCH_DESC=What do you want to sing now?
 
 ;TODO: PARTY_MODE=Party mode
@@ -639,7 +645,7 @@
 ;TODO: MSG_ERROR_TITLE=Error
 ;TODO: MSG_INFO_TITLE=Information
 ;TODO: MSG_QUESTION_TITLE=Question
-;TODO: MSG_QUIT_USWP=Really leave UltraStar?
+;TODO: MSG_QUIT_USWP=Do you really want to leave?
 ;TODO: MSG_END_PARTY=Really leave party mode?
 
 ;TODO: ERROR_NO_SONGS=No songs loaded
@@ -749,8 +755,10 @@
 ;TODO: C_QUIT=Quit
 
 ;TODO: C_RANDOM=Random
+;TODO: C_RANDOM_SONG=Random song
 ;TODO: C_RAP=Rap
 ;TODO: C_REFRESH_SCORES=Refresh scores
+;TODO: C_RELOAD_SONGS=Reload songs
 ;TODO: C_REPEAT=Repeat
 
 ;TODO: C_SAVE=Save
@@ -767,6 +775,7 @@
 ;TODO: C_SOUND=Sound
 ;TODO: C_STATISTICS=Statistics
 ;TODO: C_STATS=Stats
+;TODO: C_SWAP_DUET_VOICES=Swap duet voices
 
 ;TODO: C_TEAM=Team
 ;TODO: C_THEME=Theme

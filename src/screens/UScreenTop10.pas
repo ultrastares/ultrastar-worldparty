@@ -39,23 +39,18 @@ uses
   ULog,
   UMenu,
   UMusic,
-  USongs,
-  UThemes;
+  USongs;
 
 type
   TScreenTop10 = class(TMenu)
     public
-      TextArtistTitle: integer;
-
-      TextDate:        array[1..3,1..10] of integer;
-      TextName:        array[1..3,1..10] of integer;
-      TextScore:       array[1..3,1..10] of integer;
-
       Fadeout:         boolean;
 
+      class procedure SaveScores();
       constructor Create; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean; override;
       procedure OnShow; override;
+      procedure OnShowFinish; override;
       function Draw: boolean; override;
   end;
 
@@ -68,6 +63,7 @@ uses
   UMain,
   UIni,
   UNote,
+  USongQueue,
   UUnicodeUtils;
 
 function TScreenTop10.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean;
@@ -83,7 +79,7 @@ begin
         begin
           if (not Fadeout) then
           begin
-            FadeTo(@ScreenSong);
+            Self.FadeTo(USongQueue.SongQueue.GetNextScreen());
             Fadeout := true;
           end;
         end;
@@ -96,73 +92,49 @@ begin
 end;
 
 constructor TScreenTop10.Create;
-var
-  I: integer;
 begin
   inherited Create;
+  Self.LoadScreen('Top10');
+end;
 
-  LoadFromTheme(Theme.Top10);
+{ Save the scores of the current song in the database if it was sung to the end }
+class procedure TScreenTop10.SaveScores();
+var
+  I, PMax: integer;
+  Sung: boolean; //score added? otherwise in wasn't sung!
+begin
+  Sung := false;
+  PMax := UIni.Ini.Players;
+  if PMax = 4 then
+    PMax := 5;
 
-  TextArtistTitle := AddText(Theme.Top10.TextArtistTitle);
+  for I := 0 to PMax do
+    if (Round(UNote.Player[I].ScoreTotalInt) > 0) and (UGraphic.ScreenSing.SungToEnd) then
+    begin
+      UDataBase.DataBase.AddScore(UNote.CurrentSong, UIni.Ini.PlayerLevel[I], UIni.Ini.Name[I], Round(UNote.Player[I].ScoreTotalInt));
+      Sung := true;
+    end;
 
-  // Easy
-  for I := 0 to 9 do
-  begin
-    TextDate[1,I+1]     := AddText  (Theme.Top10.TextDate[I]);
-    TextName[1,I+1]     := AddText  (Theme.Top10.TextName[I]);
-    TextScore[1,I+1]    := AddText  (Theme.Top10.TextScore[I]);
-  end;
-
-  // Medium
-  for I := 10 to 19 do
-  begin
-    TextDate[2,I-9]     := AddText  (Theme.Top10.TextDate[I]);
-    TextName[2,I-9]     := AddText  (Theme.Top10.TextName[I]);
-    TextScore[2,I-9]    := AddText  (Theme.Top10.TextScore[I]);
-  end;
-
-  // Hard
-  for I := 20 to 29 do
-  begin
-    TextDate[3,I-19]     := AddText  (Theme.Top10.TextDate[I]);
-    TextName[3,I-19]     := AddText  (Theme.Top10.TextName[I]);
-    TextScore[3,I-19]    := AddText  (Theme.Top10.TextScore[I]);
-  end;
-
-  AddButton(Theme.Top10.ButtonContinue);
+  if Sung then
+    UDataBase.DataBase.WriteScore(UNote.CurrentSong);
 end;
 
 procedure TScreenTop10.OnShow;
 var
   I, J:		integer;
+  Line: string;
+  HasScore: boolean;
   data:   boolean;
-  PMax:		integer;
-  sung:		boolean; //score added? otherwise in wasn't sung!
   Report:	string;
+  NextScreen: PMenu;
 begin
   inherited;
 
-  sung := false;
   data := false;
   Fadeout := false;
 
-  PMax := Ini.Players;
-  if PMax = 4 then
-    PMax := 5;
-  for I := 0 to PMax do
-  begin
-    if (Round(Player[I].ScoreTotalInt) > 0) and (ScreenSing.SungToEnd) then
-    begin
-      DataBase.AddScore(CurrentSong, Ini.PlayerLevel[I], Ini.Name[I], Round(Player[I].ScoreTotalInt));
-      sung:=true;
-    end;
-  end;
-
+  Self.SaveScores();
   try
-    if sung then
-    begin
-       DataBase.WriteScore(CurrentSong);
-    end;
     DataBase.ReadScore(CurrentSong);
   except
     on E : Exception do
@@ -183,37 +155,39 @@ begin
     end;
   end;
 
-  Text[TextArtistTitle].Text := CurrentSong.Artist + ' - ' + CurrentSong.Title;
+  Self.TextByName('TextArtistTitle').Text := CurrentSong.Artist + ' - ' + CurrentSong.Title;
 
-  for J := 0 to 2 do
+  for J := 0 to 2 do //10 lines for each difficulty level
   begin
-    for I := 1 to Length(CurrentSong.Score[J]) do
+    for I := 1 to 10 do
     begin
-      Text[TextDate[J+1,I]].Visible := true;
-      Text[TextName[J+1,I]].Visible := true;
-      Text[TextScore[J+1,I]].Visible := true;
-
-      Text[TextDate[J+1,I]].Text := CurrentSong.Score[J, I-1].Date;
-      Text[TextName[J+1,I]].Text := CurrentSong.Score[J, I-1].Name;
-      Text[TextScore[J+1,I]].Text := IntToStr(CurrentSong.Score[J, I-1].Score);
-    end;
-
-    If Length(CurrentSong.Score[J])>0 then
-      data := true;
-    // Hide no value
-    for I := Length(CurrentSong.Score[J]) + 1 to 10 do
-    begin
-      Text[TextName[J+1,I]].Visible := false;
-      Text[TextScore[J+1,I]].Visible := false;
-      Text[TextDate[J+1,I]].Visible := false;
+      Line := IntToStr(J * 10 + I);
+      HasScore := I <= Length(CurrentSong.Score[J]);
+      Self.TextByName('TextDate'+Line).Visible := HasScore;
+      Self.TextByName('TextName'+Line).Visible := HasScore;
+      Self.TextByName('TextScore'+Line).Visible := HasScore;
+      if HasScore then
+      begin
+        data := true;
+        Self.TextByName('TextDate'+Line).Text := CurrentSong.Score[J, I-1].Date;
+        Self.TextByName('TextName'+Line).Text := CurrentSong.Score[J, I-1].Name;
+        Self.TextByName('TextScore'+Line).Text := IntToStr(CurrentSong.Score[J, I-1].Score);
+      end;
     end;
   end;
   // If there are no scores to show, go to next screen
   If (not data) then
   begin
-    FadeTo(@ScreenSong);
-    ScreenSong.OnShow(); //to restart background video
+    NextScreen := USongQueue.SongQueue.GetNextScreen();
+    Self.FadeTo(NextScreen);
+    NextScreen^.OnShow(); //to restart background video
   end;
+end;
+
+procedure TScreenTop10.OnShowFinish;
+begin
+  inherited;
+  USongQueue.SongQueue.ShowNotification();
 end;
 
 function TScreenTop10.Draw: boolean;

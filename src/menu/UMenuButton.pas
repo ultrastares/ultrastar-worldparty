@@ -55,6 +55,8 @@ type
 
 
     public
+      Name:                      string; // name of the element in the theme, without the screen name
+      Description:               UTF8String; // shown in the text TextDescription of the screen when the button is selected
       Text:                      array of TText;
       Texture:                   TTexture; // Button Screen position and size
       Texture2:                  TTexture; // second texture only used for fading full resolution covers
@@ -76,9 +78,6 @@ type
       FadeText:                  boolean;
 
       Selectable:                boolean;
-
-      //Number of the Parent Collection, 0 if in no Collection
-      Parent:  byte;
 
       SelectColR,
       SelectColG,
@@ -394,7 +393,7 @@ begin
         end;
       end;
     end
-    else if (FadeText) then
+    else if FadeText and (Length(Text) > 0) then
     begin
       Text[T].MoveX := (SelectW - DeSelectW);
       Text[T].MoveY := (SelectH - DeSelectH);
@@ -673,8 +672,6 @@ begin
 
   PosX           := 0;
   PosY           := 0;
-
-  Parent         := 0;
 end;
 
 constructor TButton.Create(Textura: TTexture);

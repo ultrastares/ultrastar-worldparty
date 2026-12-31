@@ -248,6 +248,8 @@ type
       procedure ApplyMicrophones(); overload;
       { Assigns to each player the microphone with the number in its position, 0 is without microphone }
       procedure ApplyMicrophones(const Microphones: array of integer); overload;
+      { Check if there is any microphone configured, even if it is unplugged }
+      function HasMicrophones(): boolean;
       procedure SaveNames();
       procedure SaveLevel();
       procedure SavePlayers(
@@ -300,10 +302,13 @@ type
       function GetPlayerColorIndex(const Name: UTF8String): integer;
       { Return the position in the palette, starting from 1, of the default color of a player or team (first is 0) }
       function GetDefaultPlayerColor(Player: integer): integer;
+      { Check if a player (first is 0) has been saved or still has the default name }
+      function IsPlayerSaved(Player: integer): boolean;
       { Return the first color not used by others from ColorIndex, going forward (Step = 1) or backward (Step = -1) }
       function GetFreePlayerColor(ColorIndex, Current, Step: integer; const UsedColors: array of integer): integer;
       { Return the translated names of all sorting options }
       function GetSortingNames(): TUTF8StringDynArray;
+      function GetGreyScaleNames(): TUTF8StringDynArray;
 
   end;
 var
@@ -340,8 +345,6 @@ const
   IThreshold:         array[0..3] of UTF8String  = ('5%', '10%', '15%', '20%');
   IThresholdVals:     array[0..3] of single  = (0.05, 0.10,  0.15,  0.20);
   THRESHOLD_DEFAULT = 1;
-  IMusicAutoGain:     array[0..3] of UTF8String  = ('Off', 'Soft', 'Medium', 'Hard');
-  IMusicAutoGainVals: array[0..3] of integer  = (-1, 0, 1, 2);
   ISyncTo: array[0..2] of UTF8String  = ('Music', 'Lyrics', 'Off');
 type
   TSyncToType = (stMusic, stLyrics, stOff);
@@ -402,7 +405,7 @@ const
 
   IHexGrayColor: array[0..9] of UTF8String = ('000000', '202020', '303030', '606060', '808080', 'A0A0A0', 'C0C0C0', 'D6D6D6', 'FFFFFF', '');
   IHexOColor:    array[0..2] of UTF8String = ('000000', 'FFFFFF', '');
-  IColor:             array[0..9] of UTF8String = ('Blue', 'Green', 'Pink', 'Red', 'DarkViolet', 'Orange', 'Yellow', 'Magenta', 'Brown', 'Black');
+  IColor:             array[0..9] of UTF8String = ('DodgerBlue', 'Green', 'Pink', 'Red', 'DarkViolet', 'Orange', 'Yellow', 'Magenta', 'Brown', 'Black');
   IJukeboxTimebarMode:    array[0..2] of UTF8String = ('Current', 'Remaining', 'Total');
   IJukeboxOrderMode:      array[0..9] of UTF8String = ('Edition', 'Genre', 'Language', 'Folder', 'Title', 'Artist', 'Year', 'Decade', 'Recents', 'LastAdded');
   ITopScores:          array[0..1] of UTF8String = ('All players', 'Player');
@@ -427,7 +430,6 @@ var
   PlayerColorHex: array[0..High(Palette)] of UTF8String;
   PlayerColorRGB: array[1..High(Palette) + 1] of TRGB;
   LineColor: array[0..High(Palette) + 1] of UTF8String;
-  GreyScaleColor:             array[0..9] of UTF8String;
   IWebcamBrightness: array [0..200] of UTF8String;
   IRed:       array[0..255] of UTF8String;
   IGreen:     array[0..255] of UTF8String;
@@ -474,6 +476,22 @@ begin
   end;
 end;
 
+{ Get the translated names of the colors in IHexGrayColor }
+function TIni.GetGreyScaleNames(): TUTF8StringDynArray;
+const
+  GRAYS: array[1..7] of UTF8String = (' +3', ' +2', ' +1', '', ' -1', ' -2', ' -3');
+var
+  I: integer;
+begin
+  SetLength(Result, Length(IHexGrayColor));
+  Result[0] := ULanguage.Language.Translate('C_COLOR_BLACK');
+  for I := 1 to High(GRAYS) do
+    Result[I] := ULanguage.Language.Translate('C_COLOR_GRAY') + GRAYS[I];
+
+  Result[8] := ULanguage.Language.Translate('C_COLOR_WHITE');
+  Result[9] := ULanguage.Language.Translate('C_COLOR_OTHER');
+end;
+
 (**
  * Translate and set the values of options, which need translation.
  *)
@@ -493,17 +511,6 @@ begin
     IGreen[I] := IntToStr(I);
     IBlue[I]  := IntToStr(I);
   end;
-
-  GreyScaleColor[0] := ULanguage.Language.Translate('C_COLOR_BLACK');
-  GreyScaleColor[1] := ULanguage.Language.Translate('C_COLOR_GRAY') + ' +3';
-  GreyScaleColor[2] := ULanguage.Language.Translate('C_COLOR_GRAY') + ' +2';
-  GreyScaleColor[3] := ULanguage.Language.Translate('C_COLOR_GRAY') + ' +1';
-  GreyScaleColor[4] := ULanguage.Language.Translate('C_COLOR_GRAY');
-  GreyScaleColor[5] := ULanguage.Language.Translate('C_COLOR_GRAY') + ' -1';
-  GreyScaleColor[6] := ULanguage.Language.Translate('C_COLOR_GRAY') + ' -2';
-  GreyScaleColor[7] := ULanguage.Language.Translate('C_COLOR_GRAY') + ' -3';
-  GreyScaleColor[8] := ULanguage.Language.Translate('C_COLOR_WHITE');
-  GreyScaleColor[9] := ULanguage.Language.Translate('C_COLOR_OTHER');
 end;
 
 procedure TIni.LoadNumericSettings(
@@ -731,6 +738,16 @@ begin
       IniFile.WriteString('Microphones', Format('Boost%d', [I + 1]), IMicBoost[Self.MicrophonesBoosts[I]]);
       IniFile.WriteString('Microphones', Format('Threshold%d', [I + 1]), IThreshold[Self.MicrophonesThresholds[I]]);
     end;
+end;
+
+function TIni.HasMicrophones(): boolean;
+var
+  I: integer;
+begin
+  Result := false;
+  for I := 0 to High(Self.MicrophonesDevices) do
+    if Self.MicrophonesDevices[I] <> '' then
+      Exit(true);
 end;
 
 procedure TIni.ApplyMicrophones();
@@ -1101,8 +1118,8 @@ begin
   //AudioRepeat aka VoicePassthrough
   VoicePassthrough := ReadArrayIndex(Switch, IniFile, 'Sound', 'VoicePassthrough', 0);
 
-  // ReplayGain aka MusicAutoGain
-  MusicAutoGain := ReadArrayIndex(Switch, IniFile, 'Sound', 'MusicAutoGain', 2);
+  // volume normalization
+  MusicAutoGain := ReadArrayIndex(Switch, IniFile, 'Sound', 'MusicAutoGain', 1);
 
   SoundFont := IniFile.ReadString('Sound', 'SoundFont', '');
 
@@ -1467,27 +1484,6 @@ begin
         Levels[I] := 0;
         Avatars[I] := '';
       end;
-      if //the player with the number of an edited profile uses it
-        (I < IMaxPlayerCount)
-        and (Names[I] <> '')
-        and (
-          (Names[I] <> Self.ProfilesNames[I])
-          or (Colors[I] <> Self.ProfilesColors[I])
-          or (Levels[I] <> Self.ProfilesLevels[I])
-          or (Avatars[I] <> Self.ProfilesAvatars[I])
-        )
-      then
-      begin
-        Self.Name[I] := Names[I];
-        Self.PlayerColor[I] := Colors[I] + 1;
-        Self.SingColor[I] := Self.PlayerColor[I];
-        Self.PlayerLevel[I] := Levels[I];
-        Self.PlayerAvatar[I] := Avatars[I];
-        IniFile.WriteString('Name', 'P' + IntToStr(I + 1), Self.Name[I]);
-        IniFile.WriteInteger('PlayerColor', 'P' + IntToStr(I + 1), Self.PlayerColor[I]);
-        IniFile.WriteInteger('PlayerLevel', 'P' + IntToStr(I + 1), Self.PlayerLevel[I]);
-        IniFile.WriteString('PlayerAvatar', 'P' + IntToStr(I + 1), Self.PlayerAvatar[I]);
-      end;
       Self.ProfilesNames[I] := Names[I];
       Self.ProfilesColors[I] := Colors[I];
       Self.ProfilesLevels[I] := Levels[I];
@@ -1807,6 +1803,11 @@ end;
 function TIni.GetDefaultPlayerColor(Player: integer): integer;
 begin
   Result := Self.GetPlayerColorIndex(DefaultPlayerColorNames[Player]);
+end;
+
+function TIni.IsPlayerSaved(Player: integer): boolean;
+begin
+  Result := Self.Name[Player] <> 'Player' + IntToStr(Player + 1);
 end;
 
 function TIni.GetFreePlayerColor(ColorIndex, Current, Step: integer; const UsedColors: array of integer): integer;

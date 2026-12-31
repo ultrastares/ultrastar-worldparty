@@ -36,7 +36,6 @@ uses
   UMusic,
   UFiles,
   UIni,
-  UThemes,
   ULanguage,
   Upath,
   UDatabase;
@@ -80,42 +79,17 @@ begin
           FadeTo(@ScreenOptions);
         end;
       SDLK_RETURN:
-        begin
-          if Self.SelInteraction = 7 then
-          begin
-            RestoreDefaultConfig;
-          end
-          else if Self.SelInteraction = 8 then
-          begin
-            RestoreScores;
-          end
-          else if Self.SelInteraction = 9 then
-          begin
-            UIni.Ini.Save;
-            AudioPlayback.PlaySound(SoundLib.Back);
-            FadeTo(@ScreenOptions);
-          end;
+        case Self.InteractionName of
+          'ButtonRestoreConfig': Self.RestoreDefaultConfig();
+          'ButtonRestoreScores': Self.RestoreScores();
+          'ButtonExit': Self.ParseInput(SDLK_ESCAPE, 0, true);
         end;
       SDLK_DOWN:
         InteractNext;
       SDLK_UP :
         InteractPrev;
-      SDLK_RIGHT:
-        begin
-          if (SelInteraction >= 0) and (SelInteraction <= 6) then
-          begin
-            AudioPlayback.PlaySound(SoundLib.Option);
-            InteractInc;
-          end;
-        end;
-      SDLK_LEFT:
-        begin
-          if (SelInteraction >= 0) and (SelInteraction <= 6) then
-          begin
-            AudioPlayback.PlaySound(SoundLib.Option);
-            InteractDec;
-          end;
-        end;
+      SDLK_LEFT, SDLK_RIGHT:
+        Self.ChangeSelect(PressedKey = SDLK_RIGHT);
     end;
   end;
 end;
@@ -124,26 +98,14 @@ constructor TScreenOptionsAdvanced.Create;
 begin
   inherited Create;
 
-  LoadFromTheme(Theme.OptionsAdvanced);
-  Self.AddSelectSlide(UThemes.Theme.OptionsAdvanced.SelectDebug, UIni.Ini.Debug, UIni.Switch, 'OPTION_VALUE_');
-  Self.AddSelectSlide(UThemes.Theme.OptionsAdvanced.SelectOscilloscope, UIni.Ini.Oscilloscope, UIni.Switch, 'OPTION_VALUE_');
-  AddSelectSlide(Theme.OptionsAdvanced.SelectOnSongClick, UIni.Ini.OnSongClick, UIni.IOnSongClick, 'OPTION_VALUE_');
-  Self.AddSelectSlide(UThemes.Theme.OptionsAdvanced.SelectAskBeforeExit, UIni.Ini.AskBeforeExit, UIni.Switch, 'OPTION_VALUE_');
-  Self.AddSelectSlide(UThemes.Theme.OptionsAdvanced.SelectPartyPopup, UIni.Ini.PartyPopup, UIni.Switch, 'OPTION_VALUE_');
-  AddSelectSlide(Theme.OptionsAdvanced.SelectTopScores, UIni.Ini.TopScores, UIni.ITopScores, 'OPTION_VALUE_');
-  Self.AddSelectSlide(Theme.OptionsAdvanced.SelectSingTimebarMode, UIni.Ini.SingTimebarMode, UIni.ISingTimebarMode, 'OPTION_VALUE_');
-  AddButton(Theme.OptionsAdvanced.ButtonRestoreConfig);
-  AddButton(Theme.OptionsAdvanced.ButtonRestoreScores);
-  AddButton(Theme.OptionsAdvanced.ButtonExit);
-  Self.AddText(UThemes.Theme.OptionsAdvanced.DebugDesc);
-  Self.AddText(UThemes.Theme.OptionsAdvanced.OscilloscopeDesc);
-  Self.AddText(UThemes.Theme.OptionsAdvanced.OnSongClickDesc);
-  Self.AddText(UThemes.Theme.OptionsAdvanced.AskBeforeExitDesc);
-  Self.AddText(UThemes.Theme.OptionsAdvanced.PartyPopupDesc);
-  Self.AddText(UThemes.Theme.OptionsAdvanced.TopScoresDesc);
-  Self.AddText(UThemes.Theme.OptionsAdvanced.SingTimebarModeDesc);
-
-  Interaction := 0;
+  Self.LoadScreen('OptionsAdvanced');
+  Self.BindSelect('SelectDebug', UIni.Ini.Debug, UIni.Switch, 'OPTION_VALUE_');
+  Self.BindSelect('SelectOscilloscope', UIni.Ini.Oscilloscope, UIni.Switch, 'OPTION_VALUE_');
+  Self.BindSelect('SelectSlideOnSongClick', UIni.Ini.OnSongClick, UIni.IOnSongClick, 'OPTION_VALUE_');
+  Self.BindSelect('SelectAskBeforeExit', UIni.Ini.AskBeforeExit, UIni.Switch, 'OPTION_VALUE_');
+  Self.BindSelect('SelectPartyPopup', UIni.Ini.PartyPopup, UIni.Switch, 'OPTION_VALUE_');
+  Self.BindSelect('SelectTopScores', UIni.Ini.TopScores, UIni.ITopScores, 'OPTION_VALUE_');
+  Self.BindSelect('SelectSingTimebarMode', UIni.Ini.SingTimebarMode, UIni.ISingTimebarMode, 'OPTION_VALUE_');
 end;
 
 procedure TScreenOptionsAdvanced.OnShow;

@@ -38,6 +38,8 @@ uses
 type
   TStatic = class
     public
+      Name:              string; // name of the element in the theme, without the screen name
+      ColorName:         string; // name of its color in the theme
       Texture:           TTexture; // Button Screen position and size
       Visible:           boolean;
 

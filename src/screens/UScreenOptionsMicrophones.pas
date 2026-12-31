@@ -32,7 +32,6 @@ interface
 {$I switches.inc}
 
 uses
-  UThemes,
   UMusic,
   URecord,
   UMenu;
@@ -60,15 +59,6 @@ type
       PreviewDeviceIndex: integer;
       MissingDevice: string; // device of current profile when it is unplugged
 
-      // indices for widget-updates
-      Profile: integer;
-      Card: integer;
-      Input: integer;
-      Channel: integer;
-      Boost: integer;
-      Threshold: integer;
-      ExitInteraction: integer;
-
       // preview of the selected channel
       PreviewBuffer: TCaptureBuffer;
       ChannelPeak: TPeakInfo;
@@ -89,6 +79,7 @@ type
       procedure DrawVUMeter(const State: TDrawState; x, y, Width, Height: single);
       procedure DrawPitch(const State: TDrawState; x, y, Width, Height: single);
     public
+      ReturnScreen: PMenu; // screen to go on close, options if it isn't set
       constructor Create; override;
       destructor  Destroy; override;
       function    Draw: boolean; override;
@@ -137,7 +128,7 @@ begin
       SDLK_BACKSPACE:
         Self.Close();
       SDLK_RETURN:
-        if Self.SelInteraction = Self.ExitInteraction then
+        if Self.IsSelected('ButtonExit') then
           Self.Close();
       SDLK_DOWN:
         Self.InteractNext();
@@ -154,30 +145,27 @@ end;
 procedure TScreenOptionsMicrophones.ChangeOption(Increase: boolean);
 var
   OldOption: integer;
+  Select: TSelectSlide;
 begin
-  if (Self.SelInteraction < 0) or (Self.SelInteraction >= Self.ExitInteraction) then
+  if Self.IsSelected('ButtonExit') then
     Exit;
 
-  OldOption := Self.SelectsS[Self.SelInteraction].SelectedOption;
-  UMusic.AudioPlayback.PlaySound(UMusic.SoundLib.Option);
-  if Increase then
-    Self.InteractInc()
-  else
-    Self.InteractDec();
-
-  if Self.SelectsS[Self.SelInteraction].SelectedOption = OldOption then
+  Select := Self.SelectByName(Self.InteractionName);
+  OldOption := Select.SelectedOption;
+  Self.ChangeSelect(Increase);
+  if Select.SelectedOption = OldOption then
     Exit;
 
-  if Self.SelInteraction = Self.Profile then
+  if Self.IsSelected('SelectSlideProfile') then
     Self.LoadProfile()
-  else if Self.SelInteraction = Self.Card then
+  else if Self.IsSelected('SelectSlideCard') then
   begin
     Self.InputIndex := 0;
     Self.ChannelIndex := 0;
     Self.UpdateInputDevice();
     Self.SaveProfile();
   end
-  else if (Self.SelInteraction = Self.Input) or (Self.SelInteraction = Self.Channel) then
+  else if Self.IsSelected('SelectSlideInput') or Self.IsSelected('SelectSlideChannel') then
     Self.SaveProfile()
   else // boost and threshold don't need to restart the preview
   begin
@@ -190,7 +178,7 @@ begin
   Self.StartPreview();
 end;
 
-{ Save all profiles and return to options if there are no errors }
+{ Save all profiles and return to options, or to the screen that opened this one, if there are no errors }
 procedure TScreenOptionsMicrophones.Close;
 begin
   if Self.ValidateSettings() then
@@ -198,7 +186,12 @@ begin
     UIni.Ini.ApplyMicrophones();
     UIni.Ini.Save();
     UMusic.AudioPlayback.PlaySound(UMusic.SoundLib.Back);
-    Self.FadeTo(@UGraphic.ScreenOptions);
+    if Assigned(Self.ReturnScreen) then
+      Self.FadeTo(Self.ReturnScreen)
+    else
+      Self.FadeTo(@UGraphic.ScreenOptions);
+
+    Self.ReturnScreen := nil;
   end;
 end;
 
@@ -221,7 +214,7 @@ var
 begin
   inherited Create;
 
-  Self.LoadFromTheme(UThemes.Theme.OptionsMicrophones);
+  Self.LoadScreen('OptionsMicrophones');
   Self.PreviewDeviceIndex := -1;
   Self.PreviewBuffer := TCaptureBuffer.Create();
 
@@ -229,22 +222,9 @@ begin
   for I := 0 to High(Profiles) do
     Profiles[I] := IntToStr(I + 1);
 
-  // device, input and channel options are filled when the profile is loaded
-  Self.Profile := Self.AddSelectSlide(UThemes.Theme.OptionsMicrophones.SelectSlideProfile, Self.ProfileIndex, Profiles);
-  Self.Card := Self.AddSelectSlide(UThemes.Theme.OptionsMicrophones.SelectSlideCard, Self.DeviceIndex, []);
-  Self.Input := Self.AddSelectSlide(UThemes.Theme.OptionsMicrophones.SelectSlideInput, Self.InputIndex, []);
-  Self.Channel := Self.AddSelectSlide(UThemes.Theme.OptionsMicrophones.SelectSlideChannel, Self.ChannelIndex, []);
+  // the other options are filled when the profile is loaded
+  Self.BindSelect('SelectSlideProfile', Self.ProfileIndex, Profiles);
   MicBoost[UIni.MIC_BOOST_OFF] := ULanguage.Language.Translate('OPTION_VALUE_OFF');
-  Self.Boost := Self.AddSelectSlide(UThemes.Theme.OptionsMicrophones.SelectMicBoost, Self.BoostIndex, MicBoost);
-  Self.Threshold := Self.AddSelectSlide(UThemes.Theme.OptionsMicrophones.SelectThreshold, Self.ThresholdIndex, UIni.IThreshold);
-  Self.AddButton(UThemes.Theme.OptionsMicrophones.ButtonExit);
-  Self.ExitInteraction := High(Self.Interactions);
-  Self.AddText(UThemes.Theme.OptionsMicrophones.ProfileDesc);
-  Self.AddText(UThemes.Theme.OptionsMicrophones.SoundCardDesc);
-  Self.AddText(UThemes.Theme.OptionsMicrophones.InputDesc);
-  Self.AddText(UThemes.Theme.OptionsMicrophones.ChannelDesc);
-  Self.AddText(UThemes.Theme.OptionsMicrophones.MicBoostDesc);
-  Self.AddText(UThemes.Theme.OptionsMicrophones.ThresholdDesc);
 end;
 
 destructor TScreenOptionsMicrophones.Destroy;
@@ -294,10 +274,10 @@ begin
   Self.InputIndex := UIni.Ini.MicrophonesInputs[Self.ProfileIndex];
   Self.ChannelIndex := UIni.Ini.MicrophonesChannels[Self.ProfileIndex];
   Self.BoostIndex := UIni.Ini.MicrophonesBoosts[Self.ProfileIndex];
-  Self.UpdateSelectSlideOptions(UThemes.Theme.OptionsMicrophones.SelectMicBoost, Self.Boost, MicBoost, Self.BoostIndex);
+  Self.BindSelect('SelectMicBoost', Self.BoostIndex, MicBoost);
   Self.ThresholdIndex := UIni.Ini.MicrophonesThresholds[Self.ProfileIndex];
-  Self.UpdateSelectSlideOptions(UThemes.Theme.OptionsMicrophones.SelectThreshold, Self.Threshold, UIni.IThreshold, Self.ThresholdIndex);
-  Self.UpdateSelectSlideOptions(UThemes.Theme.OptionsMicrophones.SelectSlideCard, Self.Card, Devices, Self.DeviceIndex);
+  Self.BindSelect('SelectThreshold', Self.ThresholdIndex, UIni.IThreshold);
+  Self.BindSelect('SelectSlideCard', Self.DeviceIndex, Devices);
   Self.UpdateInputDevice();
 end;
 
@@ -328,10 +308,10 @@ var
   Inputs, Channels: array of UTF8String;
 begin
   Device := Self.GetSelectedDevice();
-  Self.SelectsS[Self.Input].Visible := Assigned(Device);
-  Self.SelectsS[Self.Channel].Visible := Assigned(Device);
-  Self.SelectsS[Self.Boost].Visible := Assigned(Device);
-  Self.SelectsS[Self.Threshold].Visible := Assigned(Device);
+  Self.SelectByName('SelectSlideInput').Visible := Assigned(Device);
+  Self.SelectByName('SelectSlideChannel').Visible := Assigned(Device);
+  Self.SelectByName('SelectMicBoost').Visible := Assigned(Device);
+  Self.SelectByName('SelectThreshold').Visible := Assigned(Device);
   if not Assigned(Device) then
     Exit;
 
@@ -347,8 +327,8 @@ begin
 
   Self.InputIndex := EnsureRange(Self.InputIndex, 0, High(Inputs));
   Self.ChannelIndex := EnsureRange(Self.ChannelIndex, 0, High(Channels));
-  Self.UpdateSelectSlideOptions(UThemes.Theme.OptionsMicrophones.SelectSlideInput, Self.Input, Inputs, Self.InputIndex);
-  Self.UpdateSelectSlideOptions(UThemes.Theme.OptionsMicrophones.SelectSlideChannel, Self.Channel, Channels, Self.ChannelIndex);
+  Self.BindSelect('SelectSlideInput', Self.InputIndex, Inputs);
+  Self.BindSelect('SelectSlideChannel', Self.ChannelIndex, Channels);
 end;
 
 procedure TScreenOptionsMicrophones.OnShow;
@@ -669,7 +649,7 @@ begin
       SourceVolume := URecord.AudioInputProcessor.DeviceList[Self.PreviewDeviceIndex].GetVolume();
     end;
 
-    SelectSlide := Self.SelectsS[Self.Input];
+    SelectSlide := Self.SelectByName('SelectSlideInput');
     BarYOffset := SelectSlide.TextureSBG.Y + SelectSlide.TextureSBG.H + BarUpperSpacing;
     DrawVolume(SelectSlide.TextureSBG.X, BarYOffset, SelectSlide.TextureSBG.W, BarHeight);
 
@@ -681,7 +661,7 @@ begin
     State.GD := 0.2 * State.G;
     State.BD := 0.2 * State.B;
 
-    SelectSlide := Self.SelectsS[Self.Channel];
+    SelectSlide := Self.SelectByName('SelectSlideChannel');
     BarYOffset := SelectSlide.TextureSBG.Y + SelectSlide.TextureSBG.H + BarUpperSpacing;
     DrawVUMeter(State, SelectSlide.TextureSBG.X, BarYOffset, SelectSlide.TextureSBG.W, BarHeight);
     DrawPitch(State, SelectSlide.TextureSBG.X, BarYOffset + BarHeight, SelectSlide.TextureSBG.W, BarHeight);

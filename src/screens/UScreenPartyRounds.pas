@@ -39,16 +39,12 @@ uses
   UMusic,
   UFiles,
   SysUtils,
-  ULog,
-  UThemes;
+  ULog;
 
 type
   TScreenPartyRounds = class(TMenu)
     private
       Actual: integer;
-
-      SelectRoundCount: cardinal;
-      SelectRound: array [0..6] of cardinal;
 
       RoundCount: integer;
       Round: array [0..6] of integer;
@@ -58,6 +54,7 @@ type
       IModeIDs: array of integer;
 
       procedure UpdateInterface;
+      procedure ScrollRounds(Increase: integer);
       procedure StartParty;
     public
       constructor Create; override;
@@ -65,7 +62,6 @@ type
       procedure OnShow; override;
       procedure InteractNext; override;
       procedure InteractPrev; override;
-      procedure SetAnimationProgress(Progress: real); override;
   end;
 
 implementation
@@ -80,61 +76,43 @@ uses
   USong,
   UPlaylist,
   USongs,
-  UUnicodeUtils, UMenuSelectSlide;
+  UUnicodeUtils;
 
-procedure TScreenPartyRounds.InteractNext;
+{ Change the first round shown in the slides }
+procedure TScreenPartyRounds.ScrollRounds(Increase: integer);
 var
   I: integer;
 begin
-
-  if (Interaction = high(Theme.PartyRounds.SelectRound) + 1) and (Actual + high(Theme.PartyRounds.SelectRound) <= RoundCount) then
+  Actual := Actual + Increase;
+  for I := 0 to High(Round) do
   begin
-    Actual := Actual + 1;
+    Self.SelectByName('SelectRound'+IntToStr(I + 1)).Text.Text := Format(Language.Translate('PARTY_SELECTMODE'), [(Actual + I + 1)]);
+    Self.SelectByName('SelectRound'+IntToStr(I + 1)).SetSelectOpt(RoundMode[Actual + I]);
+  end;
+end;
 
-    // update slides
-    for I := 0 to high(Theme.PartyRounds.SelectRound) do
-    begin
-      SelectsS[SelectRound[I]].Text.Text := Format(Language.Translate('PARTY_SELECTMODE'), [(Actual + I + 1)]);
-      SelectsS[SelectRound[I]].SetSelectOpt(RoundMode[Actual + I]);
-    end;
-
-  end
+procedure TScreenPartyRounds.InteractNext;
+begin
+  if Self.IsSelected('SelectRound'+IntToStr(Length(Round))) and (Actual + High(Round) <= RoundCount) then
+    Self.ScrollRounds(1)
   else
     inherited InteractNext;
-
 end;
 
 procedure TScreenPartyRounds.InteractPrev;
-var
-  I: integer;
 begin
-
-  if (Interaction = 1) and (Actual > 0) then
-  begin
-    Actual := Actual - 1;
-
-    // update slides
-    for I := 0 to high(Theme.PartyRounds.SelectRound) do
-    begin
-      SelectsS[SelectRound[I]].Text.Text := Format(Language.Translate('PARTY_SELECTMODE'), [(Actual + I + 1)]);
-      SelectsS[SelectRound[I]].SetSelectOpt(RoundMode[Actual + I]);
-    end;
-
-  end
+  if Self.IsSelected('SelectRound1') and (Actual > 0) then
+    Self.ScrollRounds(-1)
   else
     inherited InteractPrev;
-
 end;
 
 procedure TScreenPartyRounds.UpdateInterface;
-  var
-    I: integer;
-    ActualRounds: integer;
+var
+  I: integer;
 begin
-  ActualRounds := RoundCount + 2;
-
-  for I := 0 to High(SelectRound) do
-    SelectsS[SelectRound[I]].Visible := (I < ActualRounds);
+  for I := 0 to High(Round) do
+    Self.SelectByName('SelectRound'+IntToStr(I + 1)).Visible := I < RoundCount + 2;
 end;
 
 procedure TScreenPartyRounds.StartParty;
@@ -160,6 +138,8 @@ begin
 end;
 
 function TScreenPartyRounds.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean;
+var
+  I: integer;
 begin
   Result := true;
   if (PressedDown) then
@@ -180,25 +160,14 @@ begin
       // functions like this one, called so many times
       SDLK_DOWN:    InteractNext;
       SDLK_UP:      InteractPrev;
-      SDLK_RIGHT:
+      SDLK_LEFT, SDLK_RIGHT:
         begin
-          AudioPlayback.PlaySound(SoundLib.Option);
-          InteractInc;
-
-          if Interaction = 0 then
+          Self.ChangeSelect(PressedKey = SDLK_RIGHT);
+          if Self.IsSelected('SelectRoundCount') then
             UpdateInterface
           else
-            RoundMode[Actual + Interaction - 1] := Round[Interaction - 1];
-        end;
-      SDLK_LEFT:
-        begin
-          AudioPlayback.PlaySound(SoundLib.Option);
-          InteractDec;
-
-          if Interaction = 0 then
-            UpdateInterface
-          else
-            RoundMode[Actual + Interaction - 1] := Round[Interaction - 1];
+            for I := 0 to High(Round) do
+              RoundMode[Actual + I] := Round[I];
         end;
     end;
   end;
@@ -215,28 +184,12 @@ begin
   for I := 0 to 97 do
     IRoundCount[I] := IntToStr(I + 2);
 
-  //Load Screen From Theme
-  LoadFromTheme(Theme.PartyRounds);
+  Self.LoadScreen('PartyRounds');
+  Self.BindSelect('SelectRoundCount', RoundCount, IRoundCount);
+  for I := 0 to High(Round) do
+    Self.BindSelect('SelectRound'+IntToStr(I + 1), Round[I], ['---']);
 
-  Theme.PartyRounds.SelectRoundCount.oneItemOnly := true;
-  Theme.PartyRounds.SelectRoundCount.showArrows := true;
-  SelectRoundCount := AddSelectSlide(Theme.PartyRounds.SelectRoundCount, RoundCount, IRoundCount);
-
-  SetLength(IModeNames, 1);
-  IModeNames[0] := '---';
-  for I := 0 to high(Theme.PartyRounds.SelectRound) do
-  begin
-    Theme.PartyRounds.SelectRound[I].oneItemOnly := true;
-    Theme.PartyRounds.SelectRound[I].showArrows := true;
-    SelectRound[I] := AddSelectSlide(Theme.PartyRounds.SelectRound[I], Round[I], IModeNames);
-    SelectsS[SelectRound[I]].Text.Text := Format(Language.Translate('PARTY_SELECTMODE'), [(I + 1)]);
-  end;
-
-  for I := 0 to High(RoundMode) do
-    RoundMode[I] := 0;
-
-  Interaction := 0;
-  Actual := 0;
+  Self.ScrollRounds(-Actual); //to the first one
 end;
 
 procedure TScreenPartyRounds.OnShow;
@@ -250,8 +203,6 @@ begin
   // check if there are loaded modes
   if Party.ModesAvailable then
   begin
-    UpdateInterface;
-
     ModeList := Party.GetAvailableModes;
     SetLength(IModeNames, Length(ModeList));
     SetLength(IModeIds, Length(ModeList));
@@ -276,8 +227,10 @@ begin
       IModeIds[I]   := ModeList[I].Index;
     end;
 
-    for I := 0 to High(SelectRound) do
-      UpdateSelectSlideOptions(Theme.PartyRounds.SelectRound[I] , SelectRound[I], IModeNames, Round[I]);
+    for I := 0 to High(Round) do
+      Self.BindSelect('SelectRound'+IntToStr(I + 1), Round[I], IModeNames);
+
+    UpdateInterface;
   end
   else
   begin
@@ -286,12 +239,6 @@ begin
     Party.Clear;
     Display.AbortScreenChange;
   end;
-end;
-
-procedure TScreenPartyRounds.SetAnimationProgress(Progress: real);
-begin
-  {for I := 0 to 6 do
-    SelectS[I].Texture.ScaleW := Progress;}
 end;
 
 end.

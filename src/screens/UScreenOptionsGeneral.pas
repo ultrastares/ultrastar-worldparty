@@ -70,25 +70,15 @@ begin
       SDLK_BACKSPACE :
           Self.ReloadScreens();
       SDLK_RETURN:
-          if Self.SelInteraction = 8 then
+          if Self.IsSelected('ButtonExit') then
             Self.ReloadScreens();
       SDLK_DOWN:
         InteractNext;
       SDLK_UP :
         InteractPrev;
       SDLK_LEFT, SDLK_RIGHT:
-        begin
-          if (Self.SelInteraction >= 0) and (Self.SelInteraction <= 7) then
-          begin
-            AudioPlayback.PlaySound(SoundLib.Option);
-            if PressedKey = SDLK_RIGHT then
-              Self.InteractInc()
-            else
-              Self.InteractDec()
-          end;
-          if Self.SelInteraction = 0 then
-            Self.ReloadScreen();
-        end;
+        if Self.ChangeSelect(PressedKey = SDLK_RIGHT) and Self.IsSelected('SelectSlideLanguage') then
+          Self.ReloadScreen();
     end;
   end;
 end;
@@ -97,24 +87,15 @@ constructor TScreenOptionsGeneral.Create;
 begin
   inherited Create;
 
-  Self.LoadFromTheme(UThemes.Theme.OptionsGeneral);
-  Self.AddSelectSlide(UThemes.Theme.OptionsGeneral.SelectLanguage, UIni.Ini.Language, UIni.ILanguage);
-  Self.AddSelectSlide(UThemes.Theme.OptionsGeneral.SelectSongMenu, UIni.Ini.SongMenu, UIni.ISongMenuMode, 'OPTION_VALUE_');
-  Self.AddSelectSlide(UThemes.Theme.OptionsGeneral.SelectDuets, UIni.Ini.ShowDuets, UIni.IShowDuets, 'OPTION_VALUE_');
-  Self.AddSelectSlide(UThemes.Theme.OptionsGeneral.SelectTabs, UIni.Ini.Tabs, UIni.Switch, 'OPTION_VALUE_');
-  Self.AddSelectSlide(UThemes.Theme.OptionsGeneral.SelectSorting, UIni.Ini.Sorting, UIni.Ini.GetSortingNames());
-  Self.AddSelectSlide(UThemes.Theme.OptionsGeneral.SelectShowScores, UIni.Ini.ShowScores, UIni.IShowScores, 'OPTION_VALUE_');
-  Self.AddSelectSlide(UThemes.Theme.OptionsGeneral.SelectSingScores, UIni.Ini.SingScores, UIni.Switch, 'OPTION_VALUE_');
-  Self.AddSelectSlide(UThemes.Theme.OptionsGeneral.SelectFindUnsetMedley, UIni.Ini.FindUnsetMedley, UIni.Switch, 'OPTION_VALUE_');
-  Self.AddButton(UThemes.Theme.OptionsGeneral.ButtonExit);
-  Self.AddText(UThemes.Theme.OptionsGeneral.LanguageDesc);
-  Self.AddText(UThemes.Theme.OptionsGeneral.SongMenuDesc);
-  Self.AddText(UThemes.Theme.OptionsGeneral.DuetsDesc);
-  Self.AddText(UThemes.Theme.OptionsGeneral.TabsDesc);
-  Self.AddText(UThemes.Theme.OptionsGeneral.SortingDesc);
-  Self.AddText(UThemes.Theme.OptionsGeneral.ShowScoresDesc);
-  Self.AddText(UThemes.Theme.OptionsGeneral.SingScoresDesc);
-  Self.AddText(UThemes.Theme.OptionsGeneral.MedleyCDesc);
+  Self.LoadScreen('OptionsGeneral');
+  Self.BindSelect('SelectSlideLanguage', UIni.Ini.Language, UIni.ILanguage);
+  Self.BindSelect('SelectSongMenu', UIni.Ini.SongMenu, UIni.ISongMenuMode, 'OPTION_VALUE_');
+  Self.BindSelect('SelectDuets', UIni.Ini.ShowDuets, UIni.IShowDuets, 'OPTION_VALUE_');
+  Self.BindSelect('SelectTabs', UIni.Ini.Tabs, UIni.Switch, 'OPTION_VALUE_');
+  Self.BindSelect('SelectSlideSorting', UIni.Ini.Sorting, UIni.Ini.GetSortingNames());
+  Self.BindSelect('SelectShowScores', UIni.Ini.ShowScores, UIni.IShowScores, 'OPTION_VALUE_');
+  Self.BindSelect('SelectSingScores', UIni.Ini.SingScores, UIni.Switch, 'OPTION_VALUE_');
+  Self.BindSelect('SelectFindUnsetMedley', UIni.Ini.FindUnsetMedley, UIni.Switch, 'OPTION_VALUE_');
 end;
 
 procedure TScreenOptionsGeneral.OnShow;
@@ -157,24 +138,6 @@ end;
 procedure TScreenOptionsGeneral.ReloadScreen();
 begin
   ULanguage.Language.ChangeLanguage(ILanguage[UIni.Ini.Language]);
-  UThemes.Theme.OptionsGeneral.SelectLanguage.Text := ULanguage.Language.Translate('SING_OPTIONS_GENERAL_LANGUAGE');
-  UThemes.Theme.OptionsGeneral.SelectSongMenu.Text := ULanguage.Language.Translate('SING_OPTIONS_GENERAL_SONGMENU');
-  UThemes.Theme.OptionsGeneral.SelectDuets.Text := ULanguage.Language.Translate('SING_OPTIONS_GENERAL_DUETS');
-  UThemes.Theme.OptionsGeneral.SelectTabs.Text := ULanguage.Language.Translate('SING_OPTIONS_GENERAL_TABS');
-  UThemes.Theme.OptionsGeneral.SelectSorting.Text := ULanguage.Language.Translate('SING_OPTIONS_GENERAL_SORTING');
-  UThemes.Theme.OptionsGeneral.SelectShowScores.Text := ULanguage.Language.Translate('SING_OPTIONS_GENERAL_SHOWSCORES');
-  UThemes.Theme.OptionsGeneral.SelectSingScores.Text := ULanguage.Language.Translate('SING_OPTIONS_GENERAL_SINGSCORES');
-  UThemes.Theme.OptionsGeneral.SelectFindUnsetMedley.Text := ULanguage.Language.Translate('C_MEDLEYC');
-  UThemes.Theme.OptionsGeneral.ButtonExit.Text[0].Text := ULanguage.Language.Translate('C_BACK');
-
-  UThemes.Theme.OptionsGeneral.LanguageDesc.Text := ULanguage.Language.Translate('SING_OPTIONS_GENERAL_LANGUAGE_DESC');
-  UThemes.Theme.OptionsGeneral.SongMenuDesc.Text := ULanguage.Language.Translate('SING_OPTIONS_GENERAL_SONGMENU_DESC');
-  UThemes.Theme.OptionsGeneral.DuetsDesc.Text := ULanguage.Language.Translate('SING_OPTIONS_GENERAL_DUETS_DESC');
-  UThemes.Theme.OptionsGeneral.TabsDesc.Text := ULanguage.Language.Translate('SING_OPTIONS_GENERAL_TABS_DESC');
-  UThemes.Theme.OptionsGeneral.SortingDesc.Text := ULanguage.Language.Translate('SING_OPTIONS_GENERAL_SORTING_DESC');
-  UThemes.Theme.OptionsGeneral.ShowScoresDesc.Text := ULanguage.Language.Translate('SING_OPTIONS_GENERAL_SHOWSCORES_DESC');
-  UThemes.Theme.OptionsGeneral.SingScoresDesc.Text := ULanguage.Language.Translate('SING_OPTIONS_GENERAL_SINGSCORES_DESC');
-  UThemes.Theme.OptionsGeneral.MedleyCDesc.Text := ULanguage.Language.Translate('SING_OPTIONS_GENERAL_MEDLEYC_DESC');
   FreeAndNil(UGraphic.ScreenOptionsGeneral);
   UGraphic.ScreenOptionsGeneral := TScreenOptionsGeneral.Create();
   UGraphic.ScreenOptionsGeneral.Background.OnShow();

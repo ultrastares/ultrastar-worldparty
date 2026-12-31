@@ -32,21 +32,19 @@ interface
 
 uses
   UMusic,
+  UMusicAutoGain,
   UTime,
   UPath,
   Classes,
   SysUtils;
 
 type
-  FReplayGain = class of TReplayGain;
-
   TAudioPlaybackBase = class(TInterfacedObject, IAudioPlayback)
     protected
 
       OutputDeviceList: TAudioOutputDeviceList;
       MusicStream: TAudioPlaybackStream;
-
-      IReplayGain: FReplayGain;
+      AutoGain: TMusicAutoGain;
 
       function CreatePlaybackStream(): TAudioPlaybackStream; virtual; abstract;
       procedure ClearOutputDeviceList();
@@ -146,7 +144,7 @@ end;
 
 function TAudioPlaybackBase.FinalizePlayback: boolean;
 begin
-  FreeAndNil(MusicStream);
+  Self.Close();
   ClearOutputDeviceList();
   Result := true;
 end;
@@ -154,7 +152,7 @@ end;
 function TAudioPlaybackBase.Open(const Filename: IPath): boolean;
 begin
   // free old MusicStream
-  MusicStream.Free;
+  Self.Close();
 
   MusicStream := OpenStream(Filename);
   if not assigned(MusicStream) then
@@ -164,7 +162,11 @@ begin
   end;
 
   if doVoiceRemoval then MusicStream.AddSoundEffect(TVoiceRemoval.Create());
-  if assigned(IReplayGain) and IReplayGain.CanEnable then MusicStream.AddSoundFX(IReplayGain.Create());
+  if TMusicAutoGain.CanEnable(MusicStream.GetAudioFormatInfo()) then
+  begin
+    Self.AutoGain := TMusicAutoGain.Create(MusicStream.GetAudioFormatInfo());
+    MusicStream.AddSoundEffect(Self.AutoGain);
+  end;
 
   Result := true;
 end;
@@ -172,6 +174,7 @@ end;
 procedure TAudioPlaybackBase.Close;
 begin
   FreeAndNil(MusicStream);
+  FreeAndNil(Self.AutoGain); //after the stream, that uses it until it is closed
 end;
 
 function TAudioPlaybackBase.OpenDecodeStream(const Filename: IPath): TAudioDecodeStream;

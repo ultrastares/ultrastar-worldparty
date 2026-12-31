@@ -55,6 +55,7 @@ type
       function GetPlayers(): TAvatarPlayerTextures;
       function GetPlayersNo(): TAvatarPlayerTextures;
       procedure LoadConfig(Party: boolean = false);
+      procedure LoadPlayersNo();
   end;
 
 function GetAvatarsList(): TAvatarList;
@@ -114,13 +115,34 @@ begin
       Inc(I);
     end;
   end;
+  Self.LoadPlayersNo();
+  Self.LoadConfig();
+end;
+
+{ Load the textures of the players without avatar from the current skin and replace them in the players that are using them }
+procedure TAvatarList.LoadPlayersNo();
+var
+  I: integer;
+  Previous: TTexture;
+begin
   for I := 1 to UIni.IMaxPlayerCount do
   begin
+    Previous := Self.AvatarPlayerNoTextures[I];
     Self.AvatarPlayerNoTextures[I] := UTexture.Texture.LoadTexture(USkins.Skin.GetTextureFileName('NoAvatar_P' + IntToStr(I)), TEXTURE_TYPE_TRANSPARENT, $FFFFFF);
     Self.AvatarPlayerNoTextures[I].Shared := true;
+    if Self.AvatarPlayerTextures[I].TexNum = Previous.TexNum then
+    begin
+      Previous.ColR := Self.AvatarPlayerTextures[I].ColR;
+      Previous.ColG := Self.AvatarPlayerTextures[I].ColG;
+      Previous.ColB := Self.AvatarPlayerTextures[I].ColB;
+      Self.AvatarPlayerTextures[I] := Self.AvatarPlayerNoTextures[I];
+      Self.AvatarPlayerTextures[I].ColR := Previous.ColR;
+      Self.AvatarPlayerTextures[I].ColG := Previous.ColG;
+      Self.AvatarPlayerTextures[I].ColB := Previous.ColB;
+    end;
+    Previous.Shared := false; //to be able to delete it
+    UTexture.Texture.UnLoadTexture(Previous);
   end;
-
-  Self.LoadConfig();
 end;
 
 function TAvatarList.GetAvatars(): TFPList;

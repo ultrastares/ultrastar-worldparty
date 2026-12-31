@@ -44,6 +44,20 @@ uses
 type
   TVisArr = array of integer;
 
+  { Function keys shown next to the search box, in their own menu because the buttons of the screen are the songs }
+  TSongShortcuts = class(TMenu)
+    private
+      Page: integer; //group that is visible
+      Pages: integer; //number of groups
+      Time: real; //seconds that the current group has been visible
+      procedure AddShortcut(const Key: cardinal; const TextId: string);
+    public
+      Keys: array of cardinal; //key of each button
+      constructor Create; override;
+      function Draw: boolean; override;
+      procedure SetPositions(const NormalMode, FreeListMode: boolean);
+  end;
+
   TScreenSong = class(TMenu)
     private
       DefaultCover: TTexture;
@@ -51,6 +65,7 @@ type
       PreviewOpened: Integer; //interaction of the song that is loaded for preview music -1 if nothing is opened
       IsScrolling: boolean; //true if song flow is about to move
       CurrentVideo: IVideo;
+      PreviewTime: real; //smoothed position of the preview music, used to draw the video
       MinLine: integer; //current chessboard line
       LastMinLine: integer; //used on list mode
       ListFirstVisibleSongIndex: integer;
@@ -62,6 +77,7 @@ type
       TextYear: integer;
       TextCreator: integer;
       TextFixer: integer;
+      Shortcuts: TSongShortcuts;
       procedure ColorDuetNameSingers;
       procedure EnableSearch(const Enable: boolean);
       procedure LoadCover(const I: integer);
@@ -194,6 +210,7 @@ type
       procedure SetSubselection(Id: UTF8String = ''; Filter: TSongFilter = sfAll); overload;
       procedure SkipTo(Target: cardinal; Force: boolean = false);
       procedure Refresh(Sort: integer; Categories: boolean; Duets: integer = 0);
+      procedure SetScores();
       function FreeListMode: boolean;
       procedure SelectRandomSong(RandomCategory: boolean = false);
       procedure ColorizeJokers;
@@ -202,7 +219,8 @@ type
 
       //procedures for Menu
       procedure StartSong;
-      procedure SelectPlayers;
+      procedure SelectPlayers(ReturnToSongs: boolean = false);
+      procedure StartQueuedSong(const Song: USong.TSong);
       //Medley
       procedure StartMedley(NumSongs: integer; MinSource: TMedleySource);
       function  getVisibleMedleyArr(MinSource: TMedleySource): TVisArr;
@@ -217,7 +235,7 @@ uses
   sdl2,
   SysUtils,
   StrUtils,
-  UAudioPlaybackBase,
+  TextGL,
   UDataBase,
   UDllManager,
   UGraphic,
@@ -225,6 +243,7 @@ uses
   ULog,
   UMain,
   UMenuButton,
+  UMenuText,
   UNote,
   UPath,
   UPlaylist,
@@ -242,6 +261,133 @@ const
   MAX_TIME = 30;
   MAX_MESSAGE = 3;
   MAX_TIME_MOUSE_SELECT = 800;
+
+constructor TSongShortcuts.Create();
+begin
+  inherited Create;
+
+  Self.AddShortcut(SDLK_F2, 'C_SWAP_DUET_VOICES');
+  Self.AddShortcut(SDLK_F4, 'C_RANDOM_SONG');
+  Self.AddShortcut(SDLK_F5, 'C_RELOAD_SONGS');
+  Self.AddShortcut(SDLK_F6, 'C_REFRESH_SCORES');
+  Self.AddShortcut(SDLK_F7, 'C_SORT_SONGS');
+  Self.AddShortcut(SDLK_F8, 'SONG_MENU_NAME_PLAYLIST_LOAD');
+  Self.AddShortcut(SDLK_F9, 'OPTION_VALUE_SELECT_PLAYERS');
+  Self.AddShortcut(SDLK_F10, 'SING_SONG_SELECTION_MENU');
+end;
+
+{ Add a button with the name of the key and its description, both with the style of the theme }
+procedure TSongShortcuts.AddShortcut(const Key: cardinal; const TextId: string);
+var
+  ThemeButton: TThemeButton;
+begin
+  ThemeButton := Default(TThemeButton);
+  SetLength(ThemeButton.Text, 2);
+  ThemeButton.Text[0] := UThemes.Theme.Song.TextShortcutsKey;
+  ThemeButton.Text[0].Text := SDL_GetKeyName(Key);
+  ThemeButton.Text[1] := UThemes.Theme.Song.TextShortcuts;
+  ThemeButton.Text[1].Text := ULanguage.Language.Translate(TextId);
+  Self.AddButton(ThemeButton);
+  SetLength(Self.Keys, Length(Self.Button));
+  Self.Keys[High(Self.Keys)] := Key;
+end;
+
+{ Show the current group of function keys and change it every 10 seconds, except with the mouse over them or with the menu opened }
+function TSongShortcuts.Draw: boolean;
+var
+  I: integer;
+  Alpha: real;
+begin
+  Alpha := 1;
+  if Self.Pages > 1 then
+  begin
+    if (Self.Interaction <> -1) or UGraphic.ScreenSongMenu.Visible then
+      Self.Time := EnsureRange(Self.Time, 0.3, 9.7) //without fade
+    else
+      Self.Time += UTime.TimeSkip;
+
+    if Self.Time >= 10 then
+    begin
+      Self.Time := 0;
+      Self.Page := (Self.Page + 1) mod Self.Pages;
+    end;
+    Alpha := Min(1, Min(Self.Time, 10 - Self.Time) / 0.3); //fade at the start and at the end
+  end;
+
+  for I := 0 to High(Self.Button) do
+  begin
+    Self.Button[I].Visible := Self.Button[I].Selectable and ((Self.Pages = 1) or (I div 4 = Self.Page)); //only with all keys there are more groups
+    Self.Button[I].Text[0].Alpha := Alpha;
+    Self.Button[I].Text[1].Alpha := Alpha;
+  end;
+  Result := Self.DrawFG();
+end;
+
+{ Place the keys available in the current mode in groups of two rows and two columns. With space at both sides of the search box there is one at each side, otherwise all are at the right }
+procedure TSongShortcuts.SetPositions(const NormalMode, FreeListMode: boolean);
+var
+  Count, I: integer;
+  BothSides: boolean;
+  Columns: array[0..1] of real; //widths
+  Scale: real;
+  Shortcut: TButton;
+  Element: TText;
+begin
+  TextGL.SetFontStyle(UThemes.Theme.Song.TextShortcuts.Font);
+  TextGL.SetFontSize(UThemes.Theme.Song.TextShortcuts.Size);
+  TextGL.SetFontItalic(false);
+  Count := 0;
+  Columns[0] := 0;
+  Columns[1] := 0;
+  for I := 0 to High(Self.Button) do
+  begin
+    case Self.Keys[I] of
+      SDLK_F10:
+        Self.Button[I].Selectable := true;
+      SDLK_F4, SDLK_F5, SDLK_F6:
+        Self.Button[I].Selectable := FreeListMode;
+      else
+        Self.Button[I].Selectable := NormalMode;
+    end;
+    if Self.Button[I].Selectable then
+    begin
+      Columns[Count mod 4 div 2] := Max(Columns[Count mod 4 div 2], TextGL.glTextWidth(Self.Button[I].Text[0].Text + ' ' + Self.Button[I].Text[1].Text));
+      Inc(Count);
+    end;
+  end;
+  BothSides := NormalMode and (UThemes.Theme.Song.TextShortcutsLeft.W > 0); //the other modes have few keys
+  Scale := Min(1, UThemes.Theme.Song.TextShortcuts.W / (Columns[0] + 14 + Columns[1])); //reduce long translations
+  Self.Pages := IfThen(BothSides, 1, Ceil(Count / 4));
+  Self.Page := 0;
+  Self.Time := 0;
+  Self.Interaction := -1; //none selected until the mouse is over one
+
+  TextGL.SetFontSize(UThemes.Theme.Song.TextShortcuts.Size * Scale);
+  Count := 0;
+  for Shortcut in Self.Button do
+    if Shortcut.Selectable then
+    begin
+      if BothSides and (Count < 4) then //the first four at the left of the search box
+        Shortcut.X := UThemes.Theme.Song.TextShortcutsLeft.X + UThemes.Theme.Song.TextShortcutsLeft.W - (Columns[0] + 14 + Columns[1]) * Scale
+      else
+        Shortcut.X := UThemes.Theme.Song.TextShortcuts.X;
+
+      if Count mod 4 > 1 then //second column
+        Shortcut.X := Shortcut.X + (Columns[0] + 14) * Scale;
+
+      Shortcut.Y := UThemes.Theme.Song.TextShortcuts.Y + (Count mod 2) * UThemes.Theme.Song.TextShortcuts.Size;
+      Shortcut.W := Columns[Count mod 4 div 2] * Scale;
+      Shortcut.H := UThemes.Theme.Song.TextShortcuts.Size;
+      for Element in Shortcut.Text do //they don't move with the button
+      begin
+        Element.X := Shortcut.X;
+        Element.Y := Shortcut.Y;
+        Element.Size := UThemes.Theme.Song.TextShortcuts.Size * Scale;
+      end;
+      Shortcut.Text[1].MoveX := TextGL.glTextWidth(Shortcut.Text[0].Text + ' '); //just after the key
+      Inc(Count);
+    end;
+end;
 
 // ***** Public methods ****** //
 function TScreenSong.FreeListMode: boolean;
@@ -501,11 +647,15 @@ begin
       SDLK_F6: //online update songs
         if (not Usongs.CatSongs.Song[Self.Interaction].Main) and Self.FreeListMode() then
           UGraphic.ScreenPopupScoreDownload.ShowPopup(0, IfThen(SDL_GetModState and KMOD_CTRL <> 0, 1, 0), 0);
-      SDLK_F7: //voice removal
-        begin
-          UAudioPlaybackBase.ToggleVoiceRemoval();
-          Self.StartPreview();
-        end;
+      SDLK_F7: //show sorting menu
+        if Self.Mode = smNormal then
+          UGraphic.ScreenSongMenu.MenuShow(UScreenSongMenu.SM_Sorting);
+      SDLK_F8: //show menu to open a playlist
+        if Self.Mode = smNormal then
+          UGraphic.ScreenSongMenu.MenuShow(UScreenSongMenu.SM_Playlist_Load);
+      SDLK_F9: //select players and return
+        if Self.Mode = smNormal then
+          Self.SelectPlayers(true);
       SDLK_F10: //show menu
         begin
           I := -1;
@@ -557,6 +707,8 @@ begin
             Self.ParseInput(SDLK_RETURN, 0, true)
           else if Self.InRegion(X, Y, Self.Statics[Self.SearchIcon].GetMouseOverArea()) then
             Self.EnableSearch(true)
+          else if Self.Shortcuts.InteractAt(X, Y) <> -1 then
+            Self.ParseInput(Self.Shortcuts.Keys[Self.Shortcuts.InteractAt(X, Y)], 0, true)
           else
           begin
             if Self.Mode = smPartyChallenge then
@@ -623,6 +775,7 @@ begin
       1,
       UThemes.Theme.Song.SearchIcon.Alpha
     );
+    Self.Shortcuts.Interaction := Self.Shortcuts.InteractAt(X, Y);
     B := Round(Self.SongTarget);
     case UIni.TSongMenuMode(UIni.Ini.SongMenu) of
       smList, smCompactList:
@@ -655,6 +808,7 @@ end;
 
 destructor TScreenSong.Destroy();
 begin
+  Self.Shortcuts.Free();
   Self.DefaultCover.Shared := false; //only the original is unloaded, not the copies of the buttons
   UTexture.Texture.UnLoadTexture(Self.DefaultCover);
   inherited;
@@ -680,6 +834,10 @@ begin
   Self.TextYear := Self.AddText(UThemes.Theme.Song.TextYear);
   Self.TextCreator := Self.AddText(UThemes.Theme.Song.TextCreator);
   Self.TextFixer := Self.AddText(UThemes.Theme.Song.TextFixer);
+  SetLength(Self.StaticNonParty, Length(UThemes.Theme.Song.StaticNonParty)); //before icons because it's the info panel in list modes and must be drawn behind them
+  for I := 0 to High(UThemes.Theme.Song.StaticNonParty) do
+    Self.StaticNonParty[I] := Self.AddStatic(UThemes.Theme.Song.StaticNonParty[I]);
+
   Self.CalcMedleyIcon := Self.AddStatic(UThemes.Theme.Song.CalculatedMedleyIcon);
   Self.DuetIcon := Self.AddStatic(UThemes.Theme.Song.DuetIcon);
   Self.MedleyIcon := Self.AddStatic(UThemes.Theme.Song.MedleyIcon);
@@ -691,6 +849,9 @@ begin
   Self.SearchIcon := Self.AddStatic(UThemes.Theme.Song.SearchIcon);
   Self.SearchTextPlaceholder := Self.AddText(UThemes.Theme.Song.SearchTextPlaceholder);
   Self.SearchText := Self.AddText(UThemes.Theme.Song.SearchText);
+
+  if not Assigned(Self.Shortcuts) then //on reload it's already updated as the rest of the menus
+    Self.Shortcuts := TSongShortcuts.Create();
 
   //Show Scores
   Self.TextMyScores := Self.AddText(UThemes.Theme.Song.TextMyScores);
@@ -725,10 +886,6 @@ begin
   SetLength(TextParty, Length(Theme.Song.TextParty));
   for i := 0 to High(Theme.Song.TextParty) do
     TextParty[i] := AddText(Theme.Song.TextParty[i]);
-
-  SetLength(StaticNonParty, Length(Theme.Song.StaticNonParty));
-  for i := 0 to High(Theme.Song.StaticNonParty) do
-    StaticNonParty[i] := AddStatic(Theme.Song.StaticNonParty[i]);
 
   SetLength(TextNonParty, Length(Theme.Song.TextNonParty));
   for i := 0 to High(Theme.Song.TextNonParty) do
@@ -1424,6 +1581,7 @@ begin
   Self.Statics[Self.SearchIcon].Visible := Visible;
   Self.Text[Self.SearchTextPlaceholder].Visible := Visible;
   Self.Text[Self.SearchText].Visible := Visible;
+  Self.Shortcuts.SetPositions(Self.Mode = smNormal, Self.FreeListMode());
   if Visible then
   begin
     Self.Refresh(UIni.Ini.Sorting, UIni.Ini.Tabs = 1, IfThen(UNote.PlayersPlay > 1, UIni.Ini.ShowDuets, 0));
@@ -1435,6 +1593,9 @@ begin
   end
   else
   begin
+    if Length(Self.Button) = 0 then //only happens after reload the theme in debug mode
+      Self.Refresh(UIni.Ini.Sorting, false);
+
     Self.SelectRandomSong();
     if UIni.Ini.PartyPopup = 1 then
       UGraphic.ScreenSongMenu.MenuShow(SM_Party_Main);
@@ -1476,6 +1637,7 @@ end;
 
 function TScreenSong.Draw: boolean;
 var
+  Difference: real;
   dx:         real;
   dt:         real;
   I:       integer;
@@ -1588,8 +1750,13 @@ begin
 
   if Assigned(CurrentVideo) then
   begin
-    if UGraphic.ScreenAct = 1 then
-      CurrentVideo.GetFrame(USongs.CatSongs.Song[Self.Interaction].VideoGAP + UMusic.AudioPlayback.Position);
+    if UGraphic.ScreenAct = 1 then //the audio position does not advance evenly, so advance with the real time and correct the difference slowly
+    begin
+      Self.PreviewTime += UTime.TimeSkip;
+      Difference := UMusic.AudioPlayback.Position - Self.PreviewTime;
+      Self.PreviewTime += IfThen(Abs(Difference) > 0.25, Difference, Difference * 0.05);
+      CurrentVideo.GetFrame(USongs.CatSongs.Song[Self.Interaction].VideoGAP + Self.PreviewTime);
+    end;
 
     if UThemes.Theme.Song.MainCover.Reflection then
       CurrentVideo.DrawReflection();
@@ -1609,6 +1776,7 @@ begin
   for I := 0 to Length(Text) - 1 do
     Text[I].Draw;
 
+  Self.Shortcuts.Draw();
   Equalizer.Draw;
 
   if UGraphic.ScreenSongMenu.Visible then
@@ -1676,7 +1844,8 @@ begin
           CurrentVideo.SetScreenPosition(X, Y, Self.Button[Self.Interaction].Texture.Z);
           CurrentVideo.SetScreen(UGraphic.ScreenAct);
           CurrentVideo.AspectCorrection := UMusic.acoCrop;
-          CurrentVideo.Position := Song.VideoGAP + UMusic.AudioPlayback.Position;
+          Self.PreviewTime := UMusic.AudioPlayback.Position;
+          CurrentVideo.Position := Song.VideoGAP + Self.PreviewTime;
           CurrentVideo.Play();
         end;
     end;
@@ -1746,14 +1915,50 @@ begin
   FadeTo(@ScreenSing);
 end;
 
-procedure TScreenSong.SelectPlayers;
+{ Open the player selector to sing the selected song or to return to this screen after it }
+procedure TScreenSong.SelectPlayers(ReturnToSongs: boolean = false);
 begin
   USongs.CatSongs.Selected := Self.Interaction;
   Self.StopPreview();
   if not Assigned(UGraphic.ScreenPlayerSelector) then
     UGraphic.ScreenPlayerSelector := TScreenPlayerSelector.Create();
 
+  UGraphic.ScreenPlayerSelector.ReturnScreen := nil;
+  if ReturnToSongs then
+    UGraphic.ScreenPlayerSelector.ReturnScreen := @UGraphic.ScreenSong;
+
   Self.FadeTo(@UGraphic.ScreenPlayerSelector);
+end;
+
+{ Sing a song of the queue and move the list to it, because the scores screen uses the selected song }
+procedure TScreenSong.StartQueuedSong(const Song: USong.TSong);
+var
+  I: integer;
+begin
+  I := High(USongs.CatSongs.Song);
+  while (I >= 0) and (USongs.CatSongs.Song[I] <> Song) do
+    Dec(I);
+
+  if I = -1 then //the song or its duet version is hidden, so show all of them until return to this screen
+  begin
+    Self.Text[Self.SearchText].Text := '';
+    Self.Refresh(UIni.Ini.Sorting, UIni.Ini.Tabs = 1, 2);
+    I := High(USongs.CatSongs.Song);
+    while (I > 0) and (USongs.CatSongs.Song[I] <> Song) do
+      Dec(I);
+  end;
+
+  if not Song.Visible then //leave the current search, playlist or category
+  begin
+    Self.Text[Self.SearchText].Text := '';
+    if UIni.Ini.Tabs = 1 then
+      Self.SetSubselection(Song.OrderNum, sfCategory)
+    else
+      Self.SetSubselection();
+  end;
+
+  Self.SkipTo(USongs.CatSongs.FindVisibleIndex(I), true);
+  Self.StartSong();
 end;
 
 { Set teams jokers colors }
@@ -1868,6 +2073,62 @@ begin
   end;
 end;
 
+{ Set the local and online scores of the selected song }
+procedure TScreenSong.SetScores();
+var
+  Song: USong.TSong;
+  I: integer;
+begin
+  Song := USongs.CatSongs.Song[Self.Interaction];
+  Self.Text[Self.TextWebsite].text := UTF8Decode('UltraStar España'); //FIXME use the constant
+  if //show scores
+    (UIni.Ini.ShowScores > 0)
+    and (Self.Mode = smNormal)
+    and (not Song.isDuet)
+    and (USongs.CatSongs.GetVisibleSongs() <> 0)
+  then
+  begin
+    Self.Text[Self.TextLocalScore1].Text := IntToStr(UDataBase.DataBase.ReadMaxScoreLocal(Song.Artist, Song.Title, 0));
+    Self.Text[Self.TextLocalScore2].Text := IntToStr(UDataBase.DataBase.ReadMaxScoreLocal(Song.Artist, Song.Title, 1));
+    Self.Text[Self.TextLocalScore3].Text := IntToStr(UDataBase.DataBase.ReadMaxScoreLocal(Song.Artist, Song.Title, 2));
+    Self.Text[Self.TextUserLocalScore1].Text := UDataBase.DataBase.ReadUserScoreLocal(Song.Artist, Song.Title, 0);
+    Self.Text[Self.TextUserLocalScore2].Text := UDataBase.DataBase.ReadUserScoreLocal(Song.Artist, Song.Title, 1);
+    Self.Text[Self.TextUserLocalScore3].Text := UDataBase.DataBase.ReadUserScoreLocal(Song.Artist, Song.Title, 2);
+
+    if (High(UDllManager.DLLMan.Websites) >= 0) then
+    begin
+      Self.Text[Self.TextOnlineScore1].Text := IntToStr(UDataBase.DataBase.ReadMaxScore(Song.Artist, Song.Title, UDllManager.DLLMan.Websites[UIni.Ini.ShowWebScore].ID, 0));
+      Self.Text[Self.TextOnlineScore2].Text := IntToStr(UDataBase.DataBase.ReadMaxScore(Song.Artist, Song.Title, UDllManager.DLLMan.Websites[UIni.Ini.ShowWebScore].ID, 1));
+      Self.Text[Self.TextOnlineScore3].Text := IntToStr(UDataBase.DataBase.ReadMaxScore(Song.Artist, Song.Title, UDllManager.DLLMan.Websites[UIni.Ini.ShowWebScore].ID, 2));
+      Self.Text[Self.TextUserOnlineScore1].Text := UDataBase.DataBase.ReadUser_Score(Song.Artist, Song.Title, UDllManager.DLLMan.Websites[UIni.Ini.ShowWebScore].ID, 0);
+      Self.Text[Self.TextUserOnlineScore2].Text := UDataBase.DataBase.ReadUser_Score(Song.Artist, Song.Title, UDllManager.DLLMan.Websites[UIni.Ini.ShowWebScore].ID, 1);
+      Self.Text[Self.TextUserOnlineScore3].Text := UDataBase.DataBase.ReadUser_Score(Song.Artist, Song.Title, UDllManager.DLLMan.Websites[UIni.Ini.ShowWebScore].ID, 2);
+    end;
+    for I := Self.TextLocalScore1 to Self.TextOnlineScore3 do //show a dash on levels without score
+      Self.Text[I].Text := IfThen(Self.Text[I].Text = '0', '-', Self.Text[I].Text);
+
+    //show local score, web score and captions
+    Self.SetRangeVisibilityText(
+      (UIni.Ini.ShowScores = 2)
+      or (Self.Text[Self.TextLocalScore1].Text <> '-')
+      or (Self.Text[Self.TextLocalScore2].Text <> '-')
+      or (Self.Text[Self.TextLocalScore3].Text <> '-'),
+      [Self.TextUserLocalScore1, Self.TextLocalScore3]
+    );
+    Self.Text[Self.TextMyScores].Visible := Self.Text[Self.TextUserLocalScore1].Visible;
+    Self.SetRangeVisibilityText(
+      (UIni.Ini.ShowScores = 2)
+      or ((Self.Text[Self.TextOnlineScore1].Text <> '-') and (Self.Text[Self.TextUserOnlineScore1].Text <> ''))
+      or ((Self.Text[Self.TextOnlineScore2].Text <> '-') and (Self.Text[Self.TextUserOnlineScore2].Text <> ''))
+      or ((Self.Text[Self.TextOnlineScore3].Text <> '-') and (Self.Text[Self.TextUserOnlineScore3].Text <> '')),
+      [Self.TextUserOnlineScore1, Self.TextOnlineScore3]
+    );
+    Self.Text[Self.TextWebsite].Visible := Self.Text[Self.TextUserOnlineScore1].Visible;
+  end
+  else
+    Self.SetRangeVisibilityText(false, [Self.TextMyScores, Self.TextOnlineScore3]);
+end;
+
 { Set info of selected song and the position and visibility of all songs }
 procedure TScreenSong.SetScroll(Force: boolean = false);
 var
@@ -1894,6 +2155,8 @@ begin
   Self.SetRangeVisibilityText(VisibilityNoList, [Self.TextTitle, Self.TextYear]);
   Self.SetRangeVisibility(Visibility and Self.FreeListMode(), [Self.StaticNonParty[0], High(Self.StaticNonParty)], [Self.TextNonParty[0], High(Self.TextNonParty)]); //set legend visibility
   Self.SetRangeVisibility(false, [Self.Static6PlayersDuetSingerP6, Self.Static2PlayersDuetSingerP1], [Self.Text2PlayersDuetSingerP1, Self.Text3PlayersDuetSingerP3]); //hide duets
+  Self.SetRangeVisibilityText(false, [Self.TextMyScores, Self.TextOnlineScore3]); //hide scores, they are shown again below if there is a song
+  Self.Text[Self.TextWebsite].Visible := false;
   for I := 0 to High(Self.StaticsList) do //hide items in smList, too after change from other mode
   begin
     Self.StaticsList[I].Visible := false;
@@ -1986,48 +2249,7 @@ begin
       end;
     end;
 
-    Self.Text[Self.TextWebsite].text := UTF8Decode('UltraStar España'); //FIXME use the constant
-    if (UIni.Ini.ShowScores > 0) and (Self.Mode = smNormal) and (not Song.isDuet) then //show scores
-    begin
-      Self.Text[Self.TextLocalScore1].Text := IntToStr(UDataBase.DataBase.ReadMaxScoreLocal(Song.Artist, Song.Title, 0));
-      Self.Text[Self.TextLocalScore2].Text := IntToStr(UDataBase.DataBase.ReadMaxScoreLocal(Song.Artist, Song.Title, 1));
-      Self.Text[Self.TextLocalScore3].Text := IntToStr(UDataBase.DataBase.ReadMaxScoreLocal(Song.Artist, Song.Title, 2));
-      Self.Text[Self.TextUserLocalScore1].Text := UDataBase.DataBase.ReadUserScoreLocal(Song.Artist, Song.Title, 0);
-      Self.Text[Self.TextUserLocalScore2].Text := UDataBase.DataBase.ReadUserScoreLocal(Song.Artist, Song.Title, 1);
-      Self.Text[Self.TextUserLocalScore3].Text := UDataBase.DataBase.ReadUserScoreLocal(Song.Artist, Song.Title, 2);
-
-      if (High(UDllManager.DLLMan.Websites) >= 0) then
-      begin
-        Self.Text[Self.TextOnlineScore1].Text := IntToStr(UDataBase.DataBase.ReadMaxScore(Song.Artist, Song.Title, DllMan.Websites[UIni.Ini.ShowWebScore].ID, 0));
-        Self.Text[Self.TextOnlineScore2].Text := IntToStr(UDataBase.DataBase.ReadMaxScore(Song.Artist, Song.Title, DllMan.Websites[UIni.Ini.ShowWebScore].ID, 1));
-        Self.Text[Self.TextOnlineScore3].Text := IntToStr(UDataBase.DataBase.ReadMaxScore(Song.Artist, Song.Title, DllMan.Websites[UIni.Ini.ShowWebScore].ID, 2));
-        Self.Text[Self.TextUserOnlineScore1].Text := UDataBase.DataBase.ReadUser_Score(Song.Artist, Song.Title, DllMan.Websites[UIni.Ini.ShowWebScore].ID, 0);
-        Self.Text[Self.TextUserOnlineScore2].Text := UDataBase.DataBase.ReadUser_Score(Song.Artist, Song.Title, DllMan.Websites[UIni.Ini.ShowWebScore].ID, 1);
-        Self.Text[Self.TextUserOnlineScore3].Text := UDataBase.DataBase.ReadUser_Score(Song.Artist, Song.Title, DllMan.Websites[UIni.Ini.ShowWebScore].ID, 2);
-      end;
-      for I := Self.TextLocalScore1 to Self.TextOnlineScore3 do //show a dash on levels without score
-        Self.Text[I].Text := IfThen(Self.Text[I].Text = '0', '-', Self.Text[I].Text);
-
-      //show local score, web score and captions
-      Self.SetRangeVisibilityText(
-        (UIni.Ini.ShowScores = 2)
-        or (Self.Text[Self.TextLocalScore1].Text <> '-')
-        or (Self.Text[Self.TextLocalScore2].Text <> '-')
-        or (Self.Text[Self.TextLocalScore3].Text <> '-'),
-        [Self.TextUserLocalScore1, Self.TextLocalScore3]
-      );
-      Self.Text[Self.TextMyScores].Visible := Self.Text[Self.TextUserLocalScore1].Visible;
-      Self.SetRangeVisibilityText(
-        (UIni.Ini.ShowScores = 2)
-        or ((Self.Text[Self.TextOnlineScore1].Text <> '-') and (Self.Text[Self.TextUserOnlineScore1].Text <> ''))
-        or ((Self.Text[Self.TextOnlineScore2].Text <> '-') and (Self.Text[Self.TextUserOnlineScore2].Text <> ''))
-        or ((Self.Text[Self.TextOnlineScore3].Text <> '-') and (Self.Text[Self.TextUserOnlineScore3].Text <> '')),
-        [Self.TextUserOnlineScore1, Self.TextOnlineScore3]
-      );
-      Self.Text[Self.TextWebsite].Visible := Self.Text[Self.TextUserOnlineScore1].Visible;
-    end
-    else
-      Self.SetRangeVisibilityText(false, [Self.TextMyScores, Self.TextOnlineScore3]);
+    Self.SetScores();
   end;
   case UIni.TSongMenuMode(UIni.Ini.SongMenu) of
     smRoulette: Self.SetRouletteScroll();

@@ -44,20 +44,10 @@ uses
 type
   TScreenPartyTournamentWin = class(TMenu)
     public
-      TextScorePlayer1:    cardinal;
-      TextScorePlayer2:    cardinal;
-
-      TextNamePlayer1:     cardinal;
-      TextNamePlayer2:     cardinal;
-
-      StaticBGPlayer1:     cardinal;
-      StaticBGPlayer2:     cardinal;
-
       constructor Create; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean; override;
       procedure OnShow; override;
       procedure UpdateRounds;
-      procedure SetAnimationProgress(Progress: real); override;
   end;
 
 implementation
@@ -67,6 +57,7 @@ uses
   UMain,
   UPartyTournament,
   ULanguage,
+  UMenuStatic,
   UScreenPartyTournamentRounds,
   UNote,
   ULog,
@@ -85,14 +76,14 @@ begin
         begin
           AudioPlayback.PlaySound(SoundLib.Start);
 
-          if ((StrToInt(Text[TextScorePlayer1].Text) > PartyTournament.Rounds[PartyTournament.Phase] / 2) or (StrToInt(Text[TextScorePlayer2].Text) > PartyTournament.Rounds[PartyTournament.Phase] / 2)) then
+          if ((StrToInt(Self.TextByName('TextScorePlayer1').Text) > PartyTournament.Rounds[PartyTournament.Phase] / 2) or (StrToInt(Self.TextByName('TextScorePlayer2').Text) > PartyTournament.Rounds[PartyTournament.Phase] / 2)) then
           begin
 
             if (PartyTournament.Phase <> 3) then
             begin
               SetLength(PartyTournament.EliminatedPlayers, Length(PartyTournament.EliminatedPlayers) + 1);
 
-              if (StrToInt(Text[TextScorePlayer1].Text) > StrToInt(Text[TextScorePlayer2].Text)) then
+              if (StrToInt(Self.TextByName('TextScorePlayer1').Text) > StrToInt(Self.TextByName('TextScorePlayer2').Text)) then
                 PartyTournament.EliminatedPlayers[High(PartyTournament.EliminatedPlayers)] := PartyTournament.Next.Player2
               else
                 PartyTournament.EliminatedPlayers[High(PartyTournament.EliminatedPlayers)] := PartyTournament.Next.Player1;
@@ -100,7 +91,7 @@ begin
             end
             else
             begin
-              if (StrToInt(Text[TextScorePlayer1].Text) > StrToInt(Text[TextScorePlayer2].Text)) then
+              if (StrToInt(Self.TextByName('TextScorePlayer1').Text) > StrToInt(Self.TextByName('TextScorePlayer2').Text)) then
                 PartyTournament.Winner := PartyTournament.Next.NamePlayer1
               else
                 PartyTournament.Winner := PartyTournament.Next.NamePlayer2;
@@ -131,43 +122,33 @@ constructor TScreenPartyTournamentWin.Create;
 begin
   inherited Create;
 
-  LoadFromTheme(Theme.PartyTournamentWin);
-
-  TextScorePlayer1 := AddText (Theme.PartyTournamentWin.TextScorePlayer1);
-  TextScorePlayer2 := AddText (Theme.PartyTournamentWin.TextScorePlayer2);
-
-  TextNamePlayer1 := AddText (Theme.PartyTournamentWin.TextNamePlayer1);
-  TextNamePlayer2 := AddText (Theme.PartyTournamentWin.TextNamePlayer2);
-
-  StaticBGPlayer1 := AddStatic (Theme.PartyTournamentWin.StaticBGPlayer1);
-  StaticBGPlayer2 := AddStatic (Theme.PartyTournamentWin.StaticBGPlayer2);
+  Self.LoadScreen('PartyTournamentWin');
 end;
 
 procedure TScreenPartyTournamentWin.OnShow;
 var
+  I: integer;
   Col: TRGB;
+  BGPlayer: TStatic;
 begin
   inherited;
 
-  Col := GetPlayerColor(Ini.SingColor[0]);
+  for I := 0 to 1 do
+  begin
+    Col := GetPlayerColor(Ini.SingColor[I]);
+    BGPlayer := Self.StaticByName('StaticBGPlayer'+IntToStr(I + 1));
+    BGPlayer.Texture.ColR := Col.R;
+    BGPlayer.Texture.ColG := Col.G;
+    BGPlayer.Texture.ColB := Col.B;
+  end;
 
-  Statics[StaticBGPlayer1].Texture.ColR := Col.R;
-  Statics[StaticBGPlayer1].Texture.ColG := Col.G;
-  Statics[StaticBGPlayer1].Texture.ColB := Col.B;
-
-  Col := GetPlayerColor(Ini.SingColor[1]);
-
-  Statics[StaticBGPlayer2].Texture.ColR := Col.R;
-  Statics[StaticBGPlayer2].Texture.ColG := Col.G;
-  Statics[StaticBGPlayer2].Texture.ColB := Col.B;
-
-  Text[TextNamePlayer1].Text := PartyTournament.Next.NamePlayer1;
-  Text[TextNamePlayer2].Text := PartyTournament.Next.NamePlayer2;
+  Self.TextByName('TextNamePlayer1').Text := PartyTournament.Next.NamePlayer1;
+  Self.TextByName('TextNamePlayer2').Text := PartyTournament.Next.NamePlayer2;
 
   UpdateRounds;
 
-  Text[TextScorePlayer1].Text := PartyTournament.ResultPlayer[PartyTournament.Phase, PartyTournament.Next.Player1].Text;
-  Text[TextScorePlayer2].Text := PartyTournament.ResultPlayer[PartyTournament.Phase, PartyTournament.Next.Player2].Text;
+  Self.TextByName('TextScorePlayer1').Text := PartyTournament.ResultPlayer[PartyTournament.Phase, PartyTournament.Next.Player1].Text;
+  Self.TextByName('TextScorePlayer2').Text := PartyTournament.ResultPlayer[PartyTournament.Phase, PartyTournament.Next.Player2].Text;
 
 end;
 
@@ -188,16 +169,6 @@ begin
       PartyTournament.ResultPlayer[PartyTournament.Phase, PartyTournament.Next.Player2].Text := IntToStr(StrToInt(PartyTournament.ResultPlayer[PartyTournament.Phase, PartyTournament.Next.Player2].Text) + 1);
   end;
 
-end;
-
-procedure TScreenPartyTournamentWin.SetAnimationProgress(Progress: real);
-begin
-  {if (ScreenSingModi.PlayerInfo.NumPlayers >= 1) then
-    Statics[StaticTeam1].Texture.ScaleW := Progress * ScreenSingModi.PlayerInfo.Playerinfo[0].Score / maxScore;
-  if (ScreenSingModi.PlayerInfo.NumPlayers >= 2) then
-    Statics[StaticTeam2].Texture.ScaleW := Progress * ScreenSingModi.PlayerInfo.Playerinfo[1].Score / maxScore;
-  if (ScreenSingModi.PlayerInfo.NumPlayers >= 3) then
-    Statics[StaticTeam3].Texture.ScaleW := Progress * ScreenSingModi.PlayerInfo.Playerinfo[2].Score / maxScore;}
 end;
 
 end.

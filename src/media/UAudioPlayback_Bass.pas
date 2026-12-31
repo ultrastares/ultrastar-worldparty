@@ -43,12 +43,10 @@ uses
   ULog,
   sdl2,
   BASS,
-  BASS_FX,
   SysUtils;
 
 type
   PHDSP = ^HDSP;
-  PHFX = ^HFX;
 
 type
   TBassPlaybackStream = class(TAudioPlaybackStream)
@@ -85,9 +83,6 @@ type
       procedure AddSoundEffect(Effect: TSoundEffect);    override;
       procedure RemoveSoundEffect(Effect: TSoundEffect); override;
 
-      procedure AddSoundFX(FX: TSoundFX);    override;
-      procedure RemoveSoundFX(FX: TSoundFX); override;
-
       procedure GetFFTData(var Data: TFFTData);           override;
       function  GetPCMData(var Data: TPCMData): Cardinal; override;
 
@@ -123,8 +118,6 @@ type
       function GetLatency(): double; override;
       function CreatePlaybackStream(): TAudioPlaybackStream; override;
     public
-      constructor Create(); override;
-
       function GetName: String; override;
       function InitializePlayback(): boolean; override;
       function FinalizePlayback: boolean; override;
@@ -137,25 +130,8 @@ type
       BassDeviceID: DWORD; // DeviceID used by BASS
   end;
 
-  TReplayGain_Bass = class(TReplayGain)
-    public
-      procedure Init(); override;
-      class function CanEnable(): boolean; override;
-
-      function GetType: DWORD; override;
-      function GetPriority: LongInt; override;
-      function GetName: string; override;
-  end;
-
 var
   BassCore: TAudioCore_Bass;
-
-constructor TAudioPlayback_Bass.Create();
-begin
-  inherited;
-
-  IReplayGain := TReplayGain_Bass;
-end;
 
 { TBassPlaybackStream }
 
@@ -424,11 +400,16 @@ var
 begin
   if assigned(SourceStream) then
   begin
-    BufferPosByte := BASS_ChannelGetData(Handle, nil, BASS_DATA_AVAILABLE);
-    BufferPosSec := BASS_ChannelBytes2Seconds(Handle, BufferPosByte);
-    // decrease the decoding position by the amount buffered (and hence not played)
-    // in the BASS playback stream.
-    Result := SourceStream.Position - BufferPosSec;
+    BASS_ChannelLock(Handle, true); //avoid a buffer update between both reads, it returned a position around 100 ms ahead
+    try
+      BufferPosByte := BASS_ChannelGetData(Handle, nil, BASS_DATA_AVAILABLE);
+      BufferPosSec := BASS_ChannelBytes2Seconds(Handle, BufferPosByte);
+      // decrease the decoding position by the amount buffered (and hence not played)
+      // in the BASS playback stream.
+      Result := SourceStream.Position - BufferPosSec;
+    finally
+      BASS_ChannelLock(Handle, false);
+    end;
   end
   else
   begin
@@ -550,49 +531,6 @@ begin
 
   FreeMem(Effect.EngineData);
   Effect.EngineData := nil;
-end;
-
-procedure TBassPlaybackStream.AddSoundFX(FX: TSoundFX);
-var
-  FXHandle: HFX;
-begin
-  if assigned(FX.engineData) then
-  begin
-    Log.LogError(Concat(FX.GetName, ': ', 'TSoundFX.engineData already set'), 'TBassPlaybackStream.AddSoundFX');
-    Exit;
-  end;
-
-  FXHandle := BASS_ChannelSetFX(Handle, FX.GetType(), FX.GetPriority());
-  if (FXHandle = 0) then
-  begin
-    Log.LogError(Concat(FX.GetName, ': ', BassCore.ErrorGetString()), 'TBassPlaybackStream.AddSoundFX');
-    Exit;
-  end;
-
-  GetMem(FX.EngineData, SizeOf(HFX));
-  PHFX(FX.EngineData)^ := FXHandle;
-
-  FX.Init();
-end;
-
-procedure TBassPlaybackStream.RemoveSoundFX(FX: TSoundFX);
-begin
-  if not assigned(FX.EngineData) then
-  begin
-    Log.LogError(Concat(FX.GetName, ': ', 'TSoundFX.engineData invalid'), 'TBassPlaybackStream.RemoveSoundFX');
-    Exit;
-  end;
-
-  if not BASS_ChannelRemoveFX(Handle, PHFX(FX.EngineData)^) then
-  begin
-    Log.LogError(Concat(FX.GetName, ': ', BassCore.ErrorGetString()), 'TBassPlaybackStream.RemoveSoundFX');
-    Exit;
-  end;
-
-  FX.Removed();
-
-  FreeMem(FX.EngineData);
-  FX.EngineData := nil;
 end;
 
 procedure TBassPlaybackStream.GetFFTData(var Data: TFFTData);
@@ -829,70 +767,6 @@ begin
     Result := Info.latency / 1000
   else
   Result := 0;
-end;
-
-{ TReplayGain }
-
-class function TReplayGain_Bass.CanEnable(): boolean;
-begin
-  Result := (Ini.MusicAutoGain > 0);
-end;
-
-procedure TReplayGain_Bass.Init();
-  var
-    FxGain: BASS_BFX_DAMP;
-    I: integer;
-begin
-
-  if Ini.MusicAutoGain < 0 then Exit;
-  I := IMusicAutoGainVals[Ini.MusicAutoGain];
-  case I of
-    0: // soft preset
-      begin
-        FxGain.fTarget := 0.92; // target volume level [0<......1] linear
-        FxGain.fQuiet := 0.02;  // quiet  volume level [0.......1] linear
-        FxGain.fRate := 0.01;   // amp adjustment rate [0.......1] linear
-        FxGain.fGain := 1.0;    // amplification level [0...1...n] linear
-        FxGain.fDelay := 0.5;  // delay in seconds before increasing level
-        FxGain.lChannel := BASS_BFX_CHANALL;
-      end;
-    1: // medium preset
-      begin
-        FxGain.fTarget := 0.94; // target volume level [0<......1] linear
-        FxGain.fQuiet := 0.03;  // quiet  volume level [0.......1] linear
-        FxGain.fRate := 0.01;   // amp adjustment rate [0.......1] linear
-        FxGain.fGain := 1.0;    // amplification level [0...1...n] linear
-        FxGain.fDelay := 0.35;  // delay in seconds before increasing level
-        FxGain.lChannel := BASS_BFX_CHANALL;
-      end;
-    2: // hard preset
-      begin
-        FxGain.fTarget := 0.98; // target volume level [0<......1] linear
-        FxGain.fQuiet := 0.04;  // quiet  volume level [0.......1] linear
-        FxGain.fRate := 0.02;   // amp adjustment rate [0.......1] linear
-        FxGain.fGain := 2.0;    // amplification level [0...1...n] linear
-        FxGain.fDelay := 0.2;  // delay in seconds before increasing level
-        FxGain.lChannel := BASS_BFX_CHANALL;
-      end;
-  end;
-
-  if not BASS_FXSetParameters(PHFX(EngineData)^, @FxGain) then
-    Log.LogError('BASS_FXSetParameters: ' + BassCore.ErrorGetString(), 'TReplayGain_Bass.Init');
-end;
-
-function TReplayGain_Bass.GetName: String;
-begin
-  result := 'BASS_FX Dynamic Amplification';
-end;
-
-function TReplayGain_Bass.GetType(): DWORD;
-begin
-  Result := BASS_FX_BFX_DAMP;
-end;
-
-function TReplayGain_Bass.GetPriority(): LongInt;
-begin
-  Result := 3;
 end;
 
 
