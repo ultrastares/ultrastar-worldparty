@@ -514,6 +514,7 @@ begin
               ULanguage.Language.ChangeLanguage(UIni.ILanguage[UIni.Ini.Language]);
               UThemes.Theme.LoadTheme(UIni.Ini.Theme, UIni.Ini.Color);
               Display.LoadCursor();
+              UAvatars.GetAvatarsList().LoadPlayersNo();
               UThemes.LoadPlayersColors(UIni.Ini.SingColor);
               UThemes.Theme.ThemeScoreLoad();
               UMenu.ReloadMenus();

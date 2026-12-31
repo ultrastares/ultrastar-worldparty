@@ -55,6 +55,7 @@ implementation
 
 uses
   SysUtils,
+  UAvatars,
   UCommon,
   UGraphic,
   UMain,
@@ -132,6 +133,7 @@ begin
   UGraphic.UnLoadScreens();
   UThemes.Theme.LoadTheme(UIni.Ini.Theme, UIni.Ini.Color);
   UDisplay.Display.LoadCursor();
+  UAvatars.GetAvatarsList().LoadPlayersNo();
   UGraphic.LoadScreens();
   UGraphic.ScreenOptions := TScreenOptions.Create();
   UGraphic.ScreenOptionsThemes := TScreenOptionsThemes.Create();
