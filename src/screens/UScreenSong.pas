@@ -1298,13 +1298,13 @@ end;
 procedure TScreenSong.SetSlideScroll;
 var
   B, VisibleIndex, VisibleCovers: integer;
-  PaddingIncrementX, RightX, Scale, Steps: real;
+  PaddingIncrementX, RightX, Scale, Step: real;
   FirstCover, LastCover, LeftCover, VisibleCover: boolean;
 begin
   VisibleIndex := 0; //counter of visible covers
   VisibleCovers := IfThen(USongs.CatSongs.GetVisibleSongs() <= 11, 5, 8); //5 visible covers in each side plus 3 in background to improve the scroll effect
   Scale := 0.95; //scale to reduce size or inclination of side covers
-  Steps := Floor(UIni.Ini.MaxFramerate * 15 / 60); //number of steps for animations
+  Step := Math.Min(UTime.TimeSkip / 0.25, 1); //part of the animation done in this frame to complete it in 0.25 seconds
   RightX := (Theme.Song.Cover.W + (Theme.Song.Cover.W - Theme.Song.Cover.W * Scale)) / 2; //correction on X for right covers
   for B := 0 to High(Self.Button) do
   begin
@@ -1325,13 +1325,13 @@ begin
         begin
           Self.Button[B].Reflection := false;
           if //animation from left or right to central position using texture scale, height and width
-            (not SameValue(Self.Button[B].H, Theme.Song.Cover.H))
+            (Self.Button[B].H + (Theme.Song.Cover.H - Theme.Song.Cover.H * Scale) * Step < Theme.Song.Cover.H)
             and (not SameValue(Self.Button[B].X, Theme.Song.Cover.X)) //don't animate if have the initial position
             and (not SameValue(Self.SongCurrent, 0, 0.002)) //to set initial position after apply a filter
           then
           begin
-            Self.Button[B].H := Self.Button[B].H + (Theme.Song.Cover.H - Theme.Song.Cover.H * Scale) / Steps;
-            Self.Button[B].W := Self.Button[B].W + (Theme.Song.Cover.W - (Theme.Song.Cover.W * Scale) / 2) / Steps;
+            Self.Button[B].H := Self.Button[B].H + (Theme.Song.Cover.H - Theme.Song.Cover.H * Scale) * Step;
+            Self.Button[B].W := Self.Button[B].W + (Theme.Song.Cover.W - (Theme.Song.Cover.W * Scale) / 2) * Step;
 
             //fix horizontal position to start always from same place
             if Self.Button[B].X > Theme.Song.Cover.X + Theme.Song.Cover.Padding + RightX then //right position
@@ -1348,13 +1348,13 @@ begin
 
             if Self.Button[B].Texture.LeftScale < 1 then //right covers
             begin
-              Self.Button[B].X := Self.Button[B].X - (Theme.Song.Cover.Padding + RightX) / Steps;
-              Self.Button[B].Texture.LeftScale += (1 - Scale) / Steps;
+              Self.Button[B].X := Self.Button[B].X - (Theme.Song.Cover.Padding + RightX) * Step;
+              Self.Button[B].Texture.LeftScale += (1 - Scale) * Step;
             end
             else if Self.Button[B].Texture.RightScale < 1 then //left covers
             begin
-              Self.Button[B].X := Self.Button[B].X + Theme.Song.Cover.Padding / Steps;
-              Self.Button[B].Texture.RightScale += (1 - Scale) / Steps;
+              Self.Button[B].X := Self.Button[B].X + Theme.Song.Cover.Padding * Step;
+              Self.Button[B].Texture.RightScale += (1 - Scale) * Step;
             end
           end
           else //initial or final position
@@ -1382,7 +1382,7 @@ begin
             PaddingIncrementX += USongs.CatSongs.GetVisibleSongs() * IfThen(LastCover, -1, 1);
 
           if //animation from central to left or right position using texture scale, height and width
-            (not SameValue(Self.Button[B].H, Theme.Song.Cover.H * Scale))
+            (Self.Button[B].H - (Theme.Song.Cover.H - Theme.Song.Cover.H * Scale) * Step > Theme.Song.Cover.H * Scale)
             and (not SameValue(Self.SongTarget, Self.SongCurrent, 0.0021)) //avoid initial state or after quit a filter or searching before move from first cover
             and ( //avoid animation whit a few songs (less than VisibleCovers) and reach the end of the list
               ((USongs.CatSongs.GetVisibleSongs() > VisibleCovers) )
@@ -1393,17 +1393,17 @@ begin
             )
           then
           begin
-            Self.Button[B].H := Self.Button[B].H - (Theme.Song.Cover.H - Theme.Song.Cover.H * Scale) / Steps;
-            Self.Button[B].W := Self.Button[B].W - (Theme.Song.Cover.W - (Theme.Song.Cover.W * Scale) / 2) / Steps;
+            Self.Button[B].H := Self.Button[B].H - (Theme.Song.Cover.H - Theme.Song.Cover.H * Scale) * Step;
+            Self.Button[B].W := Self.Button[B].W - (Theme.Song.Cover.W - (Theme.Song.Cover.W * Scale) / 2) * Step;
             if LeftCover then
             begin
               Self.Button[B].X := Self.Button[B].X + Theme.Song.Cover.Padding * PaddingIncrementX;
-              Self.Button[B].Texture.RightScale -= (1 - Scale) / Steps;
+              Self.Button[B].Texture.RightScale -= (1 - Scale) * Step;
             end
             else
             begin
               Self.Button[B].X := Self.Button[B].X + (Theme.Song.Cover.W * Scale) * PaddingIncrementX;
-              Self.Button[B].Texture.LeftScale -= (1 - Scale) / Steps;
+              Self.Button[B].Texture.LeftScale -= (1 - Scale) * Step;
             end
           end
           else //initial position
