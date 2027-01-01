@@ -36,7 +36,6 @@ uses
 
 var
   CheckMouseButton: boolean; // for checking mouse motion
-  MAX_FPS: Byte; // 0 to 255 is enough
 
 
 procedure Main;
@@ -291,7 +290,6 @@ var
   Report: string;
   I,J: Integer;
 begin
-  Max_FPS := UIni.Ini.MaxFramerate;
   SDL_StartTextInput;
   Done := false;
   J := 0;
@@ -308,9 +306,9 @@ begin
       Done := not Display.Draw;
       SwapBuffers;
 
-      // FPS limiter
+      //FPS limiter, needed also in automatic mode because vertical synchronization can be disabled in the driver or not work with minimized window
       TicksCurrent := SDL_GetTicks;
-      Delay := 1000 div MAX_FPS - (TicksCurrent - TicksBeforeFrame);
+      Delay := 1000 div UGraphic.GetMaxFramerate() - (TicksCurrent - TicksBeforeFrame);
 
       if Delay >= 1 then
         SDL_Delay(Delay);

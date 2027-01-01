@@ -301,11 +301,15 @@ procedure UpdateVideoMode;
 procedure SetVideoMode(Mode: FullscreenModes);
 function SwitchVideoMode(Mode: FullscreenModes): FullscreenModes;
 function HasWindowState(Flag: integer): boolean;
+function GetMaxFramerate(): integer;
 
 // events
 procedure OnWindowResized(w,h: integer);
 
 implementation
+
+uses
+  Math;
 
 procedure UnloadFontTextures;
 begin
@@ -538,7 +542,7 @@ NoDoubledResolution:
   RenderW := 800;
   RenderH := 600;
   SDL_GetWindowSize(Screen, @ScreenW, @ScreenH);
-  // Activate Vertical synchronization (Limits FPS to 60, saving power in GPU)
+  // Activate Vertical synchronization (Limits FPS to the monitor refresh rate, saving power in GPU)
   SDL_GL_SetSwapInterval(1); // VSYNC (currently Windows only)
 
   {// clear screen once window is being shown
@@ -547,6 +551,25 @@ NoDoubledResolution:
   glClear(GL_COLOR_BUFFER_BIT);
   SwapBuffers;}
 
+end;
+
+{ Maximum FPS chosen by the user or, in automatic mode, the refresh rate of the monitor where the window is }
+function GetMaxFramerate(): integer;
+const
+  MAX_AUTO_FPS = 240; //more is not noticeable and only wastes resources
+var
+  Mode: TSDL_DisplayMode;
+begin
+  Result := UIni.IMaxFramerateVals[UIni.Ini.MaxFramerate];
+  if Result = 0 then
+  begin
+    Result := 60; //used when the refresh rate is unknown
+    if
+      (SDL2.SDL_GetCurrentDisplayMode(SDL2.SDL_GetWindowDisplayIndex(UGraphic.Screen), @Mode) = 0)
+      and (Mode.refresh_rate > 0)
+    then
+      Result := Math.Min(Mode.refresh_rate, MAX_AUTO_FPS);
+  end;
 end;
 
 function HasWindowState(Flag: integer): boolean;

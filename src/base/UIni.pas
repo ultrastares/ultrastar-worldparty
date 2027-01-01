@@ -337,6 +337,8 @@ type
 const
   IShowDuets:         array[0..2] of UTF8String  = ('Off', 'On', 'Both versions');
   IShowScores:        array[0..2] of UTF8String  = ('Off', 'When exists', 'On');
+  IMaxFramerate:      array[0..8] of UTF8String  = ('Auto', '60', '75', '100', '120', '144', '165', '180', '240');
+  IMaxFramerateVals:  array[0..8] of integer     = (0, 60, 75, 100, 120, 144, 165, 180, 240); //0 is the monitor refresh rate
   IScreens:           array[0..1] of UTF8String  = ('1', '2');
   IFullScreen:        array[0..2] of UTF8String  = ('Off', 'On', 'Borderless');
   IVisualizer:        array[0..3] of UTF8String  = ('Off', 'WhenNoVideo', 'WhenNoVideoAndImage', 'On');
@@ -839,7 +841,7 @@ var
   CurrentMode, ModeIter, MaxMode: TSDL_DisplayMode;
   CurrentRes, ResString: string;
 begin
-  MaxFramerate := IniFile.ReadInteger('Graphics', 'MaxFramerate', 100);
+  Self.MaxFramerate := Self.ReadArrayIndex(UIni.IMaxFramerate, IniFile, 'Graphics', 'MaxFramerate', 0);
   // Screens
   Screens := ReadArrayIndex(IScreens, IniFile, 'Graphics', 'Screens', 0);
   Self.Split := ReadArrayIndex(Switch, IniFile, 'Graphics', 'Split', 0);
@@ -1247,8 +1249,7 @@ begin
   IniFile.WriteString('General', 'ShowScores', IShowScores[ShowScores]);
   IniFile.WriteString('General', 'FindUnsetMedley', Switch[Self.FindUnsetMedley]);
 
-  // MaxFramerate
-  IniFile.WriteInteger('Graphics', 'MaxFramerate', MaxFramerate);
+  IniFile.WriteString('Graphics', 'MaxFramerate', UIni.IMaxFramerate[Self.MaxFramerate]);
 
   // Screens
   IniFile.WriteString('Graphics', 'Screens', IScreens[Screens]);
