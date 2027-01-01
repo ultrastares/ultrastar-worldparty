@@ -701,7 +701,7 @@ begin
       ULog.Log.LogError('Could not download the update: '+Self.Download.GetError(), 'TScreenPopupUpdate.Draw');
       UGraphic.ScreenPopupError.ShowPopup(Language.Translate('ERROR_UPDATE_DOWNLOAD'));
     end
-    else if UPlatform.Platform().RunInstaller(Self.Download.GetInstaller()) then
+    else if UPlatform.Platform().RunInstaller(Self.Download.GetInstaller(), UIni.LanguageIso[UIni.Ini.Language]) then
     begin //exit without asking, the installer needs the game closed
       UDisplay.Display.NextScreenWithCheck := nil;
       UDisplay.Display.CheckOK := true;

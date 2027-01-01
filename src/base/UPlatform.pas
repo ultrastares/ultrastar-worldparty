@@ -58,7 +58,7 @@ type
     procedure RestartApplication; virtual;
     function DownloadText(const Url: string): string; virtual;
     function DownloadInstaller(const Url: string; Progress: TDownloadProgress): IPath; virtual;
-    function RunInstaller(const Installer: IPath): boolean; virtual;
+    function RunInstaller(const Installer: IPath; const LanguageCode: string): boolean; virtual;
     procedure OpenUrl(const Url: string); virtual;
 
     function GetLogPath:        IPath; virtual; abstract;
@@ -141,9 +141,9 @@ begin
 end;
 
 {**
- * Runs a game installer, the game must be closed after it. Returns false if the user rejects the permissions
+ * Runs a game installer in the language of the ISO code, the game must be closed after it. Returns false if the user rejects the permissions
  *}
-function TPlatform.RunInstaller(const Installer: IPath): boolean;
+function TPlatform.RunInstaller(const Installer: IPath; const LanguageCode: string): boolean;
 begin
   Result := false;
 end;

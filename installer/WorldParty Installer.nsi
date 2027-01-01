@@ -481,6 +481,33 @@ Function .onInit
 	${GetOptions} $R0 "/UPDATE" $R1
 	${IfNot} ${Errors}
 		StrCpy $Update "1"
+		; use the language of the game or, if it is not available here, the one of the previous installation
+		${GetOptions} $R0 "/LANGUAGE=" $R1
+		${Switch} $R1
+			${Case} "en"
+				StrCpy $LANGUAGE ${LANG_ENGLISH}
+				${Break}
+			${Case} "de"
+				StrCpy $LANGUAGE ${LANG_GERMAN}
+				${Break}
+			${Case} "hu"
+				StrCpy $LANGUAGE ${LANG_HUNGARIAN}
+				${Break}
+			${Case} "pl"
+				StrCpy $LANGUAGE ${LANG_POLISH}
+				${Break}
+			${Case} "pt"
+				StrCpy $LANGUAGE ${LANG_PORTUGUESE}
+				${Break}
+			${Case} "es"
+				StrCpy $LANGUAGE ${LANG_SPANISH}
+				${Break}
+			${Default}
+				ReadRegStr $R1 "${PRODUCT_UNINST_ROOT_KEY}" "${PRODUCT_UNINST_KEY}" "Language"
+				${If} $R1 != ""
+					StrCpy $LANGUAGE $R1
+				${EndIf}
+		${EndSwitch}
 		Goto done
 	${EndIf}
 
@@ -525,7 +552,9 @@ done:
          ; '0' if everything closed normally, and '-1' if some error occurred.
 ;-----------------------
 
-	!insertmacro MUI_LANGDLL_DISPLAY
+	${If} $Update != "1"
+		!insertmacro MUI_LANGDLL_DISPLAY
+	${EndIf}
 
 	!insertmacro INSTALLOPTIONS_EXTRACT_AS ".\settings\settings.ini" "Settings"
 

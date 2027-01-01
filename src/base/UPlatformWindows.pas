@@ -54,7 +54,7 @@ type
       function TerminateIfAlreadyRunning(var WndTitle: String): Boolean; override;
       function DownloadText(const Url: string): string; override;
       function DownloadInstaller(const Url: string; Progress: TDownloadProgress): IPath; override;
-      function RunInstaller(const Installer: IPath): boolean; override;
+      function RunInstaller(const Installer: IPath; const LanguageCode: string): boolean; override;
       procedure OpenUrl(const Url: string); override;
 
       function GetLogPath: IPath; override;
@@ -286,9 +286,16 @@ begin
   end;
 end;
 
-function TPlatformWindows.RunInstaller(const Installer: IPath): boolean;
+function TPlatformWindows.RunInstaller(const Installer: IPath; const LanguageCode: string): boolean;
 begin
-  Result := ShellAPI.ShellExecuteW(0, 'open', PWideChar(Installer.ToWide()), '/UPDATE', nil, SW_SHOWNORMAL) > 32;
+  Result := ShellAPI.ShellExecuteW(
+    0,
+    'open',
+    PWideChar(Installer.ToWide()),
+    PWideChar(UnicodeString('/UPDATE /LANGUAGE='+LanguageCode)),
+    nil,
+    SW_SHOWNORMAL
+  ) > 32;
 end;
 
 procedure TPlatformWindows.OpenUrl(const Url: string);
