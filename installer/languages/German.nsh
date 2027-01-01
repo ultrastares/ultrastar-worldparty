@@ -87,6 +87,11 @@ ${LangFileString} page_settings_sorting_info "Kriterium zum Sortieren der Lieder
 ${LangFileString} page_settings_songdir_label "SongDir"
 ${LangFileString} page_settings_songdir_info "Hier kann ein weiterer Ordner mit Songs für ${name} angegeben werden."
 
+; Classic themes
+
+${LangFileString} themes_download "Die klassischen WorldParty-Themes herunterladen"
+${LangFileString} themes_error "Die klassischen WorldParty-Themes konnten nicht heruntergeladen werden. Das Spiel funktioniert auch ohne sie und du kannst sie später hier herunterladen:$\r$\n${releases}"
+
 ; Finish Page:
 
 ${LangFileString} page_finish_txt "${name} wurde erfolgreich auf Ihrem System installiert.$\n$\r$\n$\rBesuche unsere Projektwebseite um die neusten Updates und News zu erhalten."

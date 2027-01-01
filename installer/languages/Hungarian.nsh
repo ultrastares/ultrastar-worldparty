@@ -87,6 +87,11 @@ ${LangFileString} page_settings_resolution_label "Felbontás:"
 ;TODO ${LangFileString} page_settings_songdir_label "SongDir"
 ;TODO ${LangFileString} page_settings_songdir_info "Choose additional song directory for ${name}."
 
+; Classic themes
+
+${LangFileString} themes_download "A klasszikus WorldParty témák letöltése"
+${LangFileString} themes_error "A klasszikus WorldParty témákat nem sikerült letölteni. A játék ezek nélkül is működik, és később innen töltheted le őket:$\r$\n${releases}"
+
 ; Finish Page:
 
 ${LangFileString} page_finish_txt "Az ${name} telepítése sikeresen befejezõdött.$\r$\n$\r$\nHa kíváncsi a legfrissebb hírekre és frissítésekre, kérjük látogassa meg projektünk weboldalát."

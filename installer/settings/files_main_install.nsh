@@ -36,10 +36,11 @@ SetShellVarContext all
 
 ; themes, languages, sounds, fonts, visuals dir
 
+!insertmacro INSTALL_THEMES
+
 SetOutPath "$INSTDIR"
 
 File /r /x .svn /x .gitignore ..\game\covers
-File /r /x .svn /x .gitignore ..\game\themes
 File /r /x .svn /x .gitignore ..\game\languages
 File /r /x .svn /x .gitignore ..\game\sounds
 File /r /x .svn /x .gitignore ..\game\fonts

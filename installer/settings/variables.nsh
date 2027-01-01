@@ -14,6 +14,11 @@
 
 !define installerexe "WorldParty ${VersionShort} installer"
 
+; classic themes (the ones of previous versions), GitHub replaces the spaces of the file name with dots
+!define themes_archive "WorldParty ${VersionShort} classic themes.7z"
+!define releases "https://github.com/ultrastares/ultrastar-worldparty/releases"
+!define themes_url "${releases}/download/${VersionShort}/WorldParty.${VersionShort}.classic.themes.7z"
+
 
 ; generated
 !define version "${VersionShort}"

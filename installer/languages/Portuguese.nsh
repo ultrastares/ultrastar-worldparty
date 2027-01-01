@@ -86,6 +86,11 @@ ${LangFileString} page_settings_sorting_info "Seleccione o critério de ordenaç
 ${LangFileString} page_settings_songdir_label "Directoria das canções:"
 ${LangFileString} page_settings_songdir_info "Escolha diretório adicional para as canções do ${name}."
 
+; Classic themes
+
+${LangFileString} themes_download "Transferir os temas clássicos do WorldParty"
+${LangFileString} themes_error "Não foi possível transferir os temas clássicos do WorldParty. O jogo funcionará sem eles e pode transferi-los mais tarde em:$\r$\n${releases}"
+
 ; Finish Page:
 
 ${LangFileString} page_finish_txt "${name} foi instalado com sucesso no seu sistema.$\r$\n$\r$\nVisite o site do projecto para receber as últimas notícias e actualizações."
