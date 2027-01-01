@@ -102,6 +102,7 @@ uses
   USongQueue,
   USongs,
   UTime,
+  UUpdater,
   UWebcam;
 
 procedure Main;
@@ -174,6 +175,9 @@ begin
     UIni.Ini := TIni.Create();
     UIni.Ini.Load();
     UIni.Ini.Save(); // it is possible that this is the first run, create a .ini file if neccessary
+
+    if UIni.Ini.CheckUpdates = 1 then
+      UUpdater.Updater := UUpdater.TUpdater.Create(); //the main screen shows the result
 
     //load and check songs and get covers and category covers
     UCatCovers.CatCovers := TCatCovers.Create();

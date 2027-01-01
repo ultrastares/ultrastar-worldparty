@@ -184,6 +184,7 @@ const
 
 function USWPVersionNumber(): string; //only major and minor: 26.12 for 26.12.1-beta.1
 function USWPVersionStr(): string; //game name and readable version: 26.12 Beta 1 for 26.12.0-beta.1
+function USWPIsOlderThan(const Version: string): boolean; //compares the current version with a published one, like 27.01 or 27.01.1
 
 implementation
 
@@ -224,6 +225,20 @@ begin
 
     Result := Result+' '+PreRelease;
   end;
+end;
+
+function USWPIsOlderThan(const Version: string): boolean;
+var
+  I, Current, Published: integer;
+begin
+  for I := 1 to 3 do
+  begin
+    Current := StrToIntDef(ExtractWord(I, ExtractWord(1, USWP_VERSION, ['-']), ['.']), 0);
+    Published := StrToIntDef(ExtractWord(I, ExtractWord(1, Version, ['-']), ['.']), 0);
+    if Current <> Published then
+      Exit(Current < Published);
+  end;
+  Result := (Pos('-', USWP_VERSION) > 0) and (Pos('-', Version) = 0); //a beta is older than its final version
 end;
 
 end.

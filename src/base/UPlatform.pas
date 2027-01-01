@@ -54,6 +54,8 @@ type
     function TerminateIfAlreadyRunning(var WndTitle: string): boolean; virtual;
     procedure Halt; virtual;
     procedure RestartApplication; virtual;
+    function DownloadText(const Url: string): string; virtual;
+    procedure OpenUrl(const Url: string); virtual;
 
     function GetLogPath:        IPath; virtual; abstract;
     function GetGameSharedPath: IPath; virtual; abstract;
@@ -65,7 +67,7 @@ type
 implementation
 
 uses
-
+  Process,
   {$IF Defined(MSWINDOWS)}
   UPlatformWindows,
   {$ELSEIF Defined(DARWIN)}
@@ -115,6 +117,37 @@ begin
     fpSystem(ParamStr(0) + ' &');
     System.Halt(0);
   {$ENDIF}
+end;
+
+{**
+ * Returns the content of an URL or raises an exception if it is not possible
+ *}
+function TPlatform.DownloadText(const Url: string): string;
+begin
+  if not Process.RunCommand('curl', ['-fsSL', '-m', '15', Url], Result) then
+    raise Exception.Create('curl failed with '+Url);
+end;
+
+{**
+ * Opens an URL in the default web browser
+ *}
+procedure TPlatform.OpenUrl(const Url: string);
+var
+  Browser: TProcess;
+begin
+  Browser := TProcess.Create(nil);
+  try
+    try
+      Browser.Executable := {$IFDEF DARWIN}'open'{$ELSE}'xdg-open'{$ENDIF};
+      Browser.Parameters.Add(Url);
+      Browser.Execute();
+    except
+      on E: Exception do
+        ULog.Log.LogError(E.Message, 'TPlatform.OpenUrl');
+    end;
+  finally
+    Browser.Free();
+  end;
 end;
 
 {**

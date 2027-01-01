@@ -51,6 +51,8 @@ type
     public
       procedure Init; override;
       function TerminateIfAlreadyRunning(var WndTitle: String): Boolean; override;
+      function DownloadText(const Url: string): string; override;
+      procedure OpenUrl(const Url: string); override;
 
       function GetLogPath: IPath; override;
       function GetGameSharedPath: IPath; override;
@@ -65,7 +67,8 @@ implementation
 uses
   SysUtils,
   ShlObj,
-  UConfig;
+  UConfig,
+  WinInet;
 
 procedure TPlatformWindows.Init;
 begin
@@ -194,6 +197,60 @@ procedure TPlatformWindows.RestartApplication;
 begin
   ShellExecute(0, nil, PChar(ParamStr(0)), nil, nil, SW_SHOWNORMAL);
   Halt;
+end;
+
+function TPlatformWindows.DownloadText(const Url: string): string;
+const
+  TIMEOUT: DWORD = 15000; //milliseconds
+var
+  Session, Request: HINTERNET;
+  Buffer: array [0..4095] of AnsiChar;
+  BytesRead, Index, Size, Status: DWORD;
+  Text: AnsiString;
+begin
+  Result := '';
+  Request := nil;
+  Session := WinInet.InternetOpenA(PAnsiChar(USWP_STRING), INTERNET_OPEN_TYPE_PRECONFIG, nil, nil, 0);
+  try
+    WinInet.InternetSetOptionA(Session, INTERNET_OPTION_CONNECT_TIMEOUT, @TIMEOUT, SizeOf(TIMEOUT));
+    WinInet.InternetSetOptionA(Session, INTERNET_OPTION_RECEIVE_TIMEOUT, @TIMEOUT, SizeOf(TIMEOUT));
+    Request := WinInet.InternetOpenUrlA(
+      Session,
+      PAnsiChar(Url),
+      nil,
+      0,
+      INTERNET_FLAG_SECURE or INTERNET_FLAG_RELOAD or INTERNET_FLAG_NO_CACHE_WRITE or INTERNET_FLAG_NO_COOKIES or INTERNET_FLAG_NO_UI,
+      0
+    );
+    if Request = nil then
+      raise Exception.CreateFmt('connection error %d with %s', [Windows.GetLastError(), Url]);
+
+    Index := 0;
+    Size := SizeOf(Status);
+    Status := 0;
+    WinInet.HttpQueryInfoA(Request, HTTP_QUERY_STATUS_CODE or HTTP_QUERY_FLAG_NUMBER, @Status, Size, Index);
+    if Status <> HTTP_STATUS_OK then
+      raise Exception.CreateFmt('HTTP status %d with %s', [Status, Url]);
+
+    repeat
+      BytesRead := 0;
+      if not WinInet.InternetReadFile(Request, @Buffer, SizeOf(Buffer), BytesRead) then
+        raise Exception.CreateFmt('read error %d with %s', [Windows.GetLastError(), Url]);
+
+      SetString(Text, PAnsiChar(@Buffer), BytesRead);
+      Result := Result+Text;
+    until BytesRead = 0;
+  finally
+    if Request <> nil then
+      WinInet.InternetCloseHandle(Request);
+
+    WinInet.InternetCloseHandle(Session);
+  end;
+end;
+
+procedure TPlatformWindows.OpenUrl(const Url: string);
+begin
+  ShellAPI.ShellExecute(0, 'open', PChar(Url), nil, nil, SW_SHOWNORMAL);
 end;
 
 function TPlatformWindows.GetLogPath: IPath;

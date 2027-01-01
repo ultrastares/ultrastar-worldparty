@@ -226,6 +226,7 @@ type
       SingScores:         integer;
       TopScores:          integer;
       SingTimebarMode:    integer;
+      CheckUpdates:       integer;
       FindUnsetMedley:    integer;
 
       // WebCam
@@ -1178,6 +1179,7 @@ begin
 
   // SingTimebarMode
   SingTimebarMode := ReadArrayIndex(ISingTimebarMode, IniFile, 'Advanced', 'SingTimebarMode', IGNORE_INDEX, 'Remaining');
+  Self.CheckUpdates := ReadArrayIndex(Switch, IniFile, 'Advanced', 'CheckUpdates', IGNORE_INDEX, 'On');
 
   // WebCam
   WebCamID := IniFile.ReadInteger('Webcam', 'ID', 0);
@@ -1335,6 +1337,7 @@ begin
 
   // SingTimebarMode
   IniFile.WriteString('Advanced', 'SingTimebarMode', ISingTimebarMode[SingTimebarMode]);
+  IniFile.WriteString('Advanced', 'CheckUpdates', Switch[Self.CheckUpdates]);
   IniFile.WriteString('Jukebox', 'JukeboxSongMenu', Switch[JukeboxSongMenu]);
   IniFile.WriteString('Jukebox', 'JukeboxTimebarMode', IJukeboxTimebarMode[JukeboxTimebarMode]);
   IniFile.WriteString('Jukebox', 'JukeboxRepeatSongList', Switch[JukeboxRepeatSongList]);
