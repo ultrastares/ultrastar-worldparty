@@ -27,9 +27,10 @@ CreateDirectory $UserDataPath\playlists
 
 SetOutPath "$INSTDIR"
 
-CreateShortCut "screenshots.lnk" "$UserDataPath\screenshots"
-CreateShortCut "playlists.lnk" "$UserDataPath\playlists"
-CreateShortCut "config.ini.lnk" "$ConfigIniPath"
+CreateShortCut "$INSTDIR\screenshots.lnk" "$UserDataPath\screenshots"
+CreateShortCut "$INSTDIR\playlists.lnk" "$UserDataPath\playlists"
+CreateShortCut "$INSTDIR\config.ini.lnk" "$ConfigIniPath"
+CreateShortCut "$INSTDIR\Error.log.lnk" "$UserDataPath\Error.log"
 
 SetShellVarContext all
 

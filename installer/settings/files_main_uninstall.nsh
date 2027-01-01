@@ -23,6 +23,7 @@
  Delete "$INSTDIR\screenshots.lnk"
  Delete "$INSTDIR\playlists.lnk"
  Delete "$INSTDIR\config.ini.lnk"
+ Delete "$INSTDIR\Error.log.lnk"
 
  Delete "$INSTDIR\Error.log"
  Delete "$INSTDIR\cover.db"
