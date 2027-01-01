@@ -73,6 +73,7 @@ uses
   UScreenOptions,
   UScreenOptionsMicrophones,
   UScreenPlayerSelector,
+  UScreenPopup,
   UScreenStatMain,
   UScreenAbout,
   UUnicodeUtils,
@@ -282,8 +283,18 @@ end;
 
 class procedure TScreenMain.HandleUpdateConfirmation(Value: boolean; Data: Pointer);
 begin
-  if Value then
-    UUpdater.TUpdater.OpenWebsite();
+  if not Value then
+    Exit;
+
+  if UUpdater.TUpdater.InstallerUrl = '' then
+    UUpdater.TUpdater.OpenWebsite()
+  else
+  begin
+    if not Assigned(UGraphic.ScreenPopupUpdate) then
+      UGraphic.ScreenPopupUpdate := TScreenPopupUpdate.Create();
+
+    UGraphic.ScreenPopupUpdate.ShowPopup();
+  end;
 end;
 
 procedure TScreenMain.ReloadSongs(ScreenReturn: boolean = true);

@@ -48,6 +48,7 @@ uses
   UFiles,
   UTexture,
   UThemes,
+  UUpdater,
   UWebSDK;
 
 type
@@ -139,11 +140,34 @@ type
   end;
 
 type
-  TScreenPopupScoreDownload = class(TMenu)
+  { Base of the popups with progress bars }
+  TScreenPopupProgress = class(TMenu)
+    private
+      Texture_ProgressBar: TTexture;
+    protected
+      procedure DrawProgress(const Bar: TThemeStatic; Current: integer; Total: integer);
+    public
+      constructor Create(); override;
+  end;
+
+  { Downloads the installer of the last version, runs it and closes the game }
+  TScreenPopupUpdate = class(TScreenPopupProgress)
+    private
+      Download: TInstallerDownload;
+      Progress: TThemeStatic;
+    public
+      Visible: boolean;
+      constructor Create(); override;
+      destructor Destroy(); override;
+      function Draw(): boolean; override;
+      function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean; override;
+      procedure ShowPopup();
+  end;
+
+  TScreenPopupScoreDownload = class(TScreenPopupProgress)
     private
       ProgressSong: TThemeStatic;
       ProgressWeb: TThemeStatic;
-      procedure DrawProgress(const Bar: TThemeStatic; Current: integer; Total: integer);
     public
       Visible: boolean; // whether the menu should be drawn
       Actual_Song: integer;
@@ -160,8 +184,6 @@ type
 
       Text_SongSituation: UTF8String;
       Text_WebSituation: UTF8String;
-
-      Texture_ProgressBar: TTexture;
 
       List_MD5Song: string;
       Receive_List: array[0..2] of string;
@@ -192,6 +214,7 @@ uses
   USong,
   UPlaylist,
   UDisplay,
+  UPlatform,
   UPathUtils,
   UUnicodeUtils;
 
@@ -575,6 +598,119 @@ begin
   Background.OnShow
 end;
 
+{ TScreenPopupProgress }
+
+constructor TScreenPopupProgress.Create();
+begin
+  inherited Create();
+  Self.Texture_ProgressBar := Texture.LoadTexture(Skin.GetTextureFileName('ProgressBar'));
+end;
+
+procedure TScreenPopupProgress.DrawProgress(const Bar: TThemeStatic; Current: integer; Total: integer);
+var
+  Width: real;
+begin
+  if Current <= 0 then
+    Exit;
+
+  Width := Bar.W * Current / Total;
+  glColor4f(Bar.ColR, Bar.ColG, Bar.ColB, 1); //Set Color
+
+  glEnable(GL_TEXTURE_2D);
+  glEnable(GL_BLEND);
+
+  glBindTexture(GL_TEXTURE_2D, Texture_ProgressBar.TexNum);
+
+  glBegin(GL_QUADS);
+    glTexCoord2f(0, 0);
+    glVertex2f(Bar.X, Bar.Y);
+    glTexCoord2f(Width / 8, 0);
+    glVertex2f(Bar.X + Width, Bar.Y);
+    glTexCoord2f(Width / 8, 1);
+    glVertex2f(Bar.X + Width, Bar.Y + Bar.H);
+    glTexCoord2f(0, 1);
+    glVertex2f(Bar.X, Bar.Y + Bar.H);
+  glEnd;
+
+  glDisable(GL_TEXTURE_2D);
+  glDisable(GL_BLEND);
+  glColor4f(1, 0, 0, 1);
+end;
+
+{ TScreenPopupUpdate }
+
+constructor TScreenPopupUpdate.Create();
+begin
+  inherited Create();
+  Self.LoadScreen('UpdatePopup');
+  UThemes.Theme.ThemeLoadStatic(Self.Progress, 'UpdatePopupProgress');
+end;
+
+destructor TScreenPopupUpdate.Destroy();
+begin
+  if Assigned(Self.Download) then
+  begin
+    Self.Download.Terminate();
+    Self.Download.Free(); //it waits for the thread
+  end;
+  inherited Destroy();
+end;
+
+function TScreenPopupUpdate.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean;
+begin
+  Result := true;
+  if PressedDown then
+    case PressedKey of
+      SDLK_ESCAPE, SDLK_BACKSPACE, SDLK_RETURN: //the only button is to cancel
+      begin
+        Self.Download.Terminate();
+        Self.Visible := false;
+        Result := false;
+      end;
+    end;
+end;
+
+procedure TScreenPopupUpdate.ShowPopup();
+begin
+  if Assigned(Self.Download) then //cancelled before
+  begin
+    Self.Download.Terminate();
+    FreeAndNil(Self.Download);
+  end;
+  Self.Download := UUpdater.TInstallerDownload.Create();
+  Self.InteractionName := 'ButtonClose';
+  Self.Visible := true;
+  Self.Background.OnShow();
+end;
+
+function TScreenPopupUpdate.Draw(): boolean;
+const
+  MEGABYTE = 1024 * 1024;
+begin
+  Self.TextByName('TextProgress').Text := Format(
+    '%d / %d MB',
+    [Self.Download.GetBytesRead() div MEGABYTE, UUpdater.TUpdater.InstallerSize div MEGABYTE]
+  );
+  Result := inherited Draw();
+  Self.DrawProgress(Self.Progress, Self.Download.GetBytesRead() div 1024, UUpdater.TUpdater.InstallerSize div 1024);
+  if Self.Download.Finished then
+  begin
+    Self.Visible := false;
+    if Self.Download.GetError() <> '' then
+    begin
+      ULog.Log.LogError('Could not download the update: '+Self.Download.GetError(), 'TScreenPopupUpdate.Draw');
+      UGraphic.ScreenPopupError.ShowPopup(Language.Translate('ERROR_UPDATE_DOWNLOAD'));
+    end
+    else if UPlatform.Platform().RunInstaller(Self.Download.GetInstaller()) then
+    begin //exit without asking, the installer needs the game closed
+      UDisplay.Display.NextScreenWithCheck := nil;
+      UDisplay.Display.CheckOK := true;
+    end
+    else
+      ULog.Log.LogWarn('The installer was not executed', 'TScreenPopupUpdate.Draw');
+  end;
+end;
+
 { TScreenPopupScoreDownload }
 
 function TScreenPopupScoreDownload.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean;
@@ -613,8 +749,6 @@ end;
 constructor TScreenPopupScoreDownload.Create;
 begin
   inherited Create;
-
-  Texture_ProgressBar := Texture.LoadTexture(Skin.GetTextureFileName('ProgressBar'));
 
   Self.LoadScreen('ScoreDownloadPopup');
   UThemes.Theme.ThemeLoadStatic(Self.ProgressSong, 'ScoreDownloadPopupProgressSong');
@@ -957,37 +1091,6 @@ begin
 
   Result := true;
 
-end;
-
-procedure TScreenPopupScoreDownload.DrawProgress(const Bar: TThemeStatic; Current: integer; Total: integer);
-var
-  Width: real;
-begin
-  if Current <= 0 then
-    Exit;
-
-  Width := Bar.W * Current / Total;
-  glColor4f(Bar.ColR, Bar.ColG, Bar.ColB, 1); //Set Color
-
-  glEnable(GL_TEXTURE_2D);
-  glEnable(GL_BLEND);
-
-  glBindTexture(GL_TEXTURE_2D, Texture_ProgressBar.TexNum);
-
-  glBegin(GL_QUADS);
-    glTexCoord2f(0, 0);
-    glVertex2f(Bar.X, Bar.Y);
-    glTexCoord2f(Width / 8, 0);
-    glVertex2f(Bar.X + Width, Bar.Y);
-    glTexCoord2f(Width / 8, 1);
-    glVertex2f(Bar.X + Width, Bar.Y + Bar.H);
-    glTexCoord2f(0, 1);
-    glVertex2f(Bar.X, Bar.Y + Bar.H);
-  glEnd;
-
-  glDisable(GL_TEXTURE_2D);
-  glDisable(GL_BLEND);
-  glColor4f(1, 0, 0, 1);
 end;
 
 procedure TScreenPopupScoreDownload.ShowPopup(optmode: integer; optsong: integer; optweb: integer);

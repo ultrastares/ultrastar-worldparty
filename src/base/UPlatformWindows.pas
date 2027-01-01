@@ -47,11 +47,14 @@ type
 
       function GetSpecialPath(CSIDL: integer): IPath;
       procedure DetectLocalExecution();
+      procedure Download(const Url: string; Output: TStream; Progress: TDownloadProgress);
       procedure RestartApplication;
     public
       procedure Init; override;
       function TerminateIfAlreadyRunning(var WndTitle: String): Boolean; override;
       function DownloadText(const Url: string): string; override;
+      function DownloadInstaller(const Url: string; Progress: TDownloadProgress): IPath; override;
+      function RunInstaller(const Installer: IPath): boolean; override;
       procedure OpenUrl(const Url: string); override;
 
       function GetLogPath: IPath; override;
@@ -199,16 +202,15 @@ begin
   Halt;
 end;
 
-function TPlatformWindows.DownloadText(const Url: string): string;
+{ Raises an exception if the download can't be completed or the progress function cancels it }
+procedure TPlatformWindows.Download(const Url: string; Output: TStream; Progress: TDownloadProgress);
 const
   TIMEOUT: DWORD = 15000; //milliseconds
 var
   Session, Request: HINTERNET;
-  Buffer: array [0..4095] of AnsiChar;
+  Buffer: array [0..65535] of byte;
   BytesRead, Index, Size, Status: DWORD;
-  Text: AnsiString;
 begin
-  Result := '';
   Request := nil;
   Session := WinInet.InternetOpenA(PAnsiChar(USWP_STRING), INTERNET_OPEN_TYPE_PRECONFIG, nil, nil, 0);
   try
@@ -237,8 +239,9 @@ begin
       if not WinInet.InternetReadFile(Request, @Buffer, SizeOf(Buffer), BytesRead) then
         raise Exception.CreateFmt('read error %d with %s', [Windows.GetLastError(), Url]);
 
-      SetString(Text, PAnsiChar(@Buffer), BytesRead);
-      Result := Result+Text;
+      Output.WriteBuffer(Buffer, BytesRead);
+      if Assigned(Progress) and (not Progress(Output.Position)) then
+        raise Exception.Create('download cancelled');
     until BytesRead = 0;
   finally
     if Request <> nil then
@@ -246,6 +249,46 @@ begin
 
     WinInet.InternetCloseHandle(Session);
   end;
+end;
+
+function TPlatformWindows.DownloadText(const Url: string): string;
+var
+  Output: TStringStream;
+begin
+  Output := TStringStream.Create('');
+  try
+    Self.Download(Url, Output, nil);
+    Result := Output.DataString;
+  finally
+    Output.Free();
+  end;
+end;
+
+function TPlatformWindows.DownloadInstaller(const Url: string; Progress: TDownloadProgress): IPath;
+var
+  Directory: array [0..MAX_PATH] of WideChar;
+  Output: TStream;
+begin
+  if Windows.GetTempPathW(Length(Directory), @Directory) = 0 then
+    raise Exception.Create('temporary directory not found');
+
+  Result := UPath.Path(WideString(Directory)).Append(SysUtils.ExtractFileName(Url));
+  Output := UPath.TBinaryFileStream.Create(Result, fmCreate);
+  try
+    try
+      Self.Download(Url, Output, Progress);
+    finally
+      Output.Free();
+    end;
+  except
+    Result.DeleteFile();
+    raise;
+  end;
+end;
+
+function TPlatformWindows.RunInstaller(const Installer: IPath): boolean;
+begin
+  Result := ShellAPI.ShellExecuteW(0, 'open', PWideChar(Installer.ToWide()), '/UPDATE', nil, SW_SHOWNORMAL) > 32;
 end;
 
 procedure TPlatformWindows.OpenUrl(const Url: string);

@@ -181,6 +181,7 @@ var
   ScreenPopupInsertUser:    TScreenPopupInsertUser = nil;
   ScreenPopupSendScore:     TScreenPopupSendScore = nil;
   ScreenPopupScoreDownload: TScreenPopupScoreDownload = nil;
+  ScreenPopupUpdate:        TScreenPopupUpdate = nil;
 
   //Notes
   Tex_Left:        array[1..UIni.IMaxPlayerCount] of TTexture;   //rename to tex_note_left
@@ -751,6 +752,7 @@ begin
   FreeAndNil(ScreenPopupInsertUser);
   FreeAndNil(ScreenPopupSendScore);
   FreeAndNil(ScreenPopupScoreDownload);
+  FreeAndNil(ScreenPopupUpdate);
   FreeAndNil(ScreenPartyNewRound);
   FreeAndNil(ScreenPartyScore);
   FreeAndNil(ScreenPartyWin);

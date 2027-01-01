@@ -47,6 +47,8 @@ uses
   SysUtils;
 
 type
+  TDownloadProgress = function(BytesRead: int64): boolean of object; //it returns false to cancel the download
+
   TPlatform = class
     function GetExecutionDir(): IPath;
     procedure Init; virtual;
@@ -55,6 +57,8 @@ type
     procedure Halt; virtual;
     procedure RestartApplication; virtual;
     function DownloadText(const Url: string): string; virtual;
+    function DownloadInstaller(const Url: string; Progress: TDownloadProgress): IPath; virtual;
+    function RunInstaller(const Installer: IPath): boolean; virtual;
     procedure OpenUrl(const Url: string); virtual;
 
     function GetLogPath:        IPath; virtual; abstract;
@@ -126,6 +130,22 @@ function TPlatform.DownloadText(const Url: string): string;
 begin
   if not Process.RunCommand('curl', ['-fsSL', '-m', '15', Url], Result) then
     raise Exception.Create('curl failed with '+Url);
+end;
+
+{**
+ * Downloads a game installer to the temporary directory or raises an exception if it is not possible. Only for Windows
+ *}
+function TPlatform.DownloadInstaller(const Url: string; Progress: TDownloadProgress): IPath;
+begin
+  raise Exception.Create('there is no installer for this platform');
+end;
+
+{**
+ * Runs a game installer, the game must be closed after it. Returns false if the user rejects the permissions
+ *}
+function TPlatform.RunInstaller(const Installer: IPath): boolean;
+begin
+  Result := false;
 end;
 
 {**

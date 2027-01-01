@@ -319,7 +319,9 @@ begin
       else if (ScreenPopupSendScore <> nil) and ScreenPopupSendScore.Visible then
         ScreenPopupSendScore.Draw
       else if (ScreenPopupScoreDownload <> nil) and ScreenPopupScoreDownload.Visible then
-        ScreenPopupScoreDownload.Draw;
+        ScreenPopupScoreDownload.Draw
+      else if Assigned(UGraphic.ScreenPopupUpdate) and UGraphic.ScreenPopupUpdate.Visible then
+        UGraphic.ScreenPopupUpdate.Draw();
 
       // fade
       FadeStartTime := 0;

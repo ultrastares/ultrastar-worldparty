@@ -158,6 +158,8 @@ Var StartMenuFolder
 Var UserDataPath  ; Path to user data dir (e.g. $APPDATA\WorldParty)
 Var ConfigIniPath ; Path to config.ini (e.g. "$APPDATA\WorldParty\config.ini")
 
+Var Update ; 1 if the installer was launched by the game to update itself
+
 ; Determines the directory used for config.ini and other user
 ; settings and data.
 ; Sets $UserDataPath and $ConfigIniPath
@@ -360,6 +362,16 @@ FunctionEnd
 Section Install
 
 	SectionIn RO
+
+	${If} $Update == "1" ; remove the previous version without questions, keeping the user files
+		ReadRegStr $R0 "${PRODUCT_UNINST_ROOT_KEY}" "${PRODUCT_UNINST_KEY}" 'InstallDir'
+		ReadRegStr $R1 "${PRODUCT_UNINST_ROOT_KEY}" "${PRODUCT_UNINST_KEY}" 'UninstallString'
+		${If} $R1 != ""
+			ExecWait '"$R1" /S _?=$R0'
+			Delete "$R1"
+		${EndIf}
+	${EndIf}
+
 	SetOutPath $INSTDIR
 	SetOverwrite try
 	
@@ -464,6 +476,14 @@ Function .onInit
 	MessageBox MB_OK|MB_ICONEXCLAMATION $(oninit_running)
 	Abort
 
+	${GetParameters} $R0
+	ClearErrors
+	${GetOptions} $R0 "/UPDATE" $R1
+	${IfNot} ${Errors}
+		StrCpy $Update "1"
+		Goto done
+	${EndIf}
+
 	ReadRegStr $R0 "${PRODUCT_UNINST_ROOT_KEY}" "${PRODUCT_UNINST_KEY}" 'DisplayVersion'
 
 	${If} "$R0" == "${PRODUCT_VERSION}"
@@ -508,6 +528,15 @@ done:
 	!insertmacro MUI_LANGDLL_DISPLAY
 
 	!insertmacro INSTALLOPTIONS_EXTRACT_AS ".\settings\settings.ini" "Settings"
+
+FunctionEnd
+
+Function .onGUIEnd
+
+	; the installer downloaded by the game is deleted after closing it, also if it was cancelled
+	${If} $Update == "1"
+		ExecShell "open" "$SYSDIR\cmd.exe" '/c $SYSDIR\ping.exe -n 3 127.0.0.1 >nul & del "$EXEPATH"' SW_HIDE
+	${EndIf}
 
 FunctionEnd
 
