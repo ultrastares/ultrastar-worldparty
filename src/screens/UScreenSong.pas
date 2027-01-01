@@ -1743,7 +1743,11 @@ begin
           end;
         end;
       smList, smCompactList, smMosaic: //wait a bit to start song preview like scroll modes
-        if (Self.PreviewOpened = -1) and (Self.CoverTime > 0.2) then
+        if
+          (Self.PreviewOpened = -1)
+          and (Self.CoverTime > 0.2)
+          and (USongs.CatSongs.GetVisibleSongs() > 0)
+        then
           Self.StartPreview();
     end;
   end;
