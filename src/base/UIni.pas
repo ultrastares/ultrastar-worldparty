@@ -1165,7 +1165,7 @@ begin
   Self.Debug := ReadArrayIndex(Switch, IniFile, 'Advanced', 'Debug', 0);
   Self.Oscilloscope := ReadArrayIndex(Switch, IniFile, 'Advanced', 'Oscilloscope', 0);
   VisualizerOption := ReadArrayIndex(IVisualizer, IniFile, 'Graphics', 'Visualization', IGNORE_INDEX, 'Off');
-  Self.EffectSing := ReadArrayIndex(Switch, IniFile, 'Advanced', 'EffectSing', IGNORE_INDEX, 'On');
+  Self.EffectSing := ReadArrayIndex(Switch, IniFile, 'Graphics', 'EffectSing', IGNORE_INDEX, 'On');
   Self.AskBeforeExit := ReadArrayIndex(Switch, IniFile, 'Advanced', 'AskBeforeExit', IGNORE_INDEX, 'On');
   OnSongClick := ReadArrayIndex(IOnSongClick, IniFile, 'Advanced', 'OnSongClick', IGNORE_INDEX, 'Sing');
   Self.LineBonus := ReadArrayIndex(Switch, IniFile, 'Advanced', 'LineBonus', 1);
