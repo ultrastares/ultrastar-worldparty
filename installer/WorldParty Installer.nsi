@@ -115,7 +115,8 @@ RequestExecutionLevel admin
 !define MUI_FINISHPAGE_RUN_FUNCTION RunAppAsUser 
 
 Function RunAppAsUser 
-    UAC::ShellExec 'open' '' '$INSTDIR\${exe}.exe' '' '$INSTDIR'
+    ; the installer is always elevated, so Explorer opens the game with the normal user rights
+    Exec '"$WINDIR\explorer.exe" "$INSTDIR\${exe}.exe"'
 FunctionEnd
 
 !define MUI_FINISHPAGE_LINK "$(page_finish_linktxt)"
