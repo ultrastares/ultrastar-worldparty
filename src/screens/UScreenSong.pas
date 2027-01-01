@@ -409,8 +409,8 @@ function TScreenSong.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; Presse
       SlowAction := (CharCode = Ord('r')) or (PressedKey = SDLK_PAGEDOWN) or (PressedKey = SDLK_PAGEUP);
       Result := Self.CoverTime < IfThen(
         USongs.Songs.GetLoadProgress().CoversPreload,
-        IfThen(SlowAction, 1, UTime.TimeSkip * 10), //during cover preload it will be really slow
-        IfThen(SlowAction, UTime.TimeSkip * 10, 0)
+        IfThen(SlowAction, 1, Math.Max(UTime.TimeSkip * 10, 0.1)), //during cover preload it will be really slow
+        IfThen(SlowAction, Math.Max(UTime.TimeSkip * 10, 0.1), 0)
       );
     end;
   end;
@@ -1719,7 +1719,7 @@ begin
       smChessboard: //cover zoom effect
         if Self.Button[Self.Interaction].H < UThemes.Theme.Song.Cover.ZoomThumbH then
         begin
-          Increment := Self.CoverTime * (UThemes.Theme.Song.Cover.ZoomThumbH - UThemes.Theme.Song.Cover.H);
+          Increment := Self.CoverTime * UTime.TimeSkip * 60 * (UThemes.Theme.Song.Cover.ZoomThumbH - UThemes.Theme.Song.Cover.H);
           if Self.Button[Self.Interaction].H + Increment > UThemes.Theme.Song.Cover.ZoomThumbH then //last position
           begin
             Increment := UThemes.Theme.Song.Cover.ZoomThumbH - Self.Button[Self.Interaction].H;
