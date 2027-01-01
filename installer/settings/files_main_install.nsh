@@ -19,22 +19,19 @@ CreateDirectory $INSTDIR\covers
 CreateDirectory $INSTDIR\songs
 CreateDirectory $INSTDIR\avatars
 
-${If} $UseAppData == true
+; Create folders in appdata for current user
+SetShellVarContext current
+CreateDirectory $UserDataPath
+CreateDirectory $UserDataPath\screenshots
+CreateDirectory $UserDataPath\playlists
 
-  ; Create folders in appdata for current user
-  SetShellVarContext current
-  CreateDirectory $UserDataPath
-  CreateDirectory $UserDataPath\screenshots
-  CreateDirectory $UserDataPath\playlists
+SetOutPath "$INSTDIR"
 
-  SetOutPath "$INSTDIR"
+CreateShortCut "screenshots.lnk" "$UserDataPath\screenshots"
+CreateShortCut "playlists.lnk" "$UserDataPath\playlists"
+CreateShortCut "config.ini.lnk" "$ConfigIniPath"
 
-  CreateShortCut "screenshots.lnk" "$UserDataPath\screenshots"
-  CreateShortCut "playlists.lnk" "$UserDataPath\playlists"
-  CreateShortCut "config.ini.lnk" "$ConfigIniPath"
-
-  SetShellVarContext all
-${EndIf}
+SetShellVarContext all
 
 ; themes, languages, sounds, fonts, visuals dir
 

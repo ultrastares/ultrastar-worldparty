@@ -7,7 +7,6 @@
 !include LogicLib.nsh		;Used for internal calculations
 !include InstallOptions.nsh	;Used for components selections
 !include nsDialogs.nsh		;Used for custom pages
-!include UAC.nsh			;Used for get privileges to write on disk
 !include FileFunc.nsh 		;used for get size info at uninstaller
 
 ; ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~
@@ -20,12 +19,9 @@
 !define path_languages ".\languages"
 !define path_dependencies ".\dependencies"
 !define path_images ".\dependencies\images"
-!define path_plugins ".\dependencies\plugins"
 
 ; MultiLanguage - Show all languages:
 !define MUI_LANGDLL_ALLLANGUAGES
-
-!addPluginDir "${path_plugins}\"
 
 !include "${path_settings}\variables.nsh"
 !include "${path_settings}\functions.nsh"
@@ -53,8 +49,7 @@ OutFile "dist\${installerexe}.exe"
 InstallDir "${PRODUCT_PATH}"
 InstallDirRegKey "${PRODUCT_UNINST_ROOT_KEY}" "${PRODUCT_UNINST_KEY}" "InstallDir"
 
-; Windows asks for admin rights when the installer starts (manifest), so the
-; UAC plugin doesn't need to relaunch it (that relaunch failed with "Unable to elevate")
+; Windows asks for admin rights when the installer starts (manifest)
 RequestExecutionLevel admin
 
 ; ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~
@@ -160,44 +155,16 @@ Var StartMenuFolder
 
 ; User data info
 
-Var UseAppData    ; true if APPDATA is used for user data, false for INSTDIR
-Var UserDataPath  ; Path to user data dir (e.g. $INSTDIR)
-Var ConfigIniPath ; Path to config.ini (e.g. "$INSTDIR\config.ini")
-
-; Checks for write permissions on $INSTDIR\config.ini.
-; This function creates $INSTDIR\config.use as a marker file if
-; the user has write permissions.
-; Note: Must be run with user privileges
-Function CheckInstDirUserPermissions
-	ClearErrors
-	; try to open the ini file.
-	; Use "append" mode so an existing config.ini is not destroyed.
-	FileOpen $0 "$INSTDIR\config.ini" a
-	IfErrors end
-	; we have write permissions -> create a marker file
-	FileOpen $1 "$INSTDIR\config.use" a	
-	FileClose $1
-end:
-	FileClose $0
-FunctionEnd
+Var UserDataPath  ; Path to user data dir (e.g. $APPDATA\WorldParty)
+Var ConfigIniPath ; Path to config.ini (e.g. "$APPDATA\WorldParty\config.ini")
 
 ; Determines the directory used for config.ini and other user
 ; settings and data.
-; Sets $UseAppData, $UserDataPath and $ConfigIniPath
+; Sets $UserDataPath and $ConfigIniPath
 Function DetermineUserDataDir
-	Delete "$INSTDIR\config.use"
-	!insertmacro UAC.CallFunctionAsUser CheckInstDirUserPermissions
-	IfFileExists "$INSTDIR\config.use" 0 notexists
-	StrCpy $UseAppData false
-	StrCpy $UserDataPath "$INSTDIR"
-	Goto end
-notexists:
-	StrCpy $UseAppData true
 	SetShellVarContext current
 	StrCpy $UserDataPath "$APPDATA\${exe}"
 	SetShellVarContext all
-end:
-	Delete "$INSTDIR\config.use"	
 	StrCpy $ConfigIniPath "$UserDataPath\config.ini"
 FunctionEnd
 
@@ -396,12 +363,6 @@ Section Install
 	SetOutPath $INSTDIR
 	SetOverwrite try
 	
-	; make installation folder read/writable for all authenticated users,
-	; so shared settings, songs, logfile,... can be used and overall game handling is easier
-	; TODO: use All Users->AppData for this instead in future releases
-	AccessControl::GrantOnFile \
-	"$INSTDIR\" "(BU)" "GenericRead + GenericExecute + GenericWrite + Delete"
-
 	Call DetermineUserDataDir
 	
 	!include "${path_settings}\files_main_install.nsh"
@@ -552,28 +513,19 @@ FunctionEnd
 
 Function un.onInit
 
-	${nsProcess::FindProcess} "${exe}.exe" $R0
-	StrCmp $R0 0 0 +2
-	MessageBox MB_YESNO|MB_ICONEXCLAMATION '$(oninit_closeWorldParty)' IDYES closeit IDNO end
-
+	; tasklist has no useful exit code, so find tells if the game is running (0)
+	nsExec::ExecToStack `"$SYSDIR\cmd.exe" /c $SYSDIR\tasklist.exe /NH /FI "IMAGENAME eq ${exe}.exe" | $SYSDIR\find.exe /I "${exe}.exe"`
+	Pop $R0 ; exit code
+	Pop $R1 ; output
+	${If} $R0 == 0
+		MessageBox MB_YESNO|MB_ICONEXCLAMATION "$(oninit_closeWorldParty)" IDYES closeit
+		Abort
 closeit:
-	${nsProcess::KillProcess} "${exe}.exe" $R0
-	goto continue
+		nsExec::ExecToStack `"$SYSDIR\taskkill.exe" /F /IM "${exe}.exe"`
+		Pop $R0 ; exit code
+		Pop $R1 ; output
+	${EndIf}
 
-	${nsProcess::FindProcess} "${exe}.exe" $R0
-	StrCmp $R0 0 0 +2
-	MessageBox MB_YESNO|MB_ICONEXCLAMATION '$(oninit_closeWorldParty)' IDYES closeWorldParty IDNO end
-
-closeWorldParty:
-	${nsProcess::KillProcess} "${exe}.exe" $R0
-	goto continue
-
-end:
-	${nsProcess::Unload}
-	Abort
-
-continue:
-	
 	; restore the installer language. the language has been manually written in order to have
 	; the installer always open the language dialog
 	!define MUI_LANGDLL_REGISTRY_ROOT ${PRODUCT_UNINST_ROOT_KEY}
@@ -582,12 +534,4 @@ continue:
 	
 	!insertmacro MUI_UNGETLANGUAGE
 
-FunctionEnd
-
-Function .onInstFailed
-	${UAC.Unload}
-FunctionEnd
- 
-Function .onInstSuccess
-	${UAC.Unload}
 FunctionEnd

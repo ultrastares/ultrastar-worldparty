@@ -12,7 +12,6 @@
 !system 'powershell -NoProfile -ExecutionPolicy Bypass -File "settings\version.ps1"'
 !include "${path_settings}\version_short.nsh"
 
-!define installername " Installer"
 !define installerexe "WorldParty ${VersionShort} installer"
 
 
@@ -32,15 +31,6 @@
 !define exeuninstall "Uninstall"
 
 !define license ".\dependencies\documents\license.txt"
-
-; Installer
-
-!define installer_version_path "$LOCALAPPDATA\Temp\WorldParty"
-!define installer_exe_path "$LOCALAPPDATA\Temp\WorldPartyupdate.exe"
-;!define version_url "https://github.com/ultrastares/ultrastar-worldparty/blob/master/VERSION"
-;!define update_url "https://github.com/ultrastares/ultrastar-worldparty/releases/download/%VERSION%/UltraStar.Deluxe.WorldParty_%VERSIONSTRING%-installer.exe"
-!define update_mask_online_version "%VERSION%"
-!define update_mask_installer_version "%VERSIONSTRING%"
 
 ; Icons
 
