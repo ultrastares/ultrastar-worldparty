@@ -46,7 +46,6 @@ File /r /x .svn /x .gitignore ..\game\sounds
 File /r /x .svn /x .gitignore ..\game\fonts
 File /r /x .svn /x .gitignore ..\game\resources
 File /r /x .svn /x .gitignore ..\game\visuals
-File /r /x .svn /x .gitignore ..\game\webs
 File /r /x .svn /x .gitignore ..\game\soundfonts
 File /r /x .svn /x .gitignore ..\game\avatars
 File /r /x .svn /x .gitignore ..\game\licenses
@@ -57,6 +56,11 @@ File ..\game\*.dll
 File ..\game\Readme.txt
 File ..\game\WorldParty.exe
 File ..\game\WorldPartyDebug.exe
+
+; Webs dir, only the DLLs because the game also saves there the scores of the user:
+
+SetOutPath "$INSTDIR\webs"
+File ..\game\webs\*.dll
 
 ; Covers dir:
 

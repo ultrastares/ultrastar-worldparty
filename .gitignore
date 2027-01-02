@@ -36,6 +36,7 @@ ppaslink.sh
 /backup/
 /[Tt]o[Dd]o/
 /src/webSDK/*.dpr
+/src/webSDK/*.ps1
 
 # game folders
 /game/playlists/
