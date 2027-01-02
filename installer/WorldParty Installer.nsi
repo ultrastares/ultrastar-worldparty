@@ -50,6 +50,9 @@ OutFile "dist\${installerexe}.exe"
 !system 'powershell -NoProfile -ExecutionPolicy Bypass -File "settings\themes.ps1" "${themes_archive}"' = 0
 !include "${path_settings}\themes_list.nsh"
 
+; portable version, with the same files
+!system 'powershell -NoProfile -ExecutionPolicy Bypass -File "settings\portable.ps1" "${portable_archive}"' = 0
+
 InstallDir "${PRODUCT_PATH}"
 
 ; Windows asks for admin rights when the installer starts (manifest)

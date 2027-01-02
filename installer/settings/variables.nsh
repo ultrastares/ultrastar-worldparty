@@ -13,6 +13,7 @@
 !include "${path_settings}\version_short.nsh"
 
 !define installerexe "WorldParty ${VersionShort} installer"
+!define portable_archive "WorldParty ${VersionShort} portable.7z"
 
 ; classic themes (the ones of previous versions), GitHub replaces the spaces of the file name with dots
 !define themes_archive "WorldParty ${VersionShort} classic themes.7z"
