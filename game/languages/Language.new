@@ -90,6 +90,7 @@
 
 ;TODO: SING_OPTIONS_GRAPHICS_FULLSCREEN=Fullscreen
 ;TODO: SING_OPTIONS_GRAPHICS_RESOLUTION=Resolution
+;TODO: SING_OPTIONS_GRAPHICS_MAX_FRAMERATE=Frame rate limit
 ;TODO: SING_OPTIONS_GRAPHICS_SCREENFADE=Screen fading
 ;TODO: SING_OPTIONS_GRAPHICS_EFFECTSING=Sing effects
 ;TODO: SING_OPTIONS_GRAPHICS_VISUALIZER=Visualization
@@ -97,6 +98,7 @@
 
 ;TODO: SING_OPTIONS_GRAPHICS_FULLSCREEN_DESC=Toggle between full screen or windows mode
 ;TODO: SING_OPTIONS_GRAPHICS_RESOLUTION_DESC=Change window size
+;TODO: SING_OPTIONS_GRAPHICS_MAX_FRAMERATE_DESC=Adapt to the monitor refresh rate or limit FPS
 ;TODO: SING_OPTIONS_GRAPHICS_SCREENFADE_DESC=Add fading effects when changing menus
 ;TODO: SING_OPTIONS_GRAPHICS_EFFECTSING_DESC=Add sing effects in golden notes
 ;TODO: SING_OPTIONS_GRAPHICS_VISUALIZER_DESC=Replace video with visual effects
@@ -198,6 +200,7 @@
 ;TODO: SING_OPTIONS_ADVANCED_PARTYPOPUP=Party assistant
 ;TODO: SING_OPTIONS_ADVANCED_TOPSCORES=Top Scores
 ;TODO: SING_OPTIONS_ADVANCED_SING_TIMEBAR_MODE=Song time
+;TODO: SING_OPTIONS_ADVANCED_CHECKUPDATES=Check for updates
 
 ;TODO: SING_OPTIONS_ADVANCED_DEBUG_DESC=Displays the frames per second of the game
 ;TODO: SING_OPTIONS_ADVANCED_OSCILLOSCOPE_DESC=Displays a voice signal in sing screen
@@ -206,6 +209,7 @@
 ;TODO: SING_OPTIONS_ADVANCED_PARTYPOPUP_DESC=Show menu when selecting a song in party mode
 ;TODO: SING_OPTIONS_ADVANCED_TOPSCORES_DESC=Displays a player's top 5 scores
 ;TODO: SING_OPTIONS_ADVANCED_SING_TIMEBAR_MODE_DESC=Choose the time to show in the bottom bar when singing a song
+;TODO: SING_OPTIONS_ADVANCED_CHECKUPDATES_DESC=Check at startup if there is a new version of the game
 
 ;TODO: SING_OPTIONS_ADVANCED_RESTORE_CONFIG=Restore configuration
 ;TODO: SING_OPTIONS_ADVANCED_RESTORE_CONFIG_CONFIRMATION=Restore the configuration to default values?
@@ -647,8 +651,11 @@
 ;TODO: MSG_QUESTION_TITLE=Question
 ;TODO: MSG_QUIT_USWP=Do you really want to leave?
 ;TODO: MSG_END_PARTY=Really leave party mode?
+;TODO: MSG_UPDATE_AVAILABLE=New version %s available. Do you want to update?
+;TODO: MSG_UPDATE_DOWNLOADING=Downloading update
 
 ;TODO: ERROR_NO_SONGS=No songs loaded
+;TODO: ERROR_UPDATE_DOWNLOAD=The update could not be downloaded
 ;TODO: ERROR_NO_PLUGINS=No plugins loaded
 ;TODO: ERROR_LOADING_SONGS=Wait for loading all the songs
 ;TODO: ERROR_CORRUPT_SONG=Song could not be loaded.

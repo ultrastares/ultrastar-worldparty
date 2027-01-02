@@ -631,9 +631,6 @@ var
   I: integer;
 begin
   Result := fName;
-  if (PathDelim = '/') then
-    Exit;
-
   for I := 1 to Length(Result) do
   begin
     if (Result[I] = PathDelim) then
@@ -756,7 +753,7 @@ var
   DelimPos: integer;
   I: integer;
 begin
-  SetLength(Result, 0);
+  Result := nil;
 
   if (Length(Self.ToUTF8(true)) = 0) then
     Exit;

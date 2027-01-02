@@ -228,7 +228,7 @@ end;
 {* First remove accents and convert special letters to ASCII, later remove all special characters *}
 function RemoveSpecialChars(const Src: UTF8String): UTF8String;
 begin
-  Result := UTF8LowerCase(Trim(ReplaceRegExpr('[^a-zA-Z0-9]+', TEncoding.ASCII.GetString(TEncoding.ASCII.GetBytes(Src)), ' ', false)));
+  Result := UTF8LowerCase(Trim(ReplaceRegExpr('[^a-zA-Z0-9]+', AnsiString(TEncoding.ASCII.GetString(TEncoding.ASCII.GetBytes(UnicodeString(Src)))), ' ', false)));
 end;
 
 function RGBToHex(R, G, B: integer): string;

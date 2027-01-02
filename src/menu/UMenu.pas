@@ -1074,7 +1074,6 @@ end;
 
 procedure TMenu.DelButton(Num: integer; ShiftButton: boolean);
 var
-  OldX, OldY: real;
   I, IntNum: integer;
 begin
   IntNum := Length(Self.Button) - 1;

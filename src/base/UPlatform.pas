@@ -47,6 +47,8 @@ uses
   SysUtils;
 
 type
+  TDownloadProgress = function(BytesRead: int64): boolean of object; //it returns false to cancel the download
+
   TPlatform = class
     function GetExecutionDir(): IPath;
     procedure Init; virtual;
@@ -54,6 +56,10 @@ type
     function TerminateIfAlreadyRunning(var WndTitle: string): boolean; virtual;
     procedure Halt; virtual;
     procedure RestartApplication; virtual;
+    function DownloadText(const Url: string): string; virtual;
+    function DownloadInstaller(const Url: string; Progress: TDownloadProgress): IPath; virtual;
+    function RunInstaller(const Installer: IPath; const LanguageCode: string): boolean; virtual;
+    procedure OpenUrl(const Url: string); virtual;
 
     function GetLogPath:        IPath; virtual; abstract;
     function GetGameSharedPath: IPath; virtual; abstract;
@@ -65,7 +71,7 @@ type
 implementation
 
 uses
-
+  Process,
   {$IF Defined(MSWINDOWS)}
   UPlatformWindows,
   {$ELSEIF Defined(DARWIN)}
@@ -115,6 +121,54 @@ begin
     fpSystem(ParamStr(0) + ' &');
     System.Halt(0);
   {$ENDIF}
+end;
+
+{**
+ * Returns the content of an URL or raises an exception if it is not possible
+ *}
+function TPlatform.DownloadText(const Url: string): string;
+begin
+  if not Process.RunCommand('curl', ['-fsSL', '-m', '15', Url], Result) then
+    raise Exception.Create('curl failed with '+Url);
+end;
+
+{**
+ * Downloads a game installer to the temporary directory or raises an exception if it is not possible. Only for Windows
+ *}
+function TPlatform.DownloadInstaller(const Url: string; Progress: TDownloadProgress): IPath;
+begin
+  Result := nil;
+  raise Exception.Create('there is no installer for this platform');
+end;
+
+{**
+ * Runs a game installer in the language of the ISO code, the game must be closed after it. Returns false if the user rejects the permissions
+ *}
+function TPlatform.RunInstaller(const Installer: IPath; const LanguageCode: string): boolean;
+begin
+  Result := false;
+end;
+
+{**
+ * Opens an URL in the default web browser
+ *}
+procedure TPlatform.OpenUrl(const Url: string);
+var
+  Browser: TProcess;
+begin
+  Browser := TProcess.Create(nil);
+  try
+    try
+      Browser.Executable := {$IFDEF DARWIN}'open'{$ELSE}'xdg-open'{$ENDIF};
+      Browser.Parameters.Add(Url);
+      Browser.Execute();
+    except
+      on E: Exception do
+        ULog.Log.LogError(E.Message, 'TPlatform.OpenUrl');
+    end;
+  finally
+    Browser.Free();
+  end;
 end;
 
 {**

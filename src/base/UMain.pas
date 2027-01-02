@@ -36,7 +36,6 @@ uses
 
 var
   CheckMouseButton: boolean; // for checking mouse motion
-  MAX_FPS: Byte; // 0 to 255 is enough
 
 
 procedure Main;
@@ -102,6 +101,7 @@ uses
   USongQueue,
   USongs,
   UTime,
+  UUpdater,
   UWebcam;
 
 procedure Main;
@@ -174,6 +174,9 @@ begin
     UIni.Ini := TIni.Create();
     UIni.Ini.Load();
     UIni.Ini.Save(); // it is possible that this is the first run, create a .ini file if neccessary
+
+    if UIni.Ini.CheckUpdates = 1 then
+      UUpdater.Updater := UUpdater.TUpdater.Create(); //the main screen shows the result
 
     //load and check songs and get covers and category covers
     UCatCovers.CatCovers := TCatCovers.Create();
@@ -287,7 +290,6 @@ var
   Report: string;
   I,J: Integer;
 begin
-  Max_FPS := UIni.Ini.MaxFramerate;
   SDL_StartTextInput;
   Done := false;
   J := 0;
@@ -304,9 +306,9 @@ begin
       Done := not Display.Draw;
       SwapBuffers;
 
-      // FPS limiter
+      //FPS limiter, needed also in automatic mode because vertical synchronization can be disabled in the driver or not work with minimized window
       TicksCurrent := SDL_GetTicks;
-      Delay := 1000 div MAX_FPS - (TicksCurrent - TicksBeforeFrame);
+      Delay := 1000 div UGraphic.GetMaxFramerate() - (TicksCurrent - TicksBeforeFrame);
 
       if Delay >= 1 then
         SDL_Delay(Delay);
@@ -453,6 +455,8 @@ begin
               KeepGoing := ScreenPopupSendScore.ParseMouse(mouseBtn, mouseDown, Event.button.x, Event.button.y)
             else if (ScreenPopupScoreDownload <> nil) and (ScreenPopupScoreDownload.Visible) then
               KeepGoing := ScreenPopupScoreDownload.ParseMouse(mouseBtn, mouseDown, Event.button.x, Event.button.y)
+            else if Assigned(UGraphic.ScreenPopupUpdate) and UGraphic.ScreenPopupUpdate.Visible then
+              KeepGoing := UGraphic.ScreenPopupUpdate.ParseMouse(mouseBtn, mouseDown, Event.button.x, Event.button.y)
             else
             begin
               KeepGoing := Display.ParseMouse(mouseBtn, mouseDown, Event.button.x, Event.button.y);
@@ -541,7 +545,7 @@ begin
             end;
 
 			SimKey :=0;
-            if((Event.key.keysym.sym > Low(LongWord)) and (Event.key.keysym.sym < High(LongWord))) then
+            if (Event.key.keysym.sym > 0) then
             begin
               SimKey := Event.key.keysym.sym;
             end;
@@ -563,6 +567,8 @@ begin
               KeepGoing := ScreenPopupSendScore.ParseInput(SimKey, KeyCharUnicode, true)
             else if (ScreenPopupScoreDownload <> nil) and (ScreenPopupScoreDownload.Visible) then
               KeepGoing := ScreenPopupScoreDownload.ParseInput(SimKey, KeyCharUnicode, true)
+            else if Assigned(UGraphic.ScreenPopupUpdate) and UGraphic.ScreenPopupUpdate.Visible then
+              KeepGoing := UGraphic.ScreenPopupUpdate.ParseInput(SimKey, KeyCharUnicode, true)
             else if (Display.ShouldHandleInput(SimKey, KeyCharUnicode, true, SuppressKey)) then
             begin
               // check if screen wants to exit

@@ -487,7 +487,7 @@ begin
       FillChar(RecordInfo, SizeOf(RecordInfo), 0);
       // retrieve recording device info
       BASS_RecordGetInfo(RecordInfo);
-      Channels := EnsureRange(Hi(Hi(RecordInfo.formats)), 1, 32);
+      Channels := EnsureRange(integer(RecordInfo.formats shr 24), 1, 32); //the highest byte is the number of channels
       {$IFDEF MSWINDOWS}
       RealChannels := GetRealChannels(DeviceInfo.driver);
       if RealChannels > 0 then

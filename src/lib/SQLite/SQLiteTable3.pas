@@ -764,7 +764,6 @@ function TSQLiteDatabase.ContainsColumn(Table: String; Column: String) : boolean
 var
   sql: string;
   ds: TSqliteTable;
-  i : integer;
 begin
   sql := 'PRAGMA TABLE_INFO('+Table+');';
   ds := self.GetTable(sql);
@@ -1061,10 +1060,10 @@ begin
           if fResults[i] <> nil then
           begin
             setstring(string(fResults[i]^), nil, 0);
-            dispose(fResults[i]);
+            FreeMem(fResults[i]);
           end;
       else
-        dispose(fResults[i]);
+        FreeMem(fResults[i]);
       end;
     end;
     fResults.Free;
@@ -1073,7 +1072,7 @@ begin
     fCols.Free;
   if Assigned(fColTypes) then
     for i := 0 to fColTypes.Count - 1 do
-      dispose(fColTypes[i]);
+      FreeMem(fColTypes[i]);
   fColTypes.Free;
   inherited;
 end;

@@ -52,6 +52,7 @@ type
     private
       ReturnToSongScreenAfterLoadSongs: boolean;
       function CheckSongs(): boolean;
+      class procedure HandleUpdateConfirmation(Value: boolean; Data: Pointer); static;
   end;
 
 implementation
@@ -72,9 +73,11 @@ uses
   UScreenOptions,
   UScreenOptionsMicrophones,
   UScreenPlayerSelector,
+  UScreenPopup,
   UScreenStatMain,
   UScreenAbout,
-  UUnicodeUtils;
+  UUnicodeUtils,
+  UUpdater;
 
 const
   ITEMS_PER_ROW = 3;   // Number of buttons for row of buttons in Main menu.
@@ -210,6 +213,7 @@ end;
 function TScreenMain.Draw: boolean;
 var
   ProgressSong: TProgressSong;
+  Version: string;
 begin
   inherited Draw;
   Result := true;
@@ -230,6 +234,25 @@ begin
     Self.TextByName('TextProgressSongs').Visible := false;
     if ProgressSong.Total > 0 then
       UGraphic.ScreenPopupError.Visible := false;
+  end;
+  if //ask to update if there is a new version, waiting until the screen is totally visible and without other messages
+    Assigned(UUpdater.Updater)
+    and UUpdater.Updater.Finished
+    and (UDisplay.Display.CurrentScreen = @UGraphic.ScreenMain)
+    and (not Assigned(UDisplay.Display.NextScreen))
+    and (not UGraphic.ScreenPopupCheck.Visible)
+    and (not UGraphic.ScreenPopupError.Visible)
+    and (not UGraphic.ScreenPopupInfo.Visible)
+  then
+  begin
+    Version := UUpdater.Updater.GetNewVersion();
+    FreeAndNil(UUpdater.Updater);
+    if Version <> '' then
+      UGraphic.ScreenPopupCheck.ShowPopup(
+        Format(ULanguage.Language.Translate('MSG_UPDATE_AVAILABLE'), [Version]),
+        @HandleUpdateConfirmation,
+        nil
+      );
   end;
 end;
 
@@ -256,6 +279,22 @@ begin
     UGraphic.ScreenPopupError.ShowPopup(ULanguage.Language.Translate('ERROR_NO_SONGS'))
   else
     Result := true;
+end;
+
+class procedure TScreenMain.HandleUpdateConfirmation(Value: boolean; Data: Pointer);
+begin
+  if not Value then
+    Exit;
+
+  if UUpdater.TUpdater.InstallerUrl = '' then
+    UUpdater.TUpdater.OpenWebsite()
+  else
+  begin
+    if not Assigned(UGraphic.ScreenPopupUpdate) then
+      UGraphic.ScreenPopupUpdate := TScreenPopupUpdate.Create();
+
+    UGraphic.ScreenPopupUpdate.ShowPopup();
+  end;
 end;
 
 procedure TScreenMain.ReloadSongs(ScreenReturn: boolean = true);

@@ -14,6 +14,8 @@ ${LangFileString} oninit_alreadyinstalled "ist bereits installiert"
 ${LangFileString} oninit_closeWorldParty "kann nicht während der Laufzeit deinstalliert werden. Soll es geschlossen werden?"
 ${LangFileString} oninit_updateWorldParty "Möchtest du das Programm aktualisieren von"
 ${LangFileString} oninit_uninstall "Möchtest du die alte Version entfernen? (empfohlen)"
+${LangFileString} oninit_uninstallold "Diese Version wird vor der Installation der neuen deinstalliert. Deine Songs, Punktestände und Einstellungen bleiben erhalten. Möchtest du fortfahren?"
+${LangFileString} oninit_uninstallerror "Die alte Version konnte nicht deinstalliert werden. Schließe das Spiel, deinstalliere es über Windows und starte diesen Installer erneut."
 
 ${LangFileString} update_connect "Mit dem Internet verbinden und nach aktueller Version suchen"
 ${LangFileString} button_next "Weiter >"
@@ -86,6 +88,11 @@ ${LangFileString} page_settings_sorting_label "Sortierung:"
 ${LangFileString} page_settings_sorting_info "Kriterium zum Sortieren der Lieder wählen."
 ${LangFileString} page_settings_songdir_label "SongDir"
 ${LangFileString} page_settings_songdir_info "Hier kann ein weiterer Ordner mit Songs für ${name} angegeben werden."
+
+; Classic themes
+
+${LangFileString} themes_download "Die klassischen WorldParty-Themes herunterladen"
+${LangFileString} themes_error "Die klassischen WorldParty-Themes konnten nicht heruntergeladen werden. Das Spiel funktioniert auch ohne sie und du kannst sie später hier herunterladen:$\r$\n${releases}"
 
 ; Finish Page:
 

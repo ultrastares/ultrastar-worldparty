@@ -47,10 +47,14 @@ type
 
       function GetSpecialPath(CSIDL: integer): IPath;
       procedure DetectLocalExecution();
-      procedure RestartApplication;
+      procedure Download(const Url: string; Output: TStream; Progress: TDownloadProgress);
     public
       procedure Init; override;
       function TerminateIfAlreadyRunning(var WndTitle: String): Boolean; override;
+      function DownloadText(const Url: string): string; override;
+      function DownloadInstaller(const Url: string; Progress: TDownloadProgress): IPath; override;
+      function RunInstaller(const Installer: IPath; const LanguageCode: string): boolean; override;
+      procedure OpenUrl(const Url: string); override;
 
       function GetLogPath: IPath; override;
       function GetGameSharedPath: IPath; override;
@@ -65,7 +69,8 @@ implementation
 uses
   SysUtils,
   ShlObj,
-  UConfig;
+  UConfig,
+  WinInet;
 
 procedure TPlatformWindows.Init;
 begin
@@ -190,10 +195,105 @@ begin
   end;
 end;
 
-procedure TPlatformWindows.RestartApplication;
+{ Raises an exception if the download can't be completed or the progress function cancels it }
+procedure TPlatformWindows.Download(const Url: string; Output: TStream; Progress: TDownloadProgress);
+const
+  TIMEOUT: DWORD = 15000; //milliseconds
+var
+  Session, Request: HINTERNET;
+  Buffer: array [0..65535] of byte;
+  BytesRead, Index, Size, Status: DWORD;
 begin
-  ShellExecute(0, nil, PChar(ParamStr(0)), nil, nil, SW_SHOWNORMAL);
-  Halt;
+  Request := nil;
+  Session := WinInet.InternetOpenA(PAnsiChar(USWP_STRING), INTERNET_OPEN_TYPE_PRECONFIG, nil, nil, 0);
+  try
+    WinInet.InternetSetOptionA(Session, INTERNET_OPTION_CONNECT_TIMEOUT, @TIMEOUT, SizeOf(TIMEOUT));
+    WinInet.InternetSetOptionA(Session, INTERNET_OPTION_RECEIVE_TIMEOUT, @TIMEOUT, SizeOf(TIMEOUT));
+    Request := WinInet.InternetOpenUrlA(
+      Session,
+      PAnsiChar(Url),
+      nil,
+      0,
+      INTERNET_FLAG_SECURE or INTERNET_FLAG_RELOAD or INTERNET_FLAG_NO_CACHE_WRITE or INTERNET_FLAG_NO_COOKIES or INTERNET_FLAG_NO_UI,
+      0
+    );
+    if Request = nil then
+      raise Exception.CreateFmt('connection error %d with %s', [Windows.GetLastError(), Url]);
+
+    Index := 0;
+    Size := SizeOf(Status);
+    Status := 0;
+    WinInet.HttpQueryInfoA(Request, HTTP_QUERY_STATUS_CODE or HTTP_QUERY_FLAG_NUMBER, @Status, Size, Index);
+    if Status <> HTTP_STATUS_OK then
+      raise Exception.CreateFmt('HTTP status %d with %s', [Status, Url]);
+
+    repeat
+      BytesRead := 0;
+      if not WinInet.InternetReadFile(Request, @Buffer, SizeOf(Buffer), BytesRead) then
+        raise Exception.CreateFmt('read error %d with %s', [Windows.GetLastError(), Url]);
+
+      Output.WriteBuffer(Buffer, BytesRead);
+      if Assigned(Progress) and (not Progress(Output.Position)) then
+        raise Exception.Create('download cancelled');
+    until BytesRead = 0;
+  finally
+    if Request <> nil then
+      WinInet.InternetCloseHandle(Request);
+
+    WinInet.InternetCloseHandle(Session);
+  end;
+end;
+
+function TPlatformWindows.DownloadText(const Url: string): string;
+var
+  Output: TStringStream;
+begin
+  Output := TStringStream.Create('');
+  try
+    Self.Download(Url, Output, nil);
+    Result := Output.DataString;
+  finally
+    Output.Free();
+  end;
+end;
+
+function TPlatformWindows.DownloadInstaller(const Url: string; Progress: TDownloadProgress): IPath;
+var
+  Directory: array [0..MAX_PATH] of WideChar;
+  Output: TStream;
+begin
+  if Windows.GetTempPathW(Length(Directory), @Directory) = 0 then
+    raise Exception.Create('temporary directory not found');
+
+  Result := UPath.Path(WideString(Directory)).Append(SysUtils.ExtractFileName(Url));
+  Output := UPath.TBinaryFileStream.Create(Result, fmCreate);
+  try
+    try
+      Self.Download(Url, Output, Progress);
+    finally
+      Output.Free();
+    end;
+  except
+    Result.DeleteFile();
+    raise;
+  end;
+end;
+
+function TPlatformWindows.RunInstaller(const Installer: IPath; const LanguageCode: string): boolean;
+begin
+  Result := ShellAPI.ShellExecuteW(
+    0,
+    'open',
+    PWideChar(Installer.ToWide()),
+    PWideChar(UnicodeString('/UPDATE /LANGUAGE='+LanguageCode)),
+    nil,
+    SW_SHOWNORMAL
+  ) > 32;
+end;
+
+procedure TPlatformWindows.OpenUrl(const Url: string);
+begin
+  ShellAPI.ShellExecute(0, 'open', PChar(Url), nil, nil, SW_SHOWNORMAL);
 end;
 
 function TPlatformWindows.GetLogPath: IPath;

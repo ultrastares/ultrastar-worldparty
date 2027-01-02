@@ -226,6 +226,7 @@ type
       SingScores:         integer;
       TopScores:          integer;
       SingTimebarMode:    integer;
+      CheckUpdates:       integer;
       FindUnsetMedley:    integer;
 
       // WebCam
@@ -336,6 +337,8 @@ type
 const
   IShowDuets:         array[0..2] of UTF8String  = ('Off', 'On', 'Both versions');
   IShowScores:        array[0..2] of UTF8String  = ('Off', 'When exists', 'On');
+  IMaxFramerate:      array[0..8] of UTF8String  = ('Auto', '60', '75', '100', '120', '144', '165', '180', '240');
+  IMaxFramerateVals:  array[0..8] of integer     = (0, 60, 75, 100, 120, 144, 165, 180, 240); //0 is the monitor refresh rate
   IScreens:           array[0..1] of UTF8String  = ('1', '2');
   IFullScreen:        array[0..2] of UTF8String  = ('Off', 'On', 'Borderless');
   IVisualizer:        array[0..3] of UTF8String  = ('Off', 'WhenNoVideo', 'WhenNoVideoAndImage', 'On');
@@ -467,6 +470,7 @@ function TIni.GetSortingNames(): TUTF8StringDynArray;
 var
   I: integer;
 begin
+  Result := nil;
   SetLength(Result, Length(ISorting));
   for I := 0 to High(ISorting) do
   begin
@@ -483,6 +487,7 @@ const
 var
   I: integer;
 begin
+  Result := nil;
   SetLength(Result, Length(IHexGrayColor));
   Result[0] := ULanguage.Language.Translate('C_COLOR_BLACK');
   for I := 1 to High(GRAYS) do
@@ -838,7 +843,7 @@ var
   CurrentMode, ModeIter, MaxMode: TSDL_DisplayMode;
   CurrentRes, ResString: string;
 begin
-  MaxFramerate := IniFile.ReadInteger('Graphics', 'MaxFramerate', 100);
+  Self.MaxFramerate := Self.ReadArrayIndex(UIni.IMaxFramerate, IniFile, 'Graphics', 'MaxFramerate', 0);
   // Screens
   Screens := ReadArrayIndex(IScreens, IniFile, 'Graphics', 'Screens', 0);
   Self.Split := ReadArrayIndex(Switch, IniFile, 'Graphics', 'Split', 0);
@@ -985,6 +990,7 @@ var
   LanguageIsoCode: integer;
   Lang, FallbackLang: string;
   Profile: TStringDynArray;
+  WebScoresDir: IPath;
 begin
   GamePath := Platform.GetGameUserPath;
 
@@ -1072,10 +1078,10 @@ begin
   // Update Webs Scores
   DataBase.AddWebsite;
 
-  // Webs Scores Path
-  WebScoresPath := Path(IniFile.ReadString('Directories', 'WebScoresDir', WebsitePath.ToNative));
-  if not(DirectoryExists(WebScoresPath.ToNative)) then
-    WebScoresPath :=  WebsitePath;
+  // Webs Scores Path, only if it is not the default one
+  WebScoresDir := UPath.Path(IniFile.ReadString('Directories', 'WebScoresDir', ''));
+  if SysUtils.DirectoryExists(WebScoresDir.ToNative()) then
+    UPathUtils.WebScoresPath := WebScoresDir;
 
   // ShowWebScore
   if (Length(DllMan.Websites) > 0) then
@@ -1165,7 +1171,7 @@ begin
   Self.Debug := ReadArrayIndex(Switch, IniFile, 'Advanced', 'Debug', 0);
   Self.Oscilloscope := ReadArrayIndex(Switch, IniFile, 'Advanced', 'Oscilloscope', 0);
   VisualizerOption := ReadArrayIndex(IVisualizer, IniFile, 'Graphics', 'Visualization', IGNORE_INDEX, 'Off');
-  Self.EffectSing := ReadArrayIndex(Switch, IniFile, 'Advanced', 'EffectSing', IGNORE_INDEX, 'On');
+  Self.EffectSing := ReadArrayIndex(Switch, IniFile, 'Graphics', 'EffectSing', IGNORE_INDEX, 'On');
   Self.AskBeforeExit := ReadArrayIndex(Switch, IniFile, 'Advanced', 'AskBeforeExit', IGNORE_INDEX, 'On');
   OnSongClick := ReadArrayIndex(IOnSongClick, IniFile, 'Advanced', 'OnSongClick', IGNORE_INDEX, 'Sing');
   Self.LineBonus := ReadArrayIndex(Switch, IniFile, 'Advanced', 'LineBonus', 1);
@@ -1178,6 +1184,7 @@ begin
 
   // SingTimebarMode
   SingTimebarMode := ReadArrayIndex(ISingTimebarMode, IniFile, 'Advanced', 'SingTimebarMode', IGNORE_INDEX, 'Remaining');
+  Self.CheckUpdates := ReadArrayIndex(Switch, IniFile, 'Advanced', 'CheckUpdates', IGNORE_INDEX, 'On');
 
   // WebCam
   WebCamID := IniFile.ReadInteger('Webcam', 'ID', 0);
@@ -1245,8 +1252,7 @@ begin
   IniFile.WriteString('General', 'ShowScores', IShowScores[ShowScores]);
   IniFile.WriteString('General', 'FindUnsetMedley', Switch[Self.FindUnsetMedley]);
 
-  // MaxFramerate
-  IniFile.WriteInteger('Graphics', 'MaxFramerate', MaxFramerate);
+  IniFile.WriteString('Graphics', 'MaxFramerate', UIni.IMaxFramerate[Self.MaxFramerate]);
 
   // Screens
   IniFile.WriteString('Graphics', 'Screens', IScreens[Screens]);
@@ -1335,6 +1341,7 @@ begin
 
   // SingTimebarMode
   IniFile.WriteString('Advanced', 'SingTimebarMode', ISingTimebarMode[SingTimebarMode]);
+  IniFile.WriteString('Advanced', 'CheckUpdates', Switch[Self.CheckUpdates]);
   IniFile.WriteString('Jukebox', 'JukeboxSongMenu', Switch[JukeboxSongMenu]);
   IniFile.WriteString('Jukebox', 'JukeboxTimebarMode', IJukeboxTimebarMode[JukeboxTimebarMode]);
   IniFile.WriteString('Jukebox', 'JukeboxRepeatSongList', Switch[JukeboxRepeatSongList]);
