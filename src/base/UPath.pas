@@ -631,9 +631,6 @@ var
   I: integer;
 begin
   Result := fName;
-  if (PathDelim = '/') then
-    Exit;
-
   for I := 1 to Length(Result) do
   begin
     if (Result[I] = PathDelim) then

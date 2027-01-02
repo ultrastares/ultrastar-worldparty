@@ -545,7 +545,7 @@ begin
             end;
 
 			SimKey :=0;
-            if((Event.key.keysym.sym > Low(LongWord)) and (Event.key.keysym.sym < High(LongWord))) then
+            if (Event.key.keysym.sym > 0) then
             begin
               SimKey := Event.key.keysym.sym;
             end;
