@@ -2092,7 +2092,6 @@ var
   I: integer;
 begin
   Song := USongs.CatSongs.Song[Self.Interaction];
-  Self.Text[Self.TextWebsite].text := UTF8Decode('UltraStar España'); //FIXME use the constant
   if //show scores
     (UIni.Ini.ShowScores > 0)
     and (Self.Mode = smNormal)
@@ -2109,6 +2108,7 @@ begin
 
     if (High(UDllManager.DLLMan.Websites) >= 0) then
     begin
+      Self.Text[Self.TextWebsite].Text := UDllManager.DLLMan.Websites[UIni.Ini.ShowWebScore].Name;
       Self.Text[Self.TextOnlineScore1].Text := IntToStr(UDataBase.DataBase.ReadMaxScore(Song.Artist, Song.Title, UDllManager.DLLMan.Websites[UIni.Ini.ShowWebScore].ID, 0));
       Self.Text[Self.TextOnlineScore2].Text := IntToStr(UDataBase.DataBase.ReadMaxScore(Song.Artist, Song.Title, UDllManager.DLLMan.Websites[UIni.Ini.ShowWebScore].ID, 1));
       Self.Text[Self.TextOnlineScore3].Text := IntToStr(UDataBase.DataBase.ReadMaxScore(Song.Artist, Song.Title, UDllManager.DLLMan.Websites[UIni.Ini.ShowWebScore].ID, 2));
@@ -2135,7 +2135,7 @@ begin
       or ((Self.Text[Self.TextOnlineScore3].Text <> '-') and (Self.Text[Self.TextUserOnlineScore3].Text <> '')),
       [Self.TextUserOnlineScore1, Self.TextOnlineScore3]
     );
-    Self.Text[Self.TextWebsite].Visible := Self.Text[Self.TextUserOnlineScore1].Visible;
+    Self.Text[Self.TextWebsite].Visible := Self.Text[Self.TextUserOnlineScore1].Visible and (High(UDllManager.DLLMan.Websites) >= 0);
   end
   else
     Self.SetRangeVisibilityText(false, [Self.TextMyScores, Self.TextOnlineScore3]);
