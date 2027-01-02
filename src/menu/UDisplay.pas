@@ -67,6 +67,9 @@ type
       { software cursor data }
       Cursor_X:              double;
       Cursor_Y:              double;
+      Cursor_W:              integer;
+      Cursor_H:              integer;
+      Cursor_Alpha:          real;
       Cursor_Pressed:        boolean;
 
       // used for cursor fade out when there is no movement
@@ -183,6 +186,7 @@ uses
   ULog,
   UMain,
   UPathUtils,
+  UThemes,
   UTime;
 
 constructor TDisplay.Create;
@@ -225,11 +229,17 @@ begin
 end;
 
 procedure TDisplay.LoadCursor;
+var
+  ThemeStatic: UThemes.TThemeStatic;
 begin
+  UThemes.Theme.ThemeLoadStatic(ThemeStatic, 'Cursor');
   UTexture.Texture.UnLoadTexture(Tex_Cursor_Unpressed);
   UTexture.Texture.UnLoadTexture(Tex_Cursor_Pressed);
-  Tex_Cursor_Unpressed := UTexture.Texture.LoadTexture('Cursor', TEXTURE_TYPE_TRANSPARENT, 0);
-  Tex_Cursor_Pressed := UTexture.Texture.LoadTexture('Cursor_Pressed', TEXTURE_TYPE_TRANSPARENT, 0);
+  Tex_Cursor_Unpressed := UTexture.Texture.LoadTexture('Cursor', ThemeStatic.Typ, 0);
+  Tex_Cursor_Pressed := UTexture.Texture.LoadTexture('Cursor_Pressed', ThemeStatic.Typ, 0);
+  Self.Cursor_W := ThemeStatic.W;
+  Self.Cursor_H := ThemeStatic.H;
+  Self.Cursor_Alpha := ThemeStatic.Alpha;
 end;
 
 destructor TDisplay.Destroy;
@@ -592,7 +602,7 @@ begin
       DrawX := Cursor_X;
       if (ScreenAct = 2) then
         DrawX := DrawX - RenderW;
-      glColor4f(1, 1, 1, Alpha);
+      glColor4f(1, 1, 1, Alpha * Self.Cursor_Alpha);
       glEnable(GL_TEXTURE_2D);
       glEnable(GL_BLEND);
       glDisable(GL_DEPTH_TEST);
@@ -602,13 +612,13 @@ begin
         glVertex2f(DrawX, Cursor_Y);
 
         glTexCoord2f(0, 1);
-        glVertex2f(DrawX, Cursor_Y + 20);
+        glVertex2f(DrawX, Cursor_Y + Self.Cursor_H);
 
         glTexCoord2f(1, 1);
-        glVertex2f(DrawX + 15, Cursor_Y + 20);
+        glVertex2f(DrawX + Self.Cursor_W, Cursor_Y + Self.Cursor_H);
 
         glTexCoord2f(1, 0);
-        glVertex2f(DrawX + 15, Cursor_Y);
+        glVertex2f(DrawX + Self.Cursor_W, Cursor_Y);
       glEnd;
 
       glDisable(GL_BLEND);
