@@ -48,7 +48,6 @@ type
       function GetSpecialPath(CSIDL: integer): IPath;
       procedure DetectLocalExecution();
       procedure Download(const Url: string; Output: TStream; Progress: TDownloadProgress);
-      procedure RestartApplication;
     public
       procedure Init; override;
       function TerminateIfAlreadyRunning(var WndTitle: String): Boolean; override;
@@ -194,12 +193,6 @@ begin
       UseLocalDirs := true;
     end;
   end;
-end;
-
-procedure TPlatformWindows.RestartApplication;
-begin
-  ShellExecute(0, nil, PChar(ParamStr(0)), nil, nil, SW_SHOWNORMAL);
-  Halt;
 end;
 
 { Raises an exception if the download can't be completed or the progress function cancels it }
