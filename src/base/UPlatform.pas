@@ -137,6 +137,7 @@ end;
  *}
 function TPlatform.DownloadInstaller(const Url: string; Progress: TDownloadProgress): IPath;
 begin
+  Result := nil;
   raise Exception.Create('there is no installer for this platform');
 end;
 

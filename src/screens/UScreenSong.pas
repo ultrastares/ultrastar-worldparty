@@ -2418,7 +2418,7 @@ var
   I:      integer;
 
 begin
-  SetLength(Result, 0);
+  Result := nil;
   if CatSongs.Song[Interaction].Main then
   begin
     for I := 0 to Length(CatSongs.Song) - 1 do

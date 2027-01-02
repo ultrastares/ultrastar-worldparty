@@ -532,6 +532,7 @@ end;
 
 function UCS4CharToString(ch: UCS4Char): UCS4String;
 begin
+  Result := nil;
   SetLength(Result, 2);
   Result[0] := ch;
   Result[1] := 0;
@@ -561,6 +562,7 @@ begin
     Count := MaxCount;
 
   // copy (and add zero terminator)
+  Result := nil;
   SetLength(Result, Count + 1);
   for I := 0 to Count-1 do
     Result[I] := str[Index+I];

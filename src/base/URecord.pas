@@ -676,7 +676,7 @@ var
   I, J, Used: integer;
   IsFree: boolean;
 begin
-  SetLength(Result, 0);
+  Result := nil;
   for I := 0 to High(Ini.MicrophonesDevices) do
   begin
     IsFree := false;

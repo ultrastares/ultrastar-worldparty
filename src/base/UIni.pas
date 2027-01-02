@@ -470,6 +470,7 @@ function TIni.GetSortingNames(): TUTF8StringDynArray;
 var
   I: integer;
 begin
+  Result := nil;
   SetLength(Result, Length(ISorting));
   for I := 0 to High(ISorting) do
   begin
@@ -486,6 +487,7 @@ const
 var
   I: integer;
 begin
+  Result := nil;
   SetLength(Result, Length(IHexGrayColor));
   Result[0] := ULanguage.Language.Translate('C_COLOR_BLACK');
   for I := 1 to High(GRAYS) do
