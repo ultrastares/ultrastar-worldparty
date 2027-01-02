@@ -9,7 +9,7 @@ RMDir /r "$INSTDIR\Themes"
 RMDir /r "$INSTDIR\Skins"
 RMDir /r "$INSTDIR\Plugins"
 RMDir /r "$INSTDIR\Languages"
-RMDir /r "$INSTDIR\Webs"
+Delete "$INSTDIR\webs\*.dll"
 RMDir /r "$INSTDIR\Avatars"
 
 ; Create Directories:

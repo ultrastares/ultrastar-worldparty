@@ -14,6 +14,8 @@ ${LangFileString} oninit_alreadyinstalled "Ya esta instalado"
 ${LangFileString} oninit_closeWorldParty "No puedo desinstalar ultrastar mientras esta funcionando, ¿quieres cerrarlo?"
 ${LangFileString} oninit_updateWorldParty "¿Quieres actualizar la instalación desde...?"
 ${LangFileString} oninit_uninstall "¿Quieres desinstalar la antigua versión? (recomendado)"
+${LangFileString} oninit_uninstallold "Se desinstalará antes de instalar la nueva versión, conservando tus canciones, puntuaciones y configuración. ¿Quieres continuar?"
+${LangFileString} oninit_uninstallerror "No se ha podido desinstalar la versión antigua. Cierra el juego, desinstálalo desde Windows y vuelve a abrir este instalador."
 
 ${LangFileString} update_connect "Estableciendo conexión a internet para comprobar una nueva versión"
 ${LangFileString} button_next "Siguiente"

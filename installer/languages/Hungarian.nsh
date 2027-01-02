@@ -15,6 +15,8 @@ ${LangFileString} oninit_alreadyinstalled "már telepítve van"
 ${LangFileString} oninit_closeWorldParty "nem eltávolítható, ha még fut! Kívánja a program bezárását?"
 ${LangFileString} oninit_updateWorldParty "Kívánja-e a programot frissíteni errõl a helyrõl:"
 ${LangFileString} oninit_uninstall "Do you want to uninstall the old version? (recommended)"
+${LangFileString} oninit_uninstallold "Az új verzió telepítése előtt el lesz távolítva, de a dalaid, pontszámaid és beállításaid megmaradnak. Szeretnéd folytatni?"
+${LangFileString} oninit_uninstallerror "A régi verziót nem sikerült eltávolítani. Zárd be a játékot, távolítsd el a Windowsban, majd indítsd el újra ezt a telepítőt."
 
 ${LangFileString} update_connect "Új verzió keresése az interneten"
 ${LangFileString} button_next "Tovább >"

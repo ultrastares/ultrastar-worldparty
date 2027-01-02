@@ -14,6 +14,8 @@ ${LangFileString} oninit_alreadyinstalled "ist bereits installiert"
 ${LangFileString} oninit_closeWorldParty "kann nicht während der Laufzeit deinstalliert werden. Soll es geschlossen werden?"
 ${LangFileString} oninit_updateWorldParty "Möchtest du das Programm aktualisieren von"
 ${LangFileString} oninit_uninstall "Möchtest du die alte Version entfernen? (empfohlen)"
+${LangFileString} oninit_uninstallold "Diese Version wird vor der Installation der neuen deinstalliert. Deine Songs, Punktestände und Einstellungen bleiben erhalten. Möchtest du fortfahren?"
+${LangFileString} oninit_uninstallerror "Die alte Version konnte nicht deinstalliert werden. Schließe das Spiel, deinstalliere es über Windows und starte diesen Installer erneut."
 
 ${LangFileString} update_connect "Mit dem Internet verbinden und nach aktueller Version suchen"
 ${LangFileString} button_next "Weiter >"

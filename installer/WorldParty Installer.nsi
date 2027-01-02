@@ -51,7 +51,6 @@ OutFile "dist\${installerexe}.exe"
 !include "${path_settings}\themes_list.nsh"
 
 InstallDir "${PRODUCT_PATH}"
-InstallDirRegKey "${PRODUCT_UNINST_ROOT_KEY}" "${PRODUCT_UNINST_KEY}" "InstallDir"
 
 ; Windows asks for admin rights when the installer starts (manifest)
 RequestExecutionLevel admin
@@ -176,6 +175,119 @@ Function DetermineUserDataDir
 	StrCpy $UserDataPath "$APPDATA\${exe}"
 	SetShellVarContext all
 	StrCpy $ConfigIniPath "$UserDataPath\config.ini"
+FunctionEnd
+
+; copies a file or folder of the user from the old version ($R1), only if it isn't already in the user folder
+!macro CopyUserData Name
+	RMDir "$UserDataPath\${Name}" ; only deletes an empty folder
+	${If} ${FileExists} "$R1\${Name}"
+	${AndIfNot} ${FileExists} "$UserDataPath\${Name}"
+		CopyFiles /SILENT "$R1\${Name}" "$UserDataPath"
+	${EndIf}
+!macroend
+
+; reads the path of the uninstaller, forgetting the installation if it was deleted by hand
+!macro ReadUninstaller Output
+	ReadRegStr ${Output} ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}" "UninstallString"
+	${If} ${Output} != ""
+	${AndIfNot} ${FileExists} "${Output}"
+		DeleteRegKey ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}"
+		StrCpy ${Output} ""
+	${EndIf}
+!macroend
+
+; Warns that the version found in the 32 bits registry will be uninstalled, or cancels the installation
+Function AskRemoveOldVersion
+
+	SetRegView 32
+	!insertmacro ReadUninstaller $R0
+	ReadRegStr $R1 ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}" "DisplayVersion"
+	SetRegView 64
+	${If} $R0 != ""
+		MessageBox MB_YESNO|MB_ICONEXCLAMATION \
+			"${name} $R1 $(oninit_alreadyinstalled).$\n$\n$(oninit_uninstallold)" \
+			/SD IDYES IDYES accepted
+		Abort
+	${EndIf}
+accepted:
+
+FunctionEnd
+
+; Uninstalls the versions that used the 32 bits registry, keeping the files of the user.
+; They allowed to write in their folder, so these files can be there
+Function RemoveOldVersion
+
+	SetRegView 32
+	!insertmacro ReadUninstaller $R0
+	SetRegView 64
+	${If} $R0 == ""
+		Return
+	${EndIf}
+	${GetParent} "$R0" $R1
+
+	; the old uninstaller deletes the scores not sent yet to the websites
+	InitPluginsDir
+	CreateDirectory "$PLUGINSDIR\webs"
+	CopyFiles /SILENT "$R1\webs\*.usc" "$PLUGINSDIR\webs"
+	CopyFiles /SILENT "$R1\webs\*.txt" "$PLUGINSDIR\webs"
+
+	ExecWait '"$R0" /S _?=$R1'
+	SetRegView 32
+	ReadRegStr $R2 ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}" "UninstallString"
+	SetRegView 64
+	${If} $R2 != ""
+		MessageBox MB_OK|MB_ICONSTOP "$(oninit_uninstallerror)" /SD IDOK
+		Abort
+	${EndIf}
+	Delete "$R0"
+
+	StrCpy $R2 $R1 ; if the folder is the same, the files of the user are already in their place
+	${If} $R1 != $INSTDIR
+		StrCpy $R2 $UserDataPath
+		CreateDirectory "$UserDataPath"
+		!insertmacro CopyUserData "config.ini"
+		!insertmacro CopyUserData "Ultrastar.db"
+		!insertmacro CopyUserData "playlists"
+		!insertmacro CopyUserData "screenshots"
+
+		; the songs are moved because of their size
+		RMDir "$INSTDIR\songs" ; only deletes an empty folder
+		${If} ${FileExists} "$R1\songs"
+		${AndIfNot} ${FileExists} "$INSTDIR\songs"
+			CreateDirectory "$INSTDIR"
+			ClearErrors
+			Rename "$R1\songs" "$INSTDIR\songs"
+			${If} ${Errors} ; other drive
+				CopyFiles "$R1\songs" "$INSTDIR"
+			${EndIf}
+		${EndIf}
+	${EndIf}
+
+	CreateDirectory "$R2\webs"
+	FindFirst $R3 $R4 "$PLUGINSDIR\webs\*.*"
+	${DoWhile} $R4 != ""
+		${IfNot} ${FileExists} "$R2\webs\$R4"
+			; the first 26.12 installer included by mistake two files with old scores
+			StrCpy $R6 ""
+			FileOpen $R5 "$PLUGINSDIR\webs\$R4" r
+			FileRead $R5 $R6
+			StrCpy $R6 $R6 19
+			FileSeek $R5 0 END $R7
+			FileClose $R5
+			${If} $R7 != 394
+				StrCpy $R6 ""
+			${EndIf}
+			${If} $R6 != "06/05/2019|21:57:12"
+			${AndIf} $R6 != "06/05/2019|21:58:50"
+				CopyFiles /SILENT "$PLUGINSDIR\webs\$R4" "$R2\webs"
+			${EndIf}
+		${EndIf}
+		FindNext $R3 $R4
+	${Loop}
+	FindClose $R3
+	RMDir "$R2\webs"
+	RMDir "$R1"
+
 FunctionEnd
 
 Function Settings
@@ -330,8 +442,10 @@ Function un.DeleteAll
 	${If} $CB_SCORES_State == "1" ; Remove highscores
 		SetShellVarContext current
 		Delete "$APPDATA\${exe}\Ultrastar.db" 
+		RMDir /r "$APPDATA\${exe}\webs"
 		SetShellVarContext all
 		Delete "$INSTDIR\Ultrastar.db"
+		RMDir /r "$INSTDIR\webs"
 	${EndIf}
 
 	${If} $CB_SCREENSHOTS_State == "1" ; Remove screenshots
@@ -371,6 +485,9 @@ Section "${name}"
 
 	SectionIn RO
 
+	Call DetermineUserDataDir
+	Call RemoveOldVersion
+
 	${If} $Update == "1" ; remove the previous version without questions, keeping the user files
 		ReadRegStr $R0 "${PRODUCT_UNINST_ROOT_KEY}" "${PRODUCT_UNINST_KEY}" 'InstallDir'
 		ReadRegStr $R1 "${PRODUCT_UNINST_ROOT_KEY}" "${PRODUCT_UNINST_KEY}" 'UninstallString'
@@ -382,8 +499,6 @@ Section "${name}"
 
 	SetOutPath $INSTDIR
 	SetOverwrite try
-	
-	Call DetermineUserDataDir
 	
 	!include "${path_settings}\files_main_install.nsh"
 
@@ -509,6 +624,8 @@ SectionEnd
 
 Function .onInit
 
+	SetRegView 64 ; the game is 64 bits, but the installer is 32 bits
+
 	System::Call 'kernel32::CreateMutexA(i 0, i 0, t "${exe} Installer.exe") ?e'
 
 	Pop $R0
@@ -517,12 +634,21 @@ Function .onInit
 	MessageBox MB_OK|MB_ICONEXCLAMATION $(oninit_running)
 	Abort
 
+	; folder of the previous installation, except if other one is set with /D. InstallDirRegKey only reads the 32 bits registry
+	ReadRegStr $R0 "${PRODUCT_UNINST_ROOT_KEY}" "${PRODUCT_UNINST_KEY}" "InstallDir"
+	${If} $R0 != ""
+	${AndIf} $INSTDIR == "${PRODUCT_PATH}"
+		StrCpy $INSTDIR $R0
+	${EndIf}
+
 !ifdef ThemesSize
 	ReadRegStr $R0 ${PRODUCT_UNINST_ROOT_KEY} "${PRODUCT_UNINST_KEY}" "Themes"
 	${If} $R0 == "1"
 		!insertmacro SelectSection ${SectionThemes}
 	${EndIf}
 !endif
+
+	!insertmacro ReadUninstaller $R0
 
 	${GetParameters} $R0
 	ClearErrors
@@ -558,6 +684,8 @@ Function .onInit
 		${EndSwitch}
 		Goto done
 	${EndIf}
+
+	Call AskRemoveOldVersion
 
 	ReadRegStr $R0 "${PRODUCT_UNINST_ROOT_KEY}" "${PRODUCT_UNINST_KEY}" 'DisplayVersion'
 
@@ -618,6 +746,8 @@ Function .onGUIEnd
 FunctionEnd
 
 Function un.onInit
+
+	SetRegView 64
 
 	; tasklist has no useful exit code, so find tells if the game is running (0)
 	nsExec::ExecToStack `"$SYSDIR\cmd.exe" /c $SYSDIR\tasklist.exe /NH /FI "IMAGENAME eq ${exe}.exe" | $SYSDIR\find.exe /I "${exe}.exe"`

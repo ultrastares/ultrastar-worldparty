@@ -14,6 +14,8 @@ ${LangFileString} oninit_alreadyinstalled "is already installed"
 ${LangFileString} oninit_closeWorldParty "cannot be uninstalled while its running! Do you want to close it?"
 ${LangFileString} oninit_updateWorldParty "Do you want to update the installation from:"
 ${LangFileString} oninit_uninstall "Do you want to uninstall the old version? (recommended)"
+${LangFileString} oninit_uninstallold "It will be uninstalled before installing the new version, keeping your songs, scores and settings. Do you want to continue?"
+${LangFileString} oninit_uninstallerror "The old version could not be uninstalled. Close the game, uninstall it from Windows and run this installer again."
 
 ${LangFileString} update_connect "Establish internet connection and check for new version"
 ${LangFileString} button_next "Next >"

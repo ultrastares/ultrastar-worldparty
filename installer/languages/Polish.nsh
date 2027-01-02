@@ -14,6 +14,8 @@ ${LangFileString} oninit_alreadyinstalled "jest już zainstalowany"
 ${LangFileString} oninit_closeWorldParty "nie może być odinstalowany dopóki jest uruchomiony! Czy chcesz go zamknąć?"
 ${LangFileString} oninit_updateWorldParty "Czy chcesz zaktualizować instalację z:"
 ${LangFileString} oninit_uninstall "Czy chcesz odinstalować starą wersję? (rekomendowane)"
+${LangFileString} oninit_uninstallold "Zostanie odinstalowany przed instalacją nowej wersji, z zachowaniem piosenek, wyników i ustawień. Czy chcesz kontynuować?"
+${LangFileString} oninit_uninstallerror "Nie udało się odinstalować starej wersji. Zamknij grę, odinstaluj ją w systemie Windows i uruchom ponownie ten instalator."
 
 ${LangFileString} update_connect "Sprawdź połączenie z Internetem i sprawdź nowe wersje"
 ${LangFileString} button_next "Dalej >"

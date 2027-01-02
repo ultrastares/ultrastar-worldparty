@@ -55,4 +55,4 @@
 !define PRODUCT_WEB_SITE "${homepage}"
 !define PRODUCT_UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${name}"
 !define PRODUCT_UNINST_ROOT_KEY "HKLM"
-!define PRODUCT_PATH "$PROGRAMFILES\${name}"
+!define PRODUCT_PATH "$PROGRAMFILES64\${name}"

@@ -14,6 +14,8 @@ ${LangFileString} oninit_alreadyinstalled "já está instalado"
 ${LangFileString} oninit_closeWorldParty "não pode ser desinstalado enquanto está a correr! Deseja fechá-lo?"
 ${LangFileString} oninit_updateWorldParty "Você quer atualizar a instalação de:"
 ${LangFileString} oninit_uninstall "Você quer desinstalar a versão antiga? (recomendado)"
+${LangFileString} oninit_uninstallold "Será desinstalado antes de instalar a nova versão, mantendo as suas músicas, pontuações e definições. Deseja continuar?"
+${LangFileString} oninit_uninstallerror "Não foi possível desinstalar a versão antiga. Feche o jogo, desinstale-o no Windows e execute novamente este instalador."
 
 ${LangFileString} update_connect "Estabelecer conexão com a internet e verifique se há nova versão"
 ${LangFileString} button_next "Seguinte >"
