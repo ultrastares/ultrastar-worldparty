@@ -288,7 +288,7 @@ end;
 function TWebcam.FrameAdjust(Frame: PIplImage): PIplImage;
 var
   Size: CvSize;
-  BrightValue, SaturationValue, HueValue: integer;
+  BrightValue: integer;
   BrightValueConvt: real;
   ImageFrame, TmpFrame, ValueFrame: PIplImage;
 begin

@@ -407,8 +407,7 @@ end;
  *)
 procedure TDataBaseSystem.AddScore(Song: TSong; Level: integer; const Name: UTF8String; Score: integer);
 var
-  ID:        integer;
-  TableData: TSQLiteTable;
+  ID: integer;
 begin
   if not Assigned(ScoreDB) then
     Exit;

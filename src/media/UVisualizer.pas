@@ -108,7 +108,9 @@ type
       fProjectMPath : string;
       fState: TProjectMState;
       fScreen: integer;
+      {$IFDEF UseTexture}
       fVisualTex: GLuint;
+      {$ENDIF}
       fPCMData: TPCMData;
       fRndPCMcount: integer;
       fMatrixStacksInitialized: boolean;
