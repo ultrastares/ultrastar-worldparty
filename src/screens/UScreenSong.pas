@@ -1633,7 +1633,7 @@ begin
   if Self.Text[Self.SearchTextPlaceholder].Visible or UGraphic.ScreenSongMenu.Visible then
   begin
     Self.Text[Self.SearchText].Selected := false;
-    if (USongs.CatSongs.GetVisibleSongs() = 0) then //needed on song refresh
+    if Length(USongs.CatSongs.Song) = 0 then //needed on song refresh
       Exit()
   end
   else if not Self.Text[Self.SearchText].Selected then
