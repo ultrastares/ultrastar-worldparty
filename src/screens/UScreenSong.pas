@@ -690,10 +690,10 @@ begin
             or (Self.Statics[Self.MainCover].Visible and Self.InRegion(X, Y, Self.Statics[Self.MainCover].GetMouseOverArea())) //main cover
           then
             Self.ParseInput(SDLK_RETURN, 0, true)
-          else if Self.InRegion(X, Y, Self.Statics[Self.SearchIcon].GetMouseOverArea()) then
-            Self.EnableSearch(true)
           else if Self.Shortcuts.InteractAt(X, Y) <> -1 then
             Self.ParseInput(Self.Shortcuts.Keys[Self.Shortcuts.InteractAt(X, Y)], 0, true)
+          else if Self.InRegion(X, Y, Self.Statics[Self.SearchIcon].GetMouseOverArea()) then
+            Self.EnableSearch(true)
           else
           begin
             if Self.Mode = smPartyChallenge then
