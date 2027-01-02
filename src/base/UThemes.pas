@@ -228,9 +228,8 @@ type
     SearchIcon: TThemeStatic;
     SearchText: TThemeText;
     SearchTextPlaceholder: TThemeText;
-    TextShortcuts: TThemeText;
-    TextShortcutsLeft: TThemeText;
-    TextShortcutsKey: TThemeText;
+    ButtonShortcut: TThemeButton;
+    ButtonShortcutLeft: TThemeButton;
 
     //Song icons
     VideoIcon: TThemeStatic;
@@ -1849,9 +1848,8 @@ begin
   Self.ThemeLoadText(Self.Song.SearchText, 'Song'+prefix+'SearchText');
   Self.ThemeLoadText(Self.Song.SearchTextPlaceholder, 'Song'+prefix+'SearchTextPlaceholder');
   Self.ThemeLoadStatic(Self.Song.SearchIcon, 'Song'+prefix+'SearchIcon');
-  Self.ThemeLoadText(Self.Song.TextShortcuts, 'Song'+prefix+'TextShortcuts');
-  Self.ThemeLoadText(Self.Song.TextShortcutsLeft, 'Song'+prefix+'TextShortcutsLeft');
-  Self.ThemeLoadText(Self.Song.TextShortcutsKey, 'SongTextShortcutsKey');
+  Self.ThemeLoadButton(Self.Song.ButtonShortcut, 'Song'+prefix+'ButtonShortcut');
+  Self.ThemeLoadButton(Self.Song.ButtonShortcutLeft, 'Song'+prefix+'ButtonShortcutLeft');
 
   //Song icons
   Self.ThemeLoadStatic(Self.Song.VideoIcon, 'Song'+prefix+'VideoIcon');

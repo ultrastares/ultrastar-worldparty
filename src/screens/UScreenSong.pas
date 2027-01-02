@@ -206,6 +206,7 @@ type
       procedure CloseMessage();
       procedure OnShow; override;
       procedure OnHide; override;
+      procedure QuitSearch();
       procedure SetSubselection(Id: integer; Filter: TSongFilter); overload;
       procedure SetSubselection(Id: UTF8String = ''; Filter: TSongFilter = sfAll); overload;
       procedure SkipTo(Target: cardinal; Force: boolean = false);
@@ -276,18 +277,23 @@ begin
   Self.AddShortcut(SDLK_F10, 'SING_SONG_SELECTION_MENU');
 end;
 
-{ Add a button with the name of the key and its description, both with the style of the theme }
+{ Add a button with the name of the key and its description in the texts of the button of the theme }
 procedure TSongShortcuts.AddShortcut(const Key: cardinal; const TextId: string);
 var
-  ThemeButton: TThemeButton;
+  Shortcut: TButton;
 begin
-  ThemeButton := Default(TThemeButton);
-  SetLength(ThemeButton.Text, 2);
-  ThemeButton.Text[0] := UThemes.Theme.Song.TextShortcutsKey;
-  ThemeButton.Text[0].Text := SDL_GetKeyName(Key);
-  ThemeButton.Text[1] := UThemes.Theme.Song.TextShortcuts;
-  ThemeButton.Text[1].Text := ULanguage.Language.Translate(TextId);
-  Self.AddButton(ThemeButton);
+  UThemes.Theme.Song.ButtonShortcut.Text[0].Text := SDL_GetKeyName(Key);
+  UThemes.Theme.Song.ButtonShortcut.Text[1].Text := ULanguage.Language.Translate(TextId);
+  Self.AddButton(UThemes.Theme.Song.ButtonShortcut);
+  Shortcut := Self.Button[High(Self.Button)];
+  if UThemes.Theme.Song.ButtonShortcut.Text[1].X = 0 then //without a position in the theme the description is just after the key
+  begin
+    TextGL.SetFontStyle(Shortcut.Text[0].Style);
+    TextGL.SetFontSize(Shortcut.Text[0].Size);
+    TextGL.SetFontItalic(false);
+    Shortcut.Text[1].X := Shortcut.Text[0].X + TextGL.glTextWidth(Shortcut.Text[0].Text + ' ');
+    Shortcut.W := Shortcut.Text[1].X + TextGL.glTextWidth(Shortcut.Text[1].Text) - Shortcut.X;
+  end;
   SetLength(Self.Keys, Length(Self.Button));
   Self.Keys[High(Self.Keys)] := Key;
 end;
@@ -319,6 +325,7 @@ begin
     Self.Button[I].Visible := Self.Button[I].Selectable and ((Self.Pages = 1) or (I div 4 = Self.Page)); //only with all keys there are more groups
     Self.Button[I].Text[0].Alpha := Alpha;
     Self.Button[I].Text[1].Alpha := Alpha;
+    Self.Button[I].Texture.Alpha := Alpha;
   end;
   Result := Self.DrawFG();
 end;
@@ -328,17 +335,16 @@ procedure TSongShortcuts.SetPositions(const NormalMode, FreeListMode: boolean);
 var
   Count, I: integer;
   BothSides: boolean;
-  Columns: array[0..1] of real; //widths
-  Scale: real;
-  Shortcut: TButton;
+  LeftX: real;
+  X, Y: real;
   Element: TText;
 begin
-  TextGL.SetFontStyle(UThemes.Theme.Song.TextShortcuts.Font);
-  TextGL.SetFontSize(UThemes.Theme.Song.TextShortcuts.Size);
-  TextGL.SetFontItalic(false);
+  BothSides := NormalMode and UThemes.Theme.Song.ButtonShortcutLeft.Visible; //the other modes have few keys
+  LeftX := UThemes.Theme.Song.ButtonShortcutLeft.X;
+  if UThemes.Theme.Song.ButtonShortcutLeft.W > 0 then //with a width in the theme the left group ends there, its second column always has the third and fourth keys
+    LeftX += UThemes.Theme.Song.ButtonShortcutLeft.W - UThemes.Theme.Song.ButtonShortcut.W - Max(Self.Button[2].W, Self.Button[3].W);
+
   Count := 0;
-  Columns[0] := 0;
-  Columns[1] := 0;
   for I := 0 to High(Self.Button) do
   begin
     case Self.Keys[I] of
@@ -351,42 +357,22 @@ begin
     end;
     if Self.Button[I].Selectable then
     begin
-      Columns[Count mod 4 div 2] := Max(Columns[Count mod 4 div 2], TextGL.glTextWidth(Self.Button[I].Text[0].Text + ' ' + Self.Button[I].Text[1].Text));
+      X := IfThen(BothSides and (Count < 4), LeftX, UThemes.Theme.Song.ButtonShortcut.X) + (Count mod 4 div 2) * UThemes.Theme.Song.ButtonShortcut.W;
+      Y := UThemes.Theme.Song.ButtonShortcut.Y + (Count mod 2) * Self.Button[I].H;
+      for Element in Self.Button[I].Text do
+      begin
+        Element.X += X - Self.Button[I].X;
+        Element.Y += Y - Self.Button[I].Y;
+      end;
+      Self.Button[I].X := X;
+      Self.Button[I].Y := Y;
       Inc(Count);
     end;
   end;
-  BothSides := NormalMode and (UThemes.Theme.Song.TextShortcutsLeft.W > 0); //the other modes have few keys
-  Scale := Min(1, UThemes.Theme.Song.TextShortcuts.W / (Columns[0] + 14 + Columns[1])); //reduce long translations
   Self.Pages := IfThen(BothSides, 1, Ceil(Count / 4));
   Self.Page := 0;
   Self.Time := 0;
   Self.Interaction := -1; //none selected until the mouse is over one
-
-  TextGL.SetFontSize(UThemes.Theme.Song.TextShortcuts.Size * Scale);
-  Count := 0;
-  for Shortcut in Self.Button do
-    if Shortcut.Selectable then
-    begin
-      if BothSides and (Count < 4) then //the first four at the left of the search box
-        Shortcut.X := UThemes.Theme.Song.TextShortcutsLeft.X + UThemes.Theme.Song.TextShortcutsLeft.W - (Columns[0] + 14 + Columns[1]) * Scale
-      else
-        Shortcut.X := UThemes.Theme.Song.TextShortcuts.X;
-
-      if Count mod 4 > 1 then //second column
-        Shortcut.X := Shortcut.X + (Columns[0] + 14) * Scale;
-
-      Shortcut.Y := UThemes.Theme.Song.TextShortcuts.Y + (Count mod 2) * UThemes.Theme.Song.TextShortcuts.Size;
-      Shortcut.W := Columns[Count mod 4 div 2] * Scale;
-      Shortcut.H := UThemes.Theme.Song.TextShortcuts.Size;
-      for Element in Shortcut.Text do //they don't move with the button
-      begin
-        Element.X := Shortcut.X;
-        Element.Y := Shortcut.Y;
-        Element.Size := UThemes.Theme.Song.TextShortcuts.Size * Scale;
-      end;
-      Shortcut.Text[1].MoveX := TextGL.glTextWidth(Shortcut.Text[0].Text + ' '); //just after the key
-      Inc(Count);
-    end;
 end;
 
 // ***** Public methods ****** //
@@ -409,8 +395,8 @@ function TScreenSong.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; Presse
       SlowAction := (CharCode = Ord('r')) or (PressedKey = SDLK_PAGEDOWN) or (PressedKey = SDLK_PAGEUP);
       Result := Self.CoverTime < IfThen(
         USongs.Songs.GetLoadProgress().CoversPreload,
-        IfThen(SlowAction, 1, UTime.TimeSkip * 10), //during cover preload it will be really slow
-        IfThen(SlowAction, UTime.TimeSkip * 10, 0)
+        IfThen(SlowAction, 1, Math.Max(UTime.TimeSkip * 10, 0.1)), //during cover preload it will be really slow
+        IfThen(SlowAction, Math.Max(UTime.TimeSkip * 10, 0.1), 0)
       );
     end;
   end;
@@ -487,7 +473,7 @@ begin
         end;
       SDLK_ESCAPE:
         if Self.FreeListMode() and (not Self.Text[Self.SearchTextPlaceholder].Visible) then
-          Self.ParseInput(SDLK_F3, 0, true)
+          Self.QuitSearch()
         else
         begin
           Self.CloseMessage();
@@ -622,7 +608,9 @@ begin
           Self.SetJoker();
         end;
       SDLK_F2: //toggle duet names
-        if (Self.Mode = smNormal) and (USongs.CatSongs.Song[Self.Interaction].isDuet) then
+        if USongs.CatSongs.GetVisibleSongs() = 0 then
+          Self.QuitSearch()
+        else if (Self.Mode = smNormal) and (USongs.CatSongs.Song[Self.Interaction].isDuet) then
         begin
           Self.DuetChange := not Self.DuetChange;
           Self.SetScroll(true);
@@ -634,13 +622,16 @@ begin
         end;
       SDLK_F4: //random song
         if Self.FreeListMode() and (not SlowChessboardScroll()) then
+        begin
+          if USongs.CatSongs.GetVisibleSongs() = 0 then
+            Self.QuitSearch();
+
           Self.SelectRandomSong(SDL_ModState = KMOD_LSHIFT);
+        end;
       SDLK_F5: //reload songs
         if Self.FreeListMode() then
         begin
-          if not Self.Text[Self.SearchTextPlaceholder].Visible then
-            Self.ParseInput(SDLK_ESCAPE, 0, true);
-
+          Self.QuitSearch();
           Self.FadeTo(@UGraphic.ScreenMain);
           UGraphic.ScreenMain.ReloadSongs();
         end;
@@ -658,6 +649,9 @@ begin
           Self.SelectPlayers(true);
       SDLK_F10: //show menu
         begin
+          if USongs.CatSongs.GetVisibleSongs() = 0 then
+            Self.QuitSearch();
+
           I := -1;
           case Self.Mode of
             smPartyChallenge:
@@ -705,10 +699,10 @@ begin
             or (Self.Statics[Self.MainCover].Visible and Self.InRegion(X, Y, Self.Statics[Self.MainCover].GetMouseOverArea())) //main cover
           then
             Self.ParseInput(SDLK_RETURN, 0, true)
-          else if Self.InRegion(X, Y, Self.Statics[Self.SearchIcon].GetMouseOverArea()) then
-            Self.EnableSearch(true)
           else if Self.Shortcuts.InteractAt(X, Y) <> -1 then
             Self.ParseInput(Self.Shortcuts.Keys[Self.Shortcuts.InteractAt(X, Y)], 0, true)
+          else if Self.InRegion(X, Y, Self.Statics[Self.SearchIcon].GetMouseOverArea()) then
+            Self.EnableSearch(true)
           else
           begin
             if Self.Mode = smPartyChallenge then
@@ -720,8 +714,8 @@ begin
                   then
                     Self.ParseInput(IfThen(I = 0, SDLK_1, IfThen(I = 1, SDLK_2, SDLK_3)), 0, true);
 
-            if (not Self.Text[Self.SearchTextPlaceholder].Visible) and (Self.Text[Self.SearchText].Text = '') then
-              Self.EnableSearch(false);
+            if Self.Text[Self.SearchText].Text = '' then
+              Self.QuitSearch();
 
             case UIni.TSongMenuMode(UIni.Ini.SongMenu) of
               smList, smCompactList: //current song in list mode
@@ -843,7 +837,7 @@ begin
   Self.MedleyIcon := Self.AddStatic(UThemes.Theme.Song.MedleyIcon);
   Self.RapIcon := Self.AddStatic(UThemes.Theme.Song.RapIcon);
   Self.VideoIcon := Self.AddStatic(UThemes.Theme.Song.VideoIcon);
-  Self.UnvalidatedIcon := Self.AddStatic(UThemes.Theme.Song.UnvalidatedIcon); //before creator and fixer icons that never hide
+  Self.UnvalidatedIcon := Self.AddStatic(UThemes.Theme.Song.UnvalidatedIcon);
   Self.CreatorIcon := Self.AddStatic(UThemes.Theme.Song.CreatorIcon);
   Self.FixerIcon := Self.AddStatic(UThemes.Theme.Song.FixerIcon);
   Self.SearchIcon := Self.AddStatic(UThemes.Theme.Song.SearchIcon);
@@ -1298,13 +1292,13 @@ end;
 procedure TScreenSong.SetSlideScroll;
 var
   B, VisibleIndex, VisibleCovers: integer;
-  PaddingIncrementX, RightX, Scale, Steps: real;
+  PaddingIncrementX, RightX, Scale, Step: real;
   FirstCover, LastCover, LeftCover, VisibleCover: boolean;
 begin
   VisibleIndex := 0; //counter of visible covers
   VisibleCovers := IfThen(USongs.CatSongs.GetVisibleSongs() <= 11, 5, 8); //5 visible covers in each side plus 3 in background to improve the scroll effect
   Scale := 0.95; //scale to reduce size or inclination of side covers
-  Steps := Floor(UIni.Ini.MaxFramerate * 15 / 60); //number of steps for animations
+  Step := Math.Min(UTime.TimeSkip / 0.25, 1); //part of the animation done in this frame to complete it in 0.25 seconds
   RightX := (Theme.Song.Cover.W + (Theme.Song.Cover.W - Theme.Song.Cover.W * Scale)) / 2; //correction on X for right covers
   for B := 0 to High(Self.Button) do
   begin
@@ -1325,13 +1319,13 @@ begin
         begin
           Self.Button[B].Reflection := false;
           if //animation from left or right to central position using texture scale, height and width
-            (not SameValue(Self.Button[B].H, Theme.Song.Cover.H))
+            (Self.Button[B].H + (Theme.Song.Cover.H - Theme.Song.Cover.H * Scale) * Step < Theme.Song.Cover.H)
             and (not SameValue(Self.Button[B].X, Theme.Song.Cover.X)) //don't animate if have the initial position
             and (not SameValue(Self.SongCurrent, 0, 0.002)) //to set initial position after apply a filter
           then
           begin
-            Self.Button[B].H := Self.Button[B].H + (Theme.Song.Cover.H - Theme.Song.Cover.H * Scale) / Steps;
-            Self.Button[B].W := Self.Button[B].W + (Theme.Song.Cover.W - (Theme.Song.Cover.W * Scale) / 2) / Steps;
+            Self.Button[B].H := Self.Button[B].H + (Theme.Song.Cover.H - Theme.Song.Cover.H * Scale) * Step;
+            Self.Button[B].W := Self.Button[B].W + (Theme.Song.Cover.W - (Theme.Song.Cover.W * Scale) / 2) * Step;
 
             //fix horizontal position to start always from same place
             if Self.Button[B].X > Theme.Song.Cover.X + Theme.Song.Cover.Padding + RightX then //right position
@@ -1348,13 +1342,13 @@ begin
 
             if Self.Button[B].Texture.LeftScale < 1 then //right covers
             begin
-              Self.Button[B].X := Self.Button[B].X - (Theme.Song.Cover.Padding + RightX) / Steps;
-              Self.Button[B].Texture.LeftScale += (1 - Scale) / Steps;
+              Self.Button[B].X := Self.Button[B].X - (Theme.Song.Cover.Padding + RightX) * Step;
+              Self.Button[B].Texture.LeftScale += (1 - Scale) * Step;
             end
             else if Self.Button[B].Texture.RightScale < 1 then //left covers
             begin
-              Self.Button[B].X := Self.Button[B].X + Theme.Song.Cover.Padding / Steps;
-              Self.Button[B].Texture.RightScale += (1 - Scale) / Steps;
+              Self.Button[B].X := Self.Button[B].X + Theme.Song.Cover.Padding * Step;
+              Self.Button[B].Texture.RightScale += (1 - Scale) * Step;
             end
           end
           else //initial or final position
@@ -1382,7 +1376,7 @@ begin
             PaddingIncrementX += USongs.CatSongs.GetVisibleSongs() * IfThen(LastCover, -1, 1);
 
           if //animation from central to left or right position using texture scale, height and width
-            (not SameValue(Self.Button[B].H, Theme.Song.Cover.H * Scale))
+            (Self.Button[B].H - (Theme.Song.Cover.H - Theme.Song.Cover.H * Scale) * Step > Theme.Song.Cover.H * Scale)
             and (not SameValue(Self.SongTarget, Self.SongCurrent, 0.0021)) //avoid initial state or after quit a filter or searching before move from first cover
             and ( //avoid animation whit a few songs (less than VisibleCovers) and reach the end of the list
               ((USongs.CatSongs.GetVisibleSongs() > VisibleCovers) )
@@ -1393,17 +1387,17 @@ begin
             )
           then
           begin
-            Self.Button[B].H := Self.Button[B].H - (Theme.Song.Cover.H - Theme.Song.Cover.H * Scale) / Steps;
-            Self.Button[B].W := Self.Button[B].W - (Theme.Song.Cover.W - (Theme.Song.Cover.W * Scale) / 2) / Steps;
+            Self.Button[B].H := Self.Button[B].H - (Theme.Song.Cover.H - Theme.Song.Cover.H * Scale) * Step;
+            Self.Button[B].W := Self.Button[B].W - (Theme.Song.Cover.W - (Theme.Song.Cover.W * Scale) / 2) * Step;
             if LeftCover then
             begin
               Self.Button[B].X := Self.Button[B].X + Theme.Song.Cover.Padding * PaddingIncrementX;
-              Self.Button[B].Texture.RightScale -= (1 - Scale) / Steps;
+              Self.Button[B].Texture.RightScale -= (1 - Scale) * Step;
             end
             else
             begin
               Self.Button[B].X := Self.Button[B].X + (Theme.Song.Cover.W * Scale) * PaddingIncrementX;
-              Self.Button[B].Texture.LeftScale -= (1 - Scale) / Steps;
+              Self.Button[B].Texture.LeftScale -= (1 - Scale) * Step;
             end
           end
           else //initial position
@@ -1589,7 +1583,11 @@ begin
       Self.SetSubselection();
 
     if Self.Text[Self.SearchText].Text <> '' then
+    begin
       Self.EnableSearch(true);
+      if USongs.CatSongs.CatNumShow = -1 then //search again if the list was created again and shows all songs
+        Self.SetSubselection(Self.Text[Self.SearchText].Text);
+    end;
   end
   else
   begin
@@ -1648,7 +1646,7 @@ begin
   if Self.Text[Self.SearchTextPlaceholder].Visible or UGraphic.ScreenSongMenu.Visible then
   begin
     Self.Text[Self.SearchText].Selected := false;
-    if (USongs.CatSongs.GetVisibleSongs() = 0) then //needed on song refresh
+    if Length(USongs.CatSongs.Song) = 0 then //needed on song refresh
       Exit()
   end
   else if not Self.Text[Self.SearchText].Selected then
@@ -1719,7 +1717,7 @@ begin
       smChessboard: //cover zoom effect
         if Self.Button[Self.Interaction].H < UThemes.Theme.Song.Cover.ZoomThumbH then
         begin
-          Increment := Self.CoverTime * (UThemes.Theme.Song.Cover.ZoomThumbH - UThemes.Theme.Song.Cover.H);
+          Increment := Self.CoverTime * UTime.TimeSkip * 60 * (UThemes.Theme.Song.Cover.ZoomThumbH - UThemes.Theme.Song.Cover.H);
           if Self.Button[Self.Interaction].H + Increment > UThemes.Theme.Song.Cover.ZoomThumbH then //last position
           begin
             Increment := UThemes.Theme.Song.Cover.ZoomThumbH - Self.Button[Self.Interaction].H;
@@ -1743,7 +1741,11 @@ begin
           end;
         end;
       smList, smCompactList, smMosaic: //wait a bit to start song preview like scroll modes
-        if (Self.PreviewOpened = -1) and (Self.CoverTime > 0.2) then
+        if
+          (Self.PreviewOpened = -1)
+          and (Self.CoverTime > 0.2)
+          and (USongs.CatSongs.GetVisibleSongs() > 0)
+        then
           Self.StartPreview();
     end;
   end;
@@ -1998,6 +2000,16 @@ begin
   end
 end;
 
+{ Clear and close the search, if it's open, to show all songs }
+procedure TScreenSong.QuitSearch();
+begin
+  if not Self.Text[Self.SearchTextPlaceholder].Visible then
+  begin
+    Self.Text[Self.SearchText].Text := '';
+    Self.EnableSearch(false);
+  end;
+end;
+
 { Load a cover dynamically in a song button }
 procedure TScreenSong.LoadCover(const I: integer);
 begin
@@ -2080,7 +2092,6 @@ var
   I: integer;
 begin
   Song := USongs.CatSongs.Song[Self.Interaction];
-  Self.Text[Self.TextWebsite].text := UTF8Decode('UltraStar España'); //FIXME use the constant
   if //show scores
     (UIni.Ini.ShowScores > 0)
     and (Self.Mode = smNormal)
@@ -2097,6 +2108,7 @@ begin
 
     if (High(UDllManager.DLLMan.Websites) >= 0) then
     begin
+      Self.Text[Self.TextWebsite].Text := UDllManager.DLLMan.Websites[UIni.Ini.ShowWebScore].Name;
       Self.Text[Self.TextOnlineScore1].Text := IntToStr(UDataBase.DataBase.ReadMaxScore(Song.Artist, Song.Title, UDllManager.DLLMan.Websites[UIni.Ini.ShowWebScore].ID, 0));
       Self.Text[Self.TextOnlineScore2].Text := IntToStr(UDataBase.DataBase.ReadMaxScore(Song.Artist, Song.Title, UDllManager.DLLMan.Websites[UIni.Ini.ShowWebScore].ID, 1));
       Self.Text[Self.TextOnlineScore3].Text := IntToStr(UDataBase.DataBase.ReadMaxScore(Song.Artist, Song.Title, UDllManager.DLLMan.Websites[UIni.Ini.ShowWebScore].ID, 2));
@@ -2123,7 +2135,7 @@ begin
       or ((Self.Text[Self.TextOnlineScore3].Text <> '-') and (Self.Text[Self.TextUserOnlineScore3].Text <> '')),
       [Self.TextUserOnlineScore1, Self.TextOnlineScore3]
     );
-    Self.Text[Self.TextWebsite].Visible := Self.Text[Self.TextUserOnlineScore1].Visible;
+    Self.Text[Self.TextWebsite].Visible := Self.Text[Self.TextUserOnlineScore1].Visible and (High(UDllManager.DLLMan.Websites) >= 0);
   end
   else
     Self.SetRangeVisibilityText(false, [Self.TextMyScores, Self.TextOnlineScore3]);
@@ -2146,14 +2158,19 @@ begin
   Visibility := USongs.CatSongs.GetVisibleSongs() <> 0;
   VisibilityNoList := Visibility and (UIni.TSongMenuMode(UIni.Ini.SongMenu) <> smList);
 
-  Self.SetRangeVisibilityStatic(VisibilityNoList, [0, 2]); //0 arrow, 1 song info panel and 2 only for smChessboard down arrow
-  Self.SetRangeVisibilityStatic(VisibilityNoList, [Self.CalcMedleyIcon, Self.UnvalidatedIcon]); //icons
+  Self.SetRangeVisibilityStatic(VisibilityNoList, [0, High(UThemes.Theme.Song.Statics)]); //arrows and song info panels
+  Self.SetRangeVisibilityStatic(VisibilityNoList, [Self.CalcMedleyIcon, Self.FixerIcon]); //icons
   Self.Statics[Self.MainCover].Visible := Visibility and (UIni.TSongMenuMode(UIni.Ini.SongMenu) in [smChessboard, smList, smCompactList, smMosaic]);
   Self.Text[Self.TextArtist].Visible := VisibilityNoList;
   Self.Text[Self.TextNoSongs].Visible := not Visibility;
   Self.Text[Self.TextNumber].Visible := Visibility;
   Self.SetRangeVisibilityText(VisibilityNoList, [Self.TextTitle, Self.TextYear]);
-  Self.SetRangeVisibility(Visibility and Self.FreeListMode(), [Self.StaticNonParty[0], High(Self.StaticNonParty)], [Self.TextNonParty[0], High(Self.TextNonParty)]); //set legend visibility
+  Self.SetRangeVisibilityText(Visibility, [Self.TextCreator, Self.TextFixer]);
+  Self.SetRangeVisibility( //hide the legend without songs, except the first text (screen title)
+    Visibility and Self.FreeListMode(),
+    [Self.StaticNonParty[0], Self.StaticNonParty[High(Self.StaticNonParty)]],
+    [Self.TextNonParty[0] + 1, Self.TextNonParty[High(Self.TextNonParty)]]
+  );
   Self.SetRangeVisibility(false, [Self.Static6PlayersDuetSingerP6, Self.Static2PlayersDuetSingerP1], [Self.Text2PlayersDuetSingerP1, Self.Text3PlayersDuetSingerP3]); //hide duets
   Self.SetRangeVisibilityText(false, [Self.TextMyScores, Self.TextOnlineScore3]); //hide scores, they are shown again below if there is a song
   Self.Text[Self.TextWebsite].Visible := false;
@@ -2273,6 +2290,9 @@ var
   Caption: UTF8String;
   Position: integer;
 begin
+  if Filter in [sfCategory, sfPlaylist] then
+    Self.QuitSearch();
+
   Position := 0;
   case Filter of
     sfCategory:
@@ -2398,7 +2418,7 @@ var
   I:      integer;
 
 begin
-  SetLength(Result, 0);
+  Result := nil;
   if CatSongs.Song[Interaction].Main then
   begin
     for I := 0 to Length(CatSongs.Song) - 1 do

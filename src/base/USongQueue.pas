@@ -147,7 +147,7 @@ var
   I: integer;
   Song: USong.TSong;
 begin
-  SetLength(Result, 0);
+  Result := nil;
   for I := 1 to High(Self.Songs) do
   begin
     Song := Self.FindSong(Self.Songs[I]);

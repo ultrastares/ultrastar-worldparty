@@ -14,6 +14,8 @@ ${LangFileString} oninit_alreadyinstalled "Ya esta instalado"
 ${LangFileString} oninit_closeWorldParty "No puedo desinstalar ultrastar mientras esta funcionando, ¿quieres cerrarlo?"
 ${LangFileString} oninit_updateWorldParty "¿Quieres actualizar la instalación desde...?"
 ${LangFileString} oninit_uninstall "¿Quieres desinstalar la antigua versión? (recomendado)"
+${LangFileString} oninit_uninstallold "Se desinstalará antes de instalar la nueva versión, conservando tus canciones, puntuaciones y configuración. ¿Quieres continuar?"
+${LangFileString} oninit_uninstallerror "No se ha podido desinstalar la versión antigua. Cierra el juego, desinstálalo desde Windows y vuelve a abrir este instalador."
 
 ${LangFileString} update_connect "Estableciendo conexión a internet para comprobar una nueva versión"
 ${LangFileString} button_next "Siguiente"
@@ -24,7 +26,7 @@ ${LangFileString} button_check_update "Comprobar"
 ${LangFileString} delete_components "También borrar los siguientes componentes:"
 ${LangFileString} delete_covers "Carátulas"
 ${LangFileString} delete_highscores "Puntuaciones"
-${LangFileString} delete_config "configuración"
+${LangFileString} delete_config "Configuración"
 ${LangFileString} delete_screenshots "Capturas de pantalla"
 ${LangFileString} delete_playlists "Listas de reproducción"
 ${LangFileString} delete_songs "¿Eliminar canciones? ADVERTENCIA: se borrarán las canciones que estén dentro del directorio songs"
@@ -85,6 +87,11 @@ ${LangFileString} page_settings_sorting_label "Ordenar por:"
 ${LangFileString} page_settings_sorting_info "Selecciona un criterio para ordenar las canciones."
 ${LangFileString} page_settings_songdir_label "SongDir"
 ${LangFileString} page_settings_songdir_info "Elige un directorio adicional para tus canciones."
+
+; Classic themes
+
+${LangFileString} themes_download "Descargar los temas clásicos de WorldParty"
+${LangFileString} themes_error "No se han podido descargar los temas clásicos de WorldParty. El juego funcionará sin ellos y puedes bajarlos más tarde desde:$\r$\n${releases}"
 
 ; Finish Page:
 

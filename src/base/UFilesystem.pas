@@ -44,7 +44,7 @@ type
   TSytemSearchRec = TSearchRec;
 
   TFileInfo = record
-    Time: integer;  // timestamp
+    Time: TDateTime; // last modification
     Size: int64;    // file size (byte)
     Attr: integer;  // file attributes
     Name: IPath;    // basename with extension
@@ -710,7 +710,7 @@ begin
     Exit;
   end;
 
-  Result.Time := fSearchRec.Time;
+  Result.Time := fSearchRec.TimeStamp;
   Result.Size := fSearchRec.Size;
   Result.Attr := fSearchRec.Attr;
   Result.Name := Path(fSearchRec.Name);

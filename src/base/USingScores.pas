@@ -249,7 +249,8 @@ uses
   UGraphic,
   ULog,
   UNote,
-  USkins;
+  USkins,
+  UTime;
 
 {**
  * sets some standard settings
@@ -813,11 +814,7 @@ begin
 
   if (S <> 0) then
   begin
-    Diff := Round(RoundTo((RaisePerSecond * TimePassed) / 1000, 1));
-
-    { minimal raise per frame = 1 }
-    if Abs(Diff) < 1 then
-      Diff := Sign(S);
+    Diff := Math.Max(1, Round(RaisePerSecond * TimePassed / 1000)) * Sign(S); //minimal raise per frame = 1
 
     if (Abs(Diff) < Abs(S)) then
       Inc(aPlayers[Index].ScoreDisplayed, Diff)
@@ -1962,7 +1959,7 @@ begin
       if (Abs(Diff) < 0.02) then
         aPlayers[Index].RBPos := aPlayers[Index].RBTarget
       else
-        aPlayers[Index].RBPos := aPlayers[Index].RBPos + Diff*0.1;
+        aPlayers[Index].RBPos := aPlayers[Index].RBPos + Diff * (1 - Math.Power(0.9, UTime.TimeSkip * 60)); //10% of the distance each 1/60 seconds
     end;
 
     // get colors for rating bar

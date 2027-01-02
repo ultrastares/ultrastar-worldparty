@@ -93,6 +93,7 @@ begin
   Self.BindSelect('SelectEffectSing', UIni.Ini.EffectSing, UIni.Switch, 'OPTION_VALUE_');
   Self.BindSelect('SelectVisualizer', UIni.Ini.VisualizerOption, UIni.IVisualizer, 'OPTION_VALUE_');
   Self.BindSelect('SelectMovieSize', UIni.Ini.MovieSize, ['HALF', 'FULL_VID', 'FULL_VID_BG'], 'OPTION_VALUE_');
+  Self.BindSelect('SelectMaxFramerate', UIni.Ini.MaxFramerate, UIni.IMaxFramerate, 'OPTION_VALUE_');
   Self.UpdateWindowMode();
   Self.UpdateResolution();
 end;

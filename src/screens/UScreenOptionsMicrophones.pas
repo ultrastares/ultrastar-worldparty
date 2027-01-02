@@ -552,9 +552,7 @@ var
   i: integer;
   ToneBoxWidth: real;
   ToneString: string;
-  ToneStringWidth, ToneStringHeight: real;
-  ToneStringMaxWidth: real;
-  ToneStringCenterXOffset: real;
+  ToneStringHeight: real;
 const
   PitchBarInnerHSpacing = 3;
   PitchBarInnerVSpacing = 1;
@@ -624,12 +622,6 @@ begin
   // initialize font
   // TODO: what about reflection, italic etc.?
   SetFontSize(ToneStringHeight/2);
-
-  // center
-  // Note: for centering let us assume that G#4 has the max. horizontal extent
-  ToneStringWidth := glTextWidth(ToneString);
-  ToneStringMaxWidth := glTextWidth('G#4');
-  ToneStringCenterXOffset := (ToneStringMaxWidth-ToneStringWidth) / 2;
 
   // draw
 

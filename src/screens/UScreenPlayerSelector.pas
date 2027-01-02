@@ -220,7 +220,12 @@ begin
         UNote.PlayersPlay := Self.ActivePlayers;
         UAvatars.GetAvatarsList().LoadConfig();
         if Assigned(Self.ReturnScreen) then
-          Self.FadeTo(Self.ReturnScreen)
+        begin
+          if Self.ReturnScreen = @UGraphic.ScreenSong then
+            UGraphic.ScreenSong.QuitSearch();
+
+          Self.FadeTo(Self.ReturnScreen);
+        end
         else
           Self.FadeTo(@UGraphic.ScreenSing);
       end;

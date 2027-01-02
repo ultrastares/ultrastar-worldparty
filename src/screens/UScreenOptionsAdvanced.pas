@@ -106,6 +106,7 @@ begin
   Self.BindSelect('SelectPartyPopup', UIni.Ini.PartyPopup, UIni.Switch, 'OPTION_VALUE_');
   Self.BindSelect('SelectTopScores', UIni.Ini.TopScores, UIni.ITopScores, 'OPTION_VALUE_');
   Self.BindSelect('SelectSingTimebarMode', UIni.Ini.SingTimebarMode, UIni.ISingTimebarMode, 'OPTION_VALUE_');
+  Self.BindSelect('SelectCheckUpdates', UIni.Ini.CheckUpdates, UIni.Switch, 'OPTION_VALUE_');
 end;
 
 procedure TScreenOptionsAdvanced.OnShow;

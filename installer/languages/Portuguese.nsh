@@ -14,6 +14,8 @@ ${LangFileString} oninit_alreadyinstalled "já está instalado"
 ${LangFileString} oninit_closeWorldParty "não pode ser desinstalado enquanto está a correr! Deseja fechá-lo?"
 ${LangFileString} oninit_updateWorldParty "Você quer atualizar a instalação de:"
 ${LangFileString} oninit_uninstall "Você quer desinstalar a versão antiga? (recomendado)"
+${LangFileString} oninit_uninstallold "Será desinstalado antes de instalar a nova versão, mantendo as suas músicas, pontuações e definições. Deseja continuar?"
+${LangFileString} oninit_uninstallerror "Não foi possível desinstalar a versão antiga. Feche o jogo, desinstale-o no Windows e execute novamente este instalador."
 
 ${LangFileString} update_connect "Estabelecer conexão com a internet e verifique se há nova versão"
 ${LangFileString} button_next "Seguinte >"
@@ -85,6 +87,11 @@ ${LangFileString} page_settings_sorting_label "Ordenação:"
 ${LangFileString} page_settings_sorting_info "Seleccione o critério de ordenação das canções."
 ${LangFileString} page_settings_songdir_label "Directoria das canções:"
 ${LangFileString} page_settings_songdir_info "Escolha diretório adicional para as canções do ${name}."
+
+; Classic themes
+
+${LangFileString} themes_download "Transferir os temas clássicos do WorldParty"
+${LangFileString} themes_error "Não foi possível transferir os temas clássicos do WorldParty. O jogo funcionará sem eles e pode transferi-los mais tarde em:$\r$\n${releases}"
 
 ; Finish Page:
 

@@ -12,8 +12,12 @@
 !system 'powershell -NoProfile -ExecutionPolicy Bypass -File "settings\version.ps1"'
 !include "${path_settings}\version_short.nsh"
 
-!define installername " Installer"
 !define installerexe "WorldParty ${VersionShort} installer"
+
+; classic themes (the ones of previous versions), GitHub replaces the spaces of the file name with dots
+!define themes_archive "WorldParty ${VersionShort} classic themes.7z"
+!define releases "https://github.com/ultrastares/ultrastar-worldparty/releases"
+!define themes_url "${releases}/download/${VersionShort}/WorldParty.${VersionShort}.classic.themes.7z"
 
 
 ; generated
@@ -33,15 +37,6 @@
 
 !define license ".\dependencies\documents\license.txt"
 
-; Installer
-
-!define installer_version_path "$LOCALAPPDATA\Temp\WorldParty"
-!define installer_exe_path "$LOCALAPPDATA\Temp\WorldPartyupdate.exe"
-;!define version_url "https://github.com/ultrastares/ultrastar-worldparty/blob/master/VERSION"
-;!define update_url "https://github.com/ultrastares/ultrastar-worldparty/releases/download/%VERSION%/UltraStar.Deluxe.WorldParty_%VERSIONSTRING%-installer.exe"
-!define update_mask_online_version "%VERSION%"
-!define update_mask_installer_version "%VERSIONSTRING%"
-
 ; Icons
 
 !define img_install "install.ico"
@@ -60,4 +55,4 @@
 !define PRODUCT_WEB_SITE "${homepage}"
 !define PRODUCT_UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${name}"
 !define PRODUCT_UNINST_ROOT_KEY "HKLM"
-!define PRODUCT_PATH "$PROGRAMFILES\${name}"
+!define PRODUCT_PATH "$PROGRAMFILES64\${name}"
