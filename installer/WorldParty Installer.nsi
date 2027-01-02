@@ -165,6 +165,7 @@ Var StartMenuFolder
 Var UserDataPath  ; Path to user data dir (e.g. $APPDATA\WorldParty)
 Var ConfigIniPath ; Path to config.ini (e.g. "$APPDATA\WorldParty\config.ini")
 
+Var OldPath ; folder of the uninstalled 32 bits version, if it isn't the same as the new one
 Var Update ; 1 if the installer was launched by the game to update itself
 
 ; Determines the directory used for config.ini and other user
@@ -243,6 +244,7 @@ Function RemoveOldVersion
 
 	StrCpy $R2 $R1 ; if the folder is the same, the files of the user are already in their place
 	${If} $R1 != $INSTDIR
+		StrCpy $OldPath $R1
 		StrCpy $R2 $UserDataPath
 		CreateDirectory "$UserDataPath"
 		!insertmacro CopyUserData "config.ini"
@@ -287,6 +289,53 @@ Function RemoveOldVersion
 	FindClose $R3
 	RMDir "$R2\webs"
 	RMDir "$R1"
+
+FunctionEnd
+
+; called for each cover of the old version
+Function KeepUserCover
+
+	StrLen $R0 "$OldPath\covers"
+	StrCpy $R1 $R9 "" $R0 ; relative path of the file
+	StrCpy $R2 $R8 "" $R0 ; relative path of its folder
+	StrCpy $R3 1
+	${If} ${FileExists} "$INSTDIR\covers$R1"
+		nsExec::Exec '"$SYSDIR\fc.exe" /b "$R9" "$INSTDIR\covers$R1"'
+		Pop $R3 ; 0 if they are equal
+	${EndIf}
+	${If} $R3 != 0
+	${AndIfNot} ${FileExists} "$UserDataPath\covers$R1"
+		CreateDirectory "$UserDataPath\covers$R2"
+		ClearErrors
+		CopyFiles /SILENT "$R9" "$UserDataPath\covers$R2"
+		${IfNot} ${Errors}
+			StrCpy $R3 0
+		${EndIf}
+	${EndIf}
+	${If} $R3 == 0
+		Delete "$R9"
+	${EndIf}
+	Push "" ; continue with the next file
+
+FunctionEnd
+
+; The old uninstaller keeps all the covers, also the ones of the game. The ones added by the user are moved to
+; the user folder. It must be called after installing the new covers, to compare them
+Function RemoveOldCovers
+
+	${If} $OldPath != ""
+		${Locate} "$OldPath\covers" "/L=F" "KeepUserCover"
+		${Locate} "$OldPath\covers" "/L=DE" "RemoveEmptyFolder"
+		RMDir "$OldPath\covers"
+		RMDir "$OldPath"
+	${EndIf}
+
+FunctionEnd
+
+Function RemoveEmptyFolder
+
+	RMDir "$R9"
+	Push ""
 
 FunctionEnd
 
@@ -501,6 +550,8 @@ Section "${name}"
 	SetOverwrite try
 	
 	!include "${path_settings}\files_main_install.nsh"
+
+	Call RemoveOldCovers
 
 	; Create Shortcuts:
 	SetOutPath "$INSTDIR"
