@@ -466,6 +466,7 @@ begin
                 UIni.Ini.Tabs := SelectValue1;
                 UIni.Ini.ShowDuets := SelectValue3;
                 UIni.Ini.Save();
+                UGraphic.ScreenSong.QuitSearch();
                 UGraphic.ScreenSong.OnShow();
                 Visible := false;
               end;

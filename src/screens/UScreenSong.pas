@@ -206,6 +206,7 @@ type
       procedure CloseMessage();
       procedure OnShow; override;
       procedure OnHide; override;
+      procedure QuitSearch();
       procedure SetSubselection(Id: integer; Filter: TSongFilter); overload;
       procedure SetSubselection(Id: UTF8String = ''; Filter: TSongFilter = sfAll); overload;
       procedure SkipTo(Target: cardinal; Force: boolean = false);
@@ -472,7 +473,7 @@ begin
         end;
       SDLK_ESCAPE:
         if Self.FreeListMode() and (not Self.Text[Self.SearchTextPlaceholder].Visible) then
-          Self.ParseInput(SDLK_F3, 0, true)
+          Self.QuitSearch()
         else
         begin
           Self.CloseMessage();
@@ -607,7 +608,9 @@ begin
           Self.SetJoker();
         end;
       SDLK_F2: //toggle duet names
-        if (Self.Mode = smNormal) and (USongs.CatSongs.Song[Self.Interaction].isDuet) then
+        if USongs.CatSongs.GetVisibleSongs() = 0 then
+          Self.QuitSearch()
+        else if (Self.Mode = smNormal) and (USongs.CatSongs.Song[Self.Interaction].isDuet) then
         begin
           Self.DuetChange := not Self.DuetChange;
           Self.SetScroll(true);
@@ -619,13 +622,16 @@ begin
         end;
       SDLK_F4: //random song
         if Self.FreeListMode() and (not SlowChessboardScroll()) then
+        begin
+          if USongs.CatSongs.GetVisibleSongs() = 0 then
+            Self.QuitSearch();
+
           Self.SelectRandomSong(SDL_ModState = KMOD_LSHIFT);
+        end;
       SDLK_F5: //reload songs
         if Self.FreeListMode() then
         begin
-          if not Self.Text[Self.SearchTextPlaceholder].Visible then
-            Self.ParseInput(SDLK_ESCAPE, 0, true);
-
+          Self.QuitSearch();
           Self.FadeTo(@UGraphic.ScreenMain);
           UGraphic.ScreenMain.ReloadSongs();
         end;
@@ -643,6 +649,9 @@ begin
           Self.SelectPlayers(true);
       SDLK_F10: //show menu
         begin
+          if USongs.CatSongs.GetVisibleSongs() = 0 then
+            Self.QuitSearch();
+
           I := -1;
           case Self.Mode of
             smPartyChallenge:
@@ -705,8 +714,8 @@ begin
                   then
                     Self.ParseInput(IfThen(I = 0, SDLK_1, IfThen(I = 1, SDLK_2, SDLK_3)), 0, true);
 
-            if (not Self.Text[Self.SearchTextPlaceholder].Visible) and (Self.Text[Self.SearchText].Text = '') then
-              Self.EnableSearch(false);
+            if Self.Text[Self.SearchText].Text = '' then
+              Self.QuitSearch();
 
             case UIni.TSongMenuMode(UIni.Ini.SongMenu) of
               smList, smCompactList: //current song in list mode
@@ -1574,7 +1583,11 @@ begin
       Self.SetSubselection();
 
     if Self.Text[Self.SearchText].Text <> '' then
+    begin
       Self.EnableSearch(true);
+      if USongs.CatSongs.CatNumShow = -1 then //search again if the list was created again and shows all songs
+        Self.SetSubselection(Self.Text[Self.SearchText].Text);
+    end;
   end
   else
   begin
@@ -1987,6 +2000,16 @@ begin
   end
 end;
 
+{ Clear and close the search, if it's open, to show all songs }
+procedure TScreenSong.QuitSearch();
+begin
+  if not Self.Text[Self.SearchTextPlaceholder].Visible then
+  begin
+    Self.Text[Self.SearchText].Text := '';
+    Self.EnableSearch(false);
+  end;
+end;
+
 { Load a cover dynamically in a song button }
 procedure TScreenSong.LoadCover(const I: integer);
 begin
@@ -2267,6 +2290,9 @@ var
   Caption: UTF8String;
   Position: integer;
 begin
+  if Filter in [sfCategory, sfPlaylist] then
+    Self.QuitSearch();
+
   Position := 0;
   case Filter of
     sfCategory:
