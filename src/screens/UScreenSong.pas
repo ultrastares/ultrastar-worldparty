@@ -276,18 +276,23 @@ begin
   Self.AddShortcut(SDLK_F10, 'SING_SONG_SELECTION_MENU');
 end;
 
-{ Add a button with the name of the key and its description, both with the style of the theme }
+{ Add a button with the name of the key and its description in the texts of the button of the theme }
 procedure TSongShortcuts.AddShortcut(const Key: cardinal; const TextId: string);
 var
-  ThemeButton: TThemeButton;
+  Shortcut: TButton;
 begin
-  ThemeButton := Default(TThemeButton);
-  SetLength(ThemeButton.Text, 2);
-  ThemeButton.Text[0] := UThemes.Theme.Song.TextShortcutsKey;
-  ThemeButton.Text[0].Text := SDL_GetKeyName(Key);
-  ThemeButton.Text[1] := UThemes.Theme.Song.TextShortcuts;
-  ThemeButton.Text[1].Text := ULanguage.Language.Translate(TextId);
-  Self.AddButton(ThemeButton);
+  UThemes.Theme.Song.ButtonShortcut.Text[0].Text := SDL_GetKeyName(Key);
+  UThemes.Theme.Song.ButtonShortcut.Text[1].Text := ULanguage.Language.Translate(TextId);
+  Self.AddButton(UThemes.Theme.Song.ButtonShortcut);
+  Shortcut := Self.Button[High(Self.Button)];
+  if UThemes.Theme.Song.ButtonShortcut.Text[1].X = 0 then //without a position in the theme the description is just after the key
+  begin
+    TextGL.SetFontStyle(Shortcut.Text[0].Style);
+    TextGL.SetFontSize(Shortcut.Text[0].Size);
+    TextGL.SetFontItalic(false);
+    Shortcut.Text[1].X := Shortcut.Text[0].X + TextGL.glTextWidth(Shortcut.Text[0].Text + ' ');
+    Shortcut.W := Shortcut.Text[1].X + TextGL.glTextWidth(Shortcut.Text[1].Text) - Shortcut.X;
+  end;
   SetLength(Self.Keys, Length(Self.Button));
   Self.Keys[High(Self.Keys)] := Key;
 end;
@@ -319,6 +324,7 @@ begin
     Self.Button[I].Visible := Self.Button[I].Selectable and ((Self.Pages = 1) or (I div 4 = Self.Page)); //only with all keys there are more groups
     Self.Button[I].Text[0].Alpha := Alpha;
     Self.Button[I].Text[1].Alpha := Alpha;
+    Self.Button[I].Texture.Alpha := Alpha;
   end;
   Result := Self.DrawFG();
 end;
@@ -328,17 +334,16 @@ procedure TSongShortcuts.SetPositions(const NormalMode, FreeListMode: boolean);
 var
   Count, I: integer;
   BothSides: boolean;
-  Columns: array[0..1] of real; //widths
-  Scale: real;
-  Shortcut: TButton;
+  LeftX: real;
+  X, Y: real;
   Element: TText;
 begin
-  TextGL.SetFontStyle(UThemes.Theme.Song.TextShortcuts.Font);
-  TextGL.SetFontSize(UThemes.Theme.Song.TextShortcuts.Size);
-  TextGL.SetFontItalic(false);
+  BothSides := NormalMode and UThemes.Theme.Song.ButtonShortcutLeft.Visible; //the other modes have few keys
+  LeftX := UThemes.Theme.Song.ButtonShortcutLeft.X;
+  if UThemes.Theme.Song.ButtonShortcutLeft.W > 0 then //with a width in the theme the left group ends there, its second column always has the third and fourth keys
+    LeftX += UThemes.Theme.Song.ButtonShortcutLeft.W - UThemes.Theme.Song.ButtonShortcut.W - Max(Self.Button[2].W, Self.Button[3].W);
+
   Count := 0;
-  Columns[0] := 0;
-  Columns[1] := 0;
   for I := 0 to High(Self.Button) do
   begin
     case Self.Keys[I] of
@@ -351,42 +356,22 @@ begin
     end;
     if Self.Button[I].Selectable then
     begin
-      Columns[Count mod 4 div 2] := Max(Columns[Count mod 4 div 2], TextGL.glTextWidth(Self.Button[I].Text[0].Text + ' ' + Self.Button[I].Text[1].Text));
+      X := IfThen(BothSides and (Count < 4), LeftX, UThemes.Theme.Song.ButtonShortcut.X) + (Count mod 4 div 2) * UThemes.Theme.Song.ButtonShortcut.W;
+      Y := UThemes.Theme.Song.ButtonShortcut.Y + (Count mod 2) * Self.Button[I].H;
+      for Element in Self.Button[I].Text do
+      begin
+        Element.X += X - Self.Button[I].X;
+        Element.Y += Y - Self.Button[I].Y;
+      end;
+      Self.Button[I].X := X;
+      Self.Button[I].Y := Y;
       Inc(Count);
     end;
   end;
-  BothSides := NormalMode and (UThemes.Theme.Song.TextShortcutsLeft.W > 0); //the other modes have few keys
-  Scale := Min(1, UThemes.Theme.Song.TextShortcuts.W / (Columns[0] + 14 + Columns[1])); //reduce long translations
   Self.Pages := IfThen(BothSides, 1, Ceil(Count / 4));
   Self.Page := 0;
   Self.Time := 0;
   Self.Interaction := -1; //none selected until the mouse is over one
-
-  TextGL.SetFontSize(UThemes.Theme.Song.TextShortcuts.Size * Scale);
-  Count := 0;
-  for Shortcut in Self.Button do
-    if Shortcut.Selectable then
-    begin
-      if BothSides and (Count < 4) then //the first four at the left of the search box
-        Shortcut.X := UThemes.Theme.Song.TextShortcutsLeft.X + UThemes.Theme.Song.TextShortcutsLeft.W - (Columns[0] + 14 + Columns[1]) * Scale
-      else
-        Shortcut.X := UThemes.Theme.Song.TextShortcuts.X;
-
-      if Count mod 4 > 1 then //second column
-        Shortcut.X := Shortcut.X + (Columns[0] + 14) * Scale;
-
-      Shortcut.Y := UThemes.Theme.Song.TextShortcuts.Y + (Count mod 2) * UThemes.Theme.Song.TextShortcuts.Size;
-      Shortcut.W := Columns[Count mod 4 div 2] * Scale;
-      Shortcut.H := UThemes.Theme.Song.TextShortcuts.Size;
-      for Element in Shortcut.Text do //they don't move with the button
-      begin
-        Element.X := Shortcut.X;
-        Element.Y := Shortcut.Y;
-        Element.Size := UThemes.Theme.Song.TextShortcuts.Size * Scale;
-      end;
-      Shortcut.Text[1].MoveX := TextGL.glTextWidth(Shortcut.Text[0].Text + ' '); //just after the key
-      Inc(Count);
-    end;
 end;
 
 // ***** Public methods ****** //
