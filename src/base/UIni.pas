@@ -990,6 +990,7 @@ var
   LanguageIsoCode: integer;
   Lang, FallbackLang: string;
   Profile: TStringDynArray;
+  WebScoresDir: IPath;
 begin
   GamePath := Platform.GetGameUserPath;
 
@@ -1077,10 +1078,10 @@ begin
   // Update Webs Scores
   DataBase.AddWebsite;
 
-  // Webs Scores Path
-  WebScoresPath := Path(IniFile.ReadString('Directories', 'WebScoresDir', WebsitePath.ToNative));
-  if not(DirectoryExists(WebScoresPath.ToNative)) then
-    WebScoresPath :=  WebsitePath;
+  // Webs Scores Path, only if it is not the default one
+  WebScoresDir := UPath.Path(IniFile.ReadString('Directories', 'WebScoresDir', ''));
+  if SysUtils.DirectoryExists(WebScoresDir.ToNative()) then
+    UPathUtils.WebScoresPath := WebScoresDir;
 
   // ShowWebScore
   if (Length(DllMan.Websites) > 0) then

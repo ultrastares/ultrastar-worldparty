@@ -210,6 +210,9 @@ begin
   // Playlists are not shared as we need one directory to write too
   FindPath(PlaylistPath, UserPath.Append('playlists'), true);
 
+  // Scores of the websites, not with their DLLs because it must be writable
+  FindPath(WebScoresPath, UserPath.Append('webs'), true);
+
   // Screenshot directory (must be writable)
   if (not FindPath(ScreenshotsPath, UserPath.Append('screenshots'), true)) then
   begin
