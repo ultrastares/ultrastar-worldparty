@@ -2158,7 +2158,11 @@ begin
   Self.Text[Self.TextNumber].Visible := Visibility;
   Self.SetRangeVisibilityText(VisibilityNoList, [Self.TextTitle, Self.TextYear]);
   Self.SetRangeVisibilityText(Visibility, [Self.TextCreator, Self.TextFixer]);
-  Self.SetRangeVisibility(Visibility and Self.FreeListMode(), [Self.StaticNonParty[0], High(Self.StaticNonParty)], [Self.TextNonParty[0], High(Self.TextNonParty)]); //set legend visibility
+  Self.SetRangeVisibility( //hide the legend without songs, except the first text (screen title)
+    Visibility and Self.FreeListMode(),
+    [Self.StaticNonParty[0], Self.StaticNonParty[High(Self.StaticNonParty)]],
+    [Self.TextNonParty[0] + 1, Self.TextNonParty[High(Self.TextNonParty)]]
+  );
   Self.SetRangeVisibility(false, [Self.Static6PlayersDuetSingerP6, Self.Static2PlayersDuetSingerP1], [Self.Text2PlayersDuetSingerP1, Self.Text3PlayersDuetSingerP3]); //hide duets
   Self.SetRangeVisibilityText(false, [Self.TextMyScores, Self.TextOnlineScore3]); //hide scores, they are shown again below if there is a song
   Self.Text[Self.TextWebsite].Visible := false;
